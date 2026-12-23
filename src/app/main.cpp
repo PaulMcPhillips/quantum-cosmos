@@ -1,0 +1,529 @@
+// QuantumCosmos: a simulator for all scales, from quarks to galaxies.
+// This file makes the window, the menu and the main loop. Each scale is a "Scene".
+#include "../scenes/scene.h"
+#include "imgui_impl_glfw.h"
+#include "imgui_impl_opengl3.h"
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
+#include <algorithm>
+#include <cstring>
+#include <filesystem>
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include "../../third_party/stb_image_write.h"
+#ifdef _WIN32 // laptops with two GPUs: ask the driver for the fast one
+extern "C" {
+__declspec(dllexport) unsigned long NvOptimusEnablement = 1;
+__declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+}
+#endif
+using namespace qc;
+
+// The command-line options. They let a test open any scene at any time and save a picture.
+struct Options {
+    int scene = SceneUniverse, frames = 0, w = 1600, h = 900;
+    std::string shot, focus;
+    double time = -1e300, dist = 0, yaw = 99, pitch = 99, rate = 0, simulate = 0;
+    std::string overlay;
+    bool noUi = false, tour = false;
+    double wheel = 0;
+    int preset = -1;
+};
+
+static void style(App &app, float scale) { // dark theme with one accent colour
+    ImGuiIO &io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    const char *f = "C:/Windows/Fonts/segoeui.ttf", *fb = "C:/Windows/Fonts/seguisb.ttf";
+    namespace fs = std::filesystem;
+    if (fs::exists(f)) {
+        io.Fonts->AddFontFromFileTTF(f, 16.5f * scale);
+        if (fs::exists("C:/Windows/Fonts/seguisym.ttf")) {
+            ImFontConfig m;
+            m.MergeMode = true;
+            io.Fonts->AddFontFromFileTTF("C:/Windows/Fonts/seguisym.ttf", 16.f * scale, &m);
+        }
+    } else
+        io.Fonts->AddFontDefault();
+    app.bold = fs::exists(fb) ? io.Fonts->AddFontFromFileTTF(fb, 18 * scale) : nullptr;
+    auto &s = ImGui::GetStyle();
+    s.WindowRounding = 10;
+    s.FrameRounding = 6;
+    s.GrabRounding = 6;
+    s.PopupRounding = 8;
+    s.ScrollbarRounding = 8;
+    s.WindowBorderSize = 1;
+    s.FramePadding = {9, 5};
+    s.ItemSpacing = {8, 6};
+    s.WindowPadding = {14, 12};
+    s.ScrollbarSize = 11;
+    s.GrabMinSize = 12;
+    auto c = s.Colors;
+    ImVec4 acc(.24f, .56f, 1, 1), bg(.035f, .045f, .07f, .86f);
+    c[ImGuiCol_WindowBg] = bg;
+    c[ImGuiCol_PopupBg] = {.05f, .06f, .09f, .97f};
+    c[ImGuiCol_Border] = {.3f, .42f, .65f, .22f};
+    c[ImGuiCol_FrameBg] = {.12f, .15f, .22f, .8f};
+    c[ImGuiCol_FrameBgHovered] = {.17f, .22f, .32f, .9f};
+    c[ImGuiCol_FrameBgActive] = {.2f, .27f, .4f, 1};
+    c[ImGuiCol_Button] = {.13f, .18f, .28f, .9f};
+    c[ImGuiCol_ButtonHovered] = {.2f, .34f, .58f, 1};
+    c[ImGuiCol_ButtonActive] = acc;
+    c[ImGuiCol_Header] = {.18f, .32f, .56f, .75f};
+    c[ImGuiCol_HeaderHovered] = {.2f, .38f, .66f, .8f};
+    c[ImGuiCol_HeaderActive] = acc;
+    c[ImGuiCol_SliderGrab] = acc;
+    c[ImGuiCol_SliderGrabActive] = {.5f, .75f, 1, 1};
+    c[ImGuiCol_CheckMark] = {.45f, .75f, 1, 1};
+    c[ImGuiCol_Separator] = {.3f, .42f, .65f, .3f};
+    c[ImGuiCol_TextDisabled] = {.55f, .62f, .74f, 1};
+    c[ImGuiCol_PlotLines] = {.4f, .75f, 1, 1};
+    c[ImGuiCol_TableRowBgAlt] = {1, 1, 1, .03f};
+    c[ImGuiCol_TableHeaderBg] = {.12f, .16f, .25f, 1};
+    s.ScaleAllSizes(scale);
+}
+
+// A button that stays on. It gets a colour while it is on.
+static bool toggle(const char *n, bool *v, ImVec4 col, const char *tip) {
+    bool on = *v;
+    if (on) {
+        ImGui::PushStyleColor(ImGuiCol_Button, col);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, col);
+    }
+    bool r = ImGui::Button(n);
+    if (on) ImGui::PopStyleColor(2);
+    if (r) *v = !*v;
+    ImGui::SetItemTooltip("%s", tip);
+    return r;
+}
+
+// Reads the options, opens the window and runs the main loop until the user closes the window.
+int main(int argc, char **argv) {
+    setvbuf(stdout, nullptr, _IONBF, 0);
+    Options o;
+    for (int i = 1; i < argc; ++i) {
+        std::string a = argv[i];
+        auto next = [&] { return i + 1 < argc ? argv[++i] : ""; };
+        if (a == "--scene")
+            o.scene = std::clamp(atoi(next()), 0, int(SceneCount) - 1);
+        else if (a == "--frames")
+            o.frames = atoi(next());
+        else if (a == "--shot")
+            o.shot = next();
+        else if (a == "--time")
+            o.time = atof(next());
+        else if (a == "--focus")
+            o.focus = next();
+        else if (a == "--dist")
+            o.dist = atof(next());
+        else if (a == "--yaw")
+            o.yaw = atof(next());
+        else if (a == "--pitch")
+            o.pitch = atof(next());
+        else if (a == "--rate")
+            o.rate = atof(next());
+        else if (a == "--overlay")
+            o.overlay = next();
+        else if (a == "--simulate")
+            o.simulate = atof(next());
+        else if (a == "--no-ui")
+            o.noUi = true;
+        else if (a == "--wheel")
+            o.wheel = atof(next());
+        else if (a == "--tour")
+            o.tour = true;
+        else if (a == "--preset")
+            o.preset = atoi(next());
+        else if (a == "--size")
+            sscanf(next(), "%dx%d", &o.w, &o.h);
+        else {
+            printf("Options: --scene 0..%d  --focus NAME  --time T  --dist D  --yaw A  --pitch A  --rate R  "
+                   "--overlay rgm  --simulate SECONDS  --frames N  --shot FILE.png  --size WxH  --no-ui  "
+                   "--preset N  --tour (opens all scenes, for a test)  --wheel V (turns the wheel, for a "
+                   "test)\n",
+                   SceneCount - 1);
+            return a == "--help" ? 0 : 1;
+        }
+    }
+    if (!glfwInit()) {
+        printf("GLFW did not start.\n");
+        return 1;
+    }
+    bool hidden = !o.shot.empty() || o.tour;
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 5);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    glfwWindowHint(GLFW_VISIBLE, !hidden);
+    if (!hidden) glfwWindowHint(GLFW_MAXIMIZED, 1);
+    if (hidden) glfwWindowHint(GLFW_DECORATED, 0);
+    GLFWwindow *win = glfwCreateWindow(o.w, o.h, "QuantumCosmos", nullptr, nullptr);
+    if (!win) {
+        printf("This program needs OpenGL 4.5. Update the graphics driver.\n");
+        return 1;
+    }
+    glfwMakeContextCurrent(win);
+    glfwSwapInterval(hidden ? 0 : 1);
+    if (!loadGl([](const char *n) { return reinterpret_cast<void *>(glfwGetProcAddress(n)); })) return 1;
+    printf("GPU: %s\n", reinterpret_cast<const char *>(glGetString(GL_RENDERER)));
+    int glErrors = 0;
+    glEnable(GL_DEBUG_OUTPUT);
+    glDebugMessageCallback(
+        [](GLenum, GLenum type, GLuint, GLenum sev, GLsizei, const GLchar *m, const void *u) {
+            if (type == GL_DEBUG_TYPE_ERROR || sev == GL_DEBUG_SEVERITY_HIGH) {
+                int &n = *static_cast<int *>(const_cast<void *>(u));
+                if (n++ < 12) printf("OpenGL: %s\n", m);
+            }
+        },
+        &glErrors);
+    ImGui::CreateContext();
+    int code = 0;
+    {
+        Renderer ren;
+        AtomData atoms;
+        if (!atoms.load(findPath("data")))
+            printf("The element data is not complete. Run: python tools/fetch_data.py\n");
+        App app{ren, atoms};
+        app.focus = o.focus;
+        float sx = 1, sy = 1;
+        glfwGetWindowContentScale(win, &sx, &sy);
+        if (hidden) sx = 1;
+        style(app, sx);
+        static double wheel = 0;
+        glfwSetScrollCallback(win, [](GLFWwindow *, double, double y) { wheel += y; });
+        ImGui_ImplGlfw_InitForOpenGL(win, true);
+        ImGui_ImplOpenGL3_Init("#version 450"); // ImGui calls the scroll function above after its own
+        ScenePtr scenes[SceneCount];
+        ScenePtr (*make[SceneCount])(App &) = {makeNucleus,   makeAtom,  makeWave,      makeMolecules,
+                                               makeLife,      makeForge, makeFormation, makeUniverse,
+                                               makeBlackHole, makeMerger};
+        int cur = o.scene;
+        float fade = 1;
+        bool ui = !o.noUi, help = false;
+        double exposure = 1;
+        for (char c : o.overlay) {
+            if (c == 'r') app.ov.radiation = true;
+            if (c == 'g') app.ov.gravity = true;
+            if (c == 'm') app.ov.magnetic = true;
+            if (c == 'P') app.ov.paths = false;
+            if (c == 'L') app.ov.labels = false;
+        }
+        auto open = [&](int i) {
+            if (!scenes[i]) scenes[i] = make[i](app);
+            auto &s = *scenes[i];
+            if (!s.ready || app.forgeElement || (app.toForge && i == SceneForge)) {
+                s.start();
+                s.ready = true;
+            }
+            cur = i;
+            fade = 1;
+        };
+        open(cur);
+        {
+            auto &s = *scenes[cur];
+            if (o.preset >= 0) s.choose(o.preset);
+            if (o.dist > 0) s.cam.setDist(o.dist);
+            if (o.yaw < 90) s.cam.yaw = o.yaw;
+            if (o.pitch < 90) s.cam.pitch = o.pitch;
+            if (o.rate > 0) s.rate = o.rate;
+            if (o.time > -1e299) s.seek(o.time);
+            if (hidden)
+                for (double t = 0; t < o.simulate; t += 1 / 60.) {
+                    app.wall += 1 / 60.;
+                    s.update(1 / 60.);
+                }
+        }
+        GLuint shotFbo = 0, shotTex = 0;
+        if (hidden) {
+            glCreateFramebuffers(1, &shotFbo);
+            glCreateTextures(GL_TEXTURE_2D, 1, &shotTex);
+            glTextureStorage2D(shotTex, 1, GL_RGBA8, o.w, o.h);
+            glNamedFramebufferTexture(shotFbo, GL_COLOR_ATTACHMENT0, shotTex, 0);
+        }
+        double last = glfwGetTime(), fps = 60, wheelLimit = 0;
+        int frame = 0;
+        double t0 = 0;
+        dvec2 press{0, 0};
+        bool drag = false;
+        while (!glfwWindowShouldClose(win)) {
+            glfwPollEvents();
+            double tn = glfwGetTime(), dt = std::clamp(tn - last, 1e-4, .1);
+            last = tn;
+            if (hidden) dt = 1 / 60.;
+            app.wall += dt;
+            fps += (1 / dt - fps) * .05;
+            int ww, wh;
+            if (hidden)
+                ww = o.w, wh = o.h;
+            else
+                glfwGetFramebufferSize(win, &ww, &wh);
+            if (ww < 8 || wh < 8) {
+                glfwWaitEventsTimeout(.1);
+                continue;
+            }
+            if (o.tour) { // test: opens each scene, changes the overlays, moves the time slider and zooms
+                int step = frame % 24, i = frame / 24;
+                if (i >= SceneCount * 2) {
+                    printf("Tour complete: %d scenes, shader errors %d, OpenGL errors %d\n", SceneCount * 2,
+                           Shader::errorCount(), glErrors);
+                    code = Shader::errorCount() || glErrors;
+                    break;
+                }
+                if (step == 0) app.go(i % SceneCount);
+                Scene &q = *scenes[cur];
+                if (step == 6) app.ov = {true, true, true, true, true};
+                if (step == 14) app.ov = {};
+                if (step == 10) q.seek(q.tMin() + (q.tMax() - q.tMin()) * .01);
+                if (step == 18) q.seek(q.tMin());
+                if (step == 12) q.cam.wantDist *= .5;
+                if (step == 16) q.cam.wantDist *= 4;
+                if (step == 20) q.restart();
+            }
+            if (app.request >= 0) {
+                int r = app.request;
+                app.request = -1;
+                open(r);
+            }
+            Scene &s = *scenes[cur];
+            ImGuiIO &io = ImGui::GetIO();
+            ImGui_ImplOpenGL3_NewFrame();
+            ImGui_ImplGlfw_NewFrame();
+            if (hidden) {
+                io.DisplaySize = {float(ww), float(wh)};
+                io.DeltaTime = 1 / 60.f;
+            }
+            ImGui::NewFrame();
+            app.labelBoxes.clear();
+            ren.renderScale = std::clamp(ren.renderScale, .5f, 2.f);
+            ren.resize(int(ww * ren.renderScale), int(wh * ren.renderScale));
+            s.cam.smooth(dt);
+            s.update(dt);
+            View v = makeView(s.cam, ren.w, ren.h, s.nearPlane(), float(app.wall));
+            if (o.wheel != 0) {
+                wheel = o.wheel;
+                static int seen = -1;
+                if (seen != cur) {
+                    seen = cur;
+                    printf("scale: %s\n", s.name());
+                }
+            }
+            // ---- mouse: drag = turn, wheel = zoom, click = select
+            if (!io.WantCaptureMouse) {
+                if (ImGui::IsMouseClicked(0) || ImGui::IsMouseClicked(1)) {
+                    drag = true;
+                    press = {io.MousePos.x, io.MousePos.y};
+                }
+                if (wheel != 0) {
+                    double f = std::exp(-wheel * .17), nd = s.cam.wantDist * f;
+                    bool in = nd<s.cam.minDist, out = nd> s.cam.maxDist;
+                    s.cam.wantDist = nd;
+                    wheelLimit = in || out ? wheelLimit + std::abs(wheel) : 0;
+                    if (wheelLimit > 5) {
+                        int n = in ? s.zoomIn() : s.zoomOut();
+                        wheelLimit = 0;
+                        if (n >= 0) {
+                            open(n);
+                            auto &c = scenes[n]->cam;
+                            c.setDist(in ? std::min(c.maxDist * .7, c.dist * 1.8)
+                                         : std::max(c.minDist * 1.5, c.dist * .5));
+                            if (n != SceneUniverse) c.wantDist = c.dist * (in ? .55 : 2);
+                        }
+                    }
+                }
+            }
+            wheel = 0;
+            if (drag) {
+                ImVec2 d = io.MouseDelta;
+                s.cam.yaw -= d.x * .005;
+                s.cam.pitch = std::clamp(s.cam.pitch + d.y * .005, -1.55, 1.55);
+                if (!ImGui::IsMouseDown(0) && !ImGui::IsMouseDown(1)) {
+                    drag = false;
+                    if (glm::distance(press, dvec2(io.MousePos.x, io.MousePos.y)) < 4)
+                        s.click(v, vec2(io.MousePos.x, io.MousePos.y) * ren.renderScale);
+                }
+            }
+            if (!io.WantTextInput) {
+                if (ImGui::IsKeyPressed(ImGuiKey_Space)) s.playing = !s.playing;
+                if (ImGui::IsKeyPressed(ImGuiKey_H)) ui = !ui;
+                if (ImGui::IsKeyPressed(ImGuiKey_R)) app.ov.radiation = !app.ov.radiation;
+                if (ImGui::IsKeyPressed(ImGuiKey_G)) app.ov.gravity = !app.ov.gravity;
+                if (ImGui::IsKeyPressed(ImGuiKey_M)) app.ov.magnetic = !app.ov.magnetic;
+                if (ImGui::IsKeyPressed(ImGuiKey_P)) app.ov.paths = !app.ov.paths;
+                if (ImGui::IsKeyPressed(ImGuiKey_L)) app.ov.labels = !app.ov.labels;
+                if (ImGui::IsKeyPressed(ImGuiKey_F1)) help = !help;
+                if (ImGui::IsKeyPressed(ImGuiKey_F5)) Shader::reloadAll();
+                if (ImGui::IsKeyPressed(ImGuiKey_Period)) s.rate = std::min(s.rateMax(), s.rate * 2);
+                if (ImGui::IsKeyPressed(ImGuiKey_Comma)) s.rate = std::max(s.rateMin(), s.rate / 2);
+                if (ImGui::IsKeyPressed(ImGuiKey_F11)) {
+                    static int x, y, w, h;
+                    if (glfwGetWindowMonitor(win))
+                        glfwSetWindowMonitor(win, nullptr, x, y, w, h, 0);
+                    else {
+                        glfwGetWindowPos(win, &x, &y);
+                        glfwGetWindowSize(win, &w, &h);
+                        auto *m = glfwGetPrimaryMonitor();
+                        auto *md = glfwGetVideoMode(m);
+                        glfwSetWindowMonitor(win, m, 0, 0, md->width, md->height, md->refreshRate);
+                    }
+                }
+                if (ImGui::IsKeyPressed(ImGuiKey_Escape) && glfwGetWindowMonitor(win))
+                    glfwSetWindowMonitor(win, nullptr, 100, 100, 1600, 900, 0);
+            }
+            ren.textures.pump();
+            ren.vignette = .25f;
+            ren.begin(v, s.background());
+            s.draw(v);
+            ren.exposure *= float(exposure);
+            ren.finish(ww, wh, hidden ? shotFbo : 0);
+            if (ui) {
+                float W = float(ww), H = float(wh), pad = 10 * sx;
+                auto fl = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove;
+                float top = 0;
+                // ---- top bar: the scales and the overlay buttons
+                ImGui::SetNextWindowPos({pad, pad});
+                ImGui::SetNextWindowSize({W - 2 * pad, 0});
+                ImGui::Begin("top", nullptr, fl | ImGuiWindowFlags_AlwaysAutoResize);
+                for (int i = 0; i < SceneCount; ++i) {
+                    static const char *n[] = {
+                        "Nucleus",          "Atom",     "Wave",       "Molecules", "Life", "Forge",
+                        "Planet formation", "Universe", "Black hole", "Galaxies"};
+                    if (i) ImGui::SameLine(0, 4 * sx);
+                    bool on = i == cur;
+                    if (on) ImGui::PushStyleColor(ImGuiCol_Button, {.2f, .45f, .85f, 1});
+                    if (ImGui::Button(n[i])) app.go(i);
+                    if (on) ImGui::PopStyleColor();
+                }
+                float need = 340 * sx;
+                if (ImGui::GetContentRegionMax().x - need >
+                    ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x)
+                    ImGui::SameLine(ImGui::GetContentRegionMax().x - need);
+                toggle("Radiation", &app.ov.radiation, {.75f, .5f, .1f, 1}, "Show radiation (R)");
+                ImGui::SameLine(0, 4);
+                toggle("Gravity", &app.ov.gravity, {.15f, .45f, .8f, 1}, "Show gravity (G)");
+                ImGui::SameLine(0, 4);
+                toggle("Magnetic", &app.ov.magnetic, {.65f, .2f, .35f, 1},
+                       "Show magnetic fields and poles (M)");
+                ImGui::SameLine(0, 4);
+                toggle("Paths", &app.ov.paths, {.15f, .5f, .35f, 1}, "Show paths (P)");
+                ImGui::SameLine(0, 4);
+                toggle("Labels", &app.ov.labels, {.35f, .38f, .45f, 1}, "Show names (L)");
+                top = ImGui::GetWindowPos().y + ImGui::GetWindowSize().y;
+                ImGui::End();
+                // ---- time bar
+                float barH = 0;
+                ImGui::SetNextWindowPos({pad, H - pad}, 0, {0, 1});
+                ImGui::SetNextWindowSize({W - 2 * pad, 0});
+                ImGui::Begin("time", nullptr, fl | ImGuiWindowFlags_AlwaysAutoResize);
+                if (ImGui::Button(s.playing ? "Pause" : "Play", {74 * sx, 0})) s.playing = !s.playing;
+                ImGui::SetItemTooltip("Space");
+                ImGui::SameLine();
+                if (ImGui::Button("Restart")) s.restart();
+                ImGui::SameLine();
+                double t = s.now(), lo = s.tMin(), hi = s.tMax();
+                ImGui::AlignTextToFramePadding();
+                ImGui::Text("%s", s.timeText(t).c_str());
+                if (s.busy()) {
+                    ImGui::SameLine();
+                    ImGui::TextColored({1, .8f, .3f, 1}, "calculating...");
+                }
+                ImGui::SameLine(ImGui::GetContentRegionMax().x - 560 * sx);
+                double lr = std::log10(s.rate), l0 = std::log10(s.rateMin()), l1 = std::log10(s.rateMax());
+                ImGui::TextDisabled("Speed");
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(190 * sx);
+                if (ImGui::SliderScalar("##rate", ImGuiDataType_Double, &lr, &l0, &l1, ""))
+                    s.rate = std::pow(10, lr);
+                ImGui::SameLine();
+                ImGui::TextUnformatted(s.rateText().c_str());
+                ImGui::SetNextItemWidth(-1);
+                if (ImGui::SliderScalar("##time", ImGuiDataType_Double, &t, &lo, &hi, "")) s.seek(t);
+                if (ImGui::IsItemHovered() && !ImGui::IsItemActive()) {
+                    float f = (io.MousePos.x - ImGui::GetItemRectMin().x) / ImGui::GetItemRectSize().x;
+                    ImGui::SetTooltip("%s", s.timeText(lo + (hi - lo) * f).c_str());
+                }
+                barH = ImGui::GetWindowSize().y;
+                ImGui::End();
+                // ---- parameter panel
+                float pw = 330 * sx;
+                ImGui::SetNextWindowPos({W - pad - pw, top + pad});
+                ImGui::SetNextWindowSize({pw, H - top - barH - 3 * pad});
+                ImGui::Begin("panel", nullptr, fl);
+                s.panel();
+                ui::title(app, "Image");
+                ui::slide("Exposure", &exposure, .1, 5, "%.2f", true);
+                float q = ren.renderScale;
+                ImGui::TextDisabled("Resolution scale");
+                ImGui::SetNextItemWidth(-1);
+                if (ImGui::SliderFloat("##rs", &q, .5f, 2, "%.2f")) ren.renderScale = q;
+                double fv = s.cam.fov * 57.29578;
+                if (ui::slide("Field of view (degrees)", &fv, 10, 100, "%.0f")) s.cam.fov = fv / 57.29578;
+                ImGui::Checkbox("Smooth edges", &ren.fxaa);
+                ImGui::End();
+                // ---- information box
+                ImGui::SetNextWindowPos({pad, top + pad});
+                ImGui::SetNextWindowSize({300 * sx, 0});
+                ImGui::Begin("info", nullptr, fl | ImGuiWindowFlags_AlwaysAutoResize);
+                if (app.bold) ImGui::PushFont(app.bold, 0);
+                ImGui::TextUnformatted(s.name());
+                if (app.bold) ImGui::PopFont();
+                ImGui::SameLine();
+                ImGui::TextDisabled("%s", s.scale());
+                ui::note(s.info());
+                s.overlayNote();
+                ImGui::TextDisabled("%.0f FPS   F1: help   H: hide the menu", hidden ? 60. : fps);
+                ImGui::End();
+                if (help) {
+                    ImGui::SetNextWindowPos({W / 2, H / 2}, ImGuiCond_Appearing, {.5f, .5f});
+                    ImGui::Begin("Help", &help,
+                                 ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse);
+                    ImGui::TextUnformatted(
+                        "Drag: turn the camera\nWheel: zoom. At the limit, the wheel goes to the next "
+                        "scale.\nClick: select an object\nSpace: play or pause\n, and . : slower or "
+                        "faster\nR G M P L: radiation, gravity, magnetic, paths, labels\nH: hide the menu    "
+                        " F11: full screen     F5: load the shaders again\n\nTime slider: drag it to go to "
+                        "any time. If the time is not calculated yet,\nthe program calculates all steps up "
+                        "to it.");
+                    ImGui::End();
+                }
+            }
+            fade = std::max(0.f, fade - float(dt) * 2.2f);
+            if (fade > 0 && !hidden)
+                ImGui::GetForegroundDrawList()->AddRectFilled({0, 0}, {float(ww), float(wh)},
+                                                              IM_COL32(0, 0, 0, int(fade * fade * 255)));
+            ImGui::Render();
+            glBindFramebuffer(GL_FRAMEBUFFER, hidden ? shotFbo : 0);
+            glViewport(0, 0, ww, wh);
+            glDisable(GL_DEPTH_TEST);
+            ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+            glDisable(GL_SCISSOR_TEST);
+            if (!hidden) glfwSwapBuffers(win);
+            ++frame;
+            if (hidden && !o.tour) {
+                if (frame == 2) ren.textures.waitAll();
+                if (frame == 6) {
+                    glFinish();
+                    t0 = glfwGetTime();
+                }
+                int want = std::max(o.frames, 12);
+                if (frame >= want && !s.busy()) {
+                    glFinish();
+                    double ms = (glfwGetTime() - t0) * 1000 / std::max(1, frame - 6);
+                    std::vector<unsigned char> px(size_t(ww) * wh * 3);
+                    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+                    glReadPixels(0, 0, ww, wh, GL_RGB, GL_UNSIGNED_BYTE, px.data());
+                    stbi_flip_vertically_on_write(1);
+                    stbi_write_png(o.shot.c_str(), ww, wh, 3, px.data(), ww * 3);
+                    printf("%s: %.1f ms per frame, shader errors %d, OpenGL errors %d\n", s.name(), ms,
+                           Shader::errorCount(), glErrors);
+                    code = Shader::errorCount() || glErrors;
+                    break;
+                }
+            } else if (!hidden && o.frames && frame >= o.frames) {
+                printf("%.0f FPS, shader errors %d, OpenGL errors %d\n", fps, Shader::errorCount(), glErrors);
+                break;
+            }
+        }
+    }
+    ImGui_ImplOpenGL3_Shutdown();
+    ImGui_ImplGlfw_Shutdown();
+    ImGui::DestroyContext();
+    glfwTerminate();
+    return code;
+}

@@ -1,0 +1,32 @@
+// Gravity between all pairs of particles: N^2 forces in each step, on the GPU. Units: kpc, 10^10 solar
+// masses, million years.
+layout(local_size_x = 256) in;
+
+layout(std430, binding = 0) buffer A { vec4 pos[]; };
+
+layout(std430, binding = 1) buffer B { vec4 vel[]; };
+
+layout(std430, binding = 2) buffer C { vec4 acc[]; };
+
+uniform int uN, uPass;
+uniform float uDt, uSoft2, uG;
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= uint(uN)) return;
+    if (uPass == 0) {
+        vel[i].xyz += .5 * uDt * acc[i].xyz;
+        pos[i].xyz += uDt * vel[i].xyz;
+        return;
+    } // kick, drift
+    vec3 p = pos[i].xyz, a = vec3(0);
+    for (int j = 0; j < uN; ++j) {
+        vec4 q = pos[j];
+        vec3 d = q.xyz - p;
+        float r2 = dot(d, d) + uSoft2;
+        a += d * (q.w * inversesqrt(r2) / r2);
+    }
+    a *= uG;
+    acc[i] = vec4(a, 0.);
+    vel[i].xyz += .5 * uDt * a;
+} // force, kick

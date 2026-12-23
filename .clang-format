@@ -1,0 +1,12 @@
+# The code style of this project. Visual Studio and Rider apply it automatically.
+BasedOnStyle: LLVM
+IndentWidth: 4
+AccessModifierOffset: -4
+ColumnLimit: 110
+SortIncludes: Never
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: true
+AllowShortBlocksOnASingleLine: Always
+SeparateDefinitionBlocks: Always
+AlwaysBreakTemplateDeclarations: Yes

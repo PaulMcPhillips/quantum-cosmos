@@ -1,0 +1,50 @@
+// A star: surface with limb darkening, granulation and spots, and a corona. Units: star radii.
+#include "common.glsl"
+in vec3 vP;
+out vec4 o;
+uniform vec3 uCentre;
+uniform mat3 uRot;
+uniform float uTemp, uUnit, uOuter, uPower, uSeed;
+uniform int uHasTex;
+layout(binding = 0) uniform sampler2D uTex;
+
+void main() {
+    vec3 d = normalize(vP);
+    float b = dot(d, uCentre);
+    vec3 q = uCentre - d * b;
+    float r2 = dot(q, q), r = sqrt(r2), h = 1. - r2;
+    vec3 tint = blackbody(uTemp), col = vec3(0);
+    float a = 0., t = b;
+    float T = uRes.w * .03;
+    vec3 side = q / max(r, 1e-4);
+    float ang = fbm(side * 2.5 + vec3(0, 0, T) + uSeed, 4), ray = pow(fbm(side * 9. + T * .6 + uSeed, 4), 2.);
+    if (h > 0. && b > 0.) {
+        t = b - sqrt(h);
+        vec3 n = d * t - uCentre, p = transpose(uRot) * n;
+        float mu = max(dot(n, -d), 0.); // limb darkening, solar values for red, green, blue
+        vec3 limb = 1. - vec3(.52, .64, .78) * (1. - mu) - vec3(.08, .06, .02) * (1. - mu) * (1. - mu);
+        float gr = fbm(p * 28. + T * 2., 4), gr2 = noise(p * 90. + T * 5.), spot = 1.;
+        vec3 s = tint;
+        if (uHasTex == 1) {
+            vec3 m =
+                texture(uTex, vec2(atan(p.y, p.x) / (2. * PI) + .5, .5 - asin(clamp(p.z, -1., 1.)) / PI)).rgb;
+            s *= .35 + 1.5 * m.r + m.g;
+        } else if (uTemp < 7500.) { /* only stars with convection at the surface have spots */
+            spot = smoothstep(.72, .62, fbm(p * 4. + uSeed, 5));
+        }
+        col = s * limb * (.65 + .6 * gr + .18 * gr2) * mix(.25, 1., spot) * uPower;
+        col += tint * vec3(1, .4, .15) * pow(1. - mu, 5.) * uPower * .25;
+        a = 1.;
+    } else {
+        float x = r - 1.;
+        float c = exp(-x * 14.) * .9 +
+                  (.10 + .22 * ang + .25 * ray) / (r2 * r2 * r) * smoothstep(uOuter, uOuter * .3, r);
+        col = mix(tint, vec3(1), .3) * c * uPower * .16;
+        float pr = smoothstep(.055, .0, x) *
+                   smoothstep(.55, .75, fbm(side * 7. + vec3(0, 0, T * .5) + uSeed * 2., 5));
+        col += vec3(1, .22, .08) * pr * uPower * .5 * step(uTemp, 7500.);
+    }
+    if (max(col.r, col.b) < 1e-4) discard;
+    o = vec4(col, a);
+    gl_FragDepth = uExtra.x / max(dot(d * t * uUnit, uFwd.xyz), uExtra.x);
+}

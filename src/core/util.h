@@ -1,0 +1,47 @@
+// Small helpers that all modules share: threads, random numbers, CSV files and dates.
+#pragma once
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+#include <glm/glm.hpp>
+
+namespace qc {
+using glm::dmat3;
+using glm::dvec3;
+using glm::vec3;
+using glm::vec4;
+
+// Splits [0, n) into parts and runs them on a pool of worker threads. The call returns
+// when all parts are complete. Small jobs run on the calling thread.
+void parallelFor(int n, const std::function<void(int begin, int end)> &job, int minPart = 64);
+
+// Counter-based random numbers. The result depends only on the inputs, thus the result
+// is the same for each run and does not change with the thread order.
+inline uint64_t hash64(uint64_t x) { // SplitMix64
+    x += 0x9E3779B97F4A7C15ull;
+    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
+    x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
+    return x ^ (x >> 31);
+}
+
+struct Rng { // A sequential generator that uses the same hash.
+    uint64_t s = 1;
+
+    double uniform() { return double(hash64(s++) >> 11) * 0x1.0p-53; } // 0 <= x < 1
+
+    double range(double a, double b) { return a + (b - a) * uniform(); }
+
+    double normal();   // mean 0, standard deviation 1
+    dvec3 direction(); // uniform on the unit sphere
+};
+
+// Reads a CSV file and returns its rows. The first row (the header) is not included.
+std::vector<std::vector<std::string>> readCsv(const std::string &path);
+// Finds a file or folder of the project from the folder of the program.
+std::string findPath(const std::string &relative);
+
+// Calendar date <-> Julian date (proleptic Gregorian calendar).
+double julianDate(int y, int m, double day);
+void calendarDate(double jd, int &y, int &m, int &d, int &hh, int &mm, int &ss);
+} // namespace qc

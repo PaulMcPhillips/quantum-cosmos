@@ -1,0 +1,8 @@
+build/
+dist/
+out/
+assets/textures/*
+!assets/textures/README.md
+data/raw/
+__pycache__/
+imgui.ini

@@ -1,0 +1,26 @@
+# Builds the program with the Visual Studio C++ tools. Usage: ./build.ps1 [-Test] [-Run]
+param([switch]$Test, [switch]$Run, [string]$BuildDir = "$PSScriptRoot\build")
+# Windows tools fail when a path has more than 260 characters. A long project path needs a short build folder.
+if (-not $PSBoundParameters.ContainsKey("BuildDir") -and $PSScriptRoot.Length -gt 110) { $BuildDir = "$env:TEMP\QuantumCosmos-build"; Write-Host "The project path is long. The build folder is $BuildDir" }
+$ErrorActionPreference = 'Stop'
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$vs = & $vswhere -latest -products Microsoft.VisualStudio.Product.Community Microsoft.VisualStudio.Product.Professional Microsoft.VisualStudio.Product.Enterprise -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+if (-not $vs) { throw 'Install Visual Studio with the "Desktop development with C++" workload.' }
+# Select the newest Windows SDK that has its files on the disk.
+$sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Lib" -Directory | Where-Object { Test-Path "$($_.FullName)\ucrt\x64\ucrt.lib" } | Sort-Object { [version]$_.Name } | Select-Object -Last 1
+$env:PATH = "$(Split-Path $vswhere);$env:PATH"
+# Load the compiler variables into this session.
+cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" $($sdk.Name) >nul && set" | ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { Set-Item "env:$($matches[1])" $matches[2] } }
+# On some PCs the registry value KitsRoot10 is missing. Then vcvars64 does not find the C runtime
+# (UCRT), and the linker reports "cannot open file ucrtd.lib". Add the two folders here.
+if ($env:LIB -notmatch '\\ucrt\\x64') {
+    $kit = "${env:ProgramFiles(x86)}\Windows Kits\10"
+    $env:LIB = "$kit\Lib\$($sdk.Name)\ucrt\x64;$env:LIB"
+    $env:INCLUDE = "$kit\Include\$($sdk.Name)\ucrt;$env:INCLUDE"
+}
+$cm = "$vs\Common7\IDE\CommonExtensions\Microsoft\CMake"
+$env:PATH = "$cm\CMake\bin;$cm\Ninja;$env:PATH"
+if (-not (Test-Path "$BuildDir\build.ninja")) { cmake -S $PSScriptRoot -B $BuildDir -G Ninja -DCMAKE_BUILD_TYPE=Release; if ($LASTEXITCODE) { exit 1 } }
+cmake --build $BuildDir; if ($LASTEXITCODE) { exit 1 }
+if ($Test) { ctest --test-dir $BuildDir -j 4 --output-on-failure; if ($LASTEXITCODE) { exit 1 } }
+if ($Run) { Push-Location $PSScriptRoot; & "$BuildDir\QuantumCosmos.exe"; Pop-Location }

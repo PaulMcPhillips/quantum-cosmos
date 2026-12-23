@@ -1,0 +1,268 @@
+// The interface that each scale of the simulation implements, and the shared application data.
+#pragma once
+#include "../core/atom.h"
+#include "../core/constants.h"
+#include "../core/cosmic.h"
+#include "../core/recorder.h"
+#include "../gfx/render.h"
+#include "imgui.h"
+#include <chrono>
+#include <optional>
+
+namespace qc {
+// The buttons at the top right. They are the same for all scales.
+struct Overlays {
+    bool radiation = false, gravity = false, magnetic = false, paths = true, labels = true;
+};
+
+// An object that one scene gives to a different scene.
+struct CustomBody {
+    std::string name;
+    double massKg, radiusKm, temperature, luminosity;
+    std::string kind;
+    std::vector<std::pair<std::string, double>> mix;
+}; // an object from the Forge
+
+// The scales, from small to large.
+enum SceneId {
+    SceneNucleus,
+    SceneAtom,
+    SceneWave,
+    SceneMolecules,
+    SceneLife,
+    SceneForge,
+    SceneFormation,
+    SceneUniverse,
+    SceneBlackHole,
+    SceneMerger,
+    SceneCount
+};
+
+// Data and services that all scenes share.
+struct App {
+    Renderer &r;
+    AtomData &atoms;
+    Overlays ov;
+    int request = -1;
+    std::optional<CustomBody> toUniverse;
+    std::optional<CustomBody> toForge;
+    int forgeElement = 0;
+    double wall = 0;
+    ImFont *bold = nullptr;
+    bool freeze = false;
+    std::string focus;
+    ImVec2 viewMin{}, viewMax{};
+    mutable std::vector<ImVec4> labelBoxes; // screen areas that already have a label in this frame
+
+    // Asks the main loop to open a different scene.
+    void go(int scene) { request = scene; }
+
+    void label(const View &v, dvec3 p, const std::string &t, ImU32 colour,
+               float dy = 0) const { // text at a 3D position
+        vec2 s;
+        if (!ov.labels || !v.project(p, s)) return;
+        float k = 1 / r.renderScale;
+        auto *d = ImGui::GetBackgroundDrawList();
+        ImVec2 z = ImGui::CalcTextSize(t.c_str());
+        ImVec2 at(s.x * k + 9, s.y * k - z.y / 2 + dy);
+        ImVec4 b(at.x, at.y, at.x + z.x, at.y + z.y);
+        for (auto &o : labelBoxes)
+            if (b.x < o.z && b.z > o.x && b.y < o.w && b.w > o.y) return;
+        labelBoxes.push_back(b); /* labels must not cover each other */
+        d->AddText({at.x + 1, at.y + 1}, IM_COL32(0, 0, 0, 200), t.c_str());
+        d->AddText(at, colour, t.c_str());
+    }
+};
+
+// One scale of the universe. The main loop calls update() and draw() for the scene that is open.
+class Scene {
+public:
+    explicit Scene(App &a) : app(a) {}
+
+    virtual ~Scene() = default;
+    App &app;
+    Camera cam;
+    bool playing = true, ready = false;
+    double rate = 1;
+    virtual const char *name() const = 0;
+    virtual const char *scale() const = 0;
+    virtual const char *info() const = 0;
+
+    virtual void choose(int) {} // starts the experiment with this number
+
+    virtual void start() {}
+
+    virtual void update(double dt) = 0;
+    virtual void draw(const View &v) = 0;
+    virtual void panel() = 0;
+    virtual double now() const = 0;
+
+    virtual double tMin() const { return 0; }
+
+    virtual double tMax() const = 0;
+    virtual void seek(double t) = 0; // the time slider
+    virtual std::string timeText(double t) const = 0;
+    virtual std::string rateText() const = 0;
+    virtual double rateMin() const = 0;
+    virtual double rateMax() const = 0;
+
+    virtual bool busy() const { return false; }
+
+    virtual void restart() { start(); }
+
+    virtual float nearPlane() const { return float(cam.dist * .02); }
+
+    virtual vec3 background() const { return {.006f, .008f, .014f}; }
+
+    virtual void click(const View &, vec2) {}
+
+    virtual int zoomIn() const { return -1; }
+
+    virtual int zoomOut() const { return -1; } // the next scene when the mouse wheel reaches the limit
+
+    virtual void overlayNote() {} // explains the overlay buttons at this scale
+};
+
+// Base class for simulations that calculate step by step. It records states, thus the slider can go back.
+// When you go forward, it calculates all steps up to the selected time.
+template <class State>
+class Stepped : public Scene {
+public:
+    using Scene::Scene;
+    Recorder<State> rec;
+    double target = -1, carry = 0, horizon = 1;
+    bool slow = false;
+    virtual State &state() = 0;
+    virtual double stateTime() const = 0;
+    virtual double stepSize() const = 0;
+    virtual void advance(int steps) = 0;
+
+    virtual void restored() {}
+
+    // Starts a new recording with the present state as time zero.
+    void begin(double interval, double horizon_, size_t limit = 240) {
+        rec.limit = limit;
+        rec.clear(interval);
+        rec.add(stateTime(), state());
+        target = -1;
+        carry = 0;
+        horizon = horizon_;
+    }
+
+    double now() const override { return stateTime(); }
+
+    double tMax() const override { return std::max(horizon, rec.last()); }
+
+    bool busy() const override { return target >= 0; }
+
+    // The time slider. Backward: load a saved state. Forward: set a target that update() then calculates.
+    void seek(double t) override {
+        t = std::max(0., t);
+        if (t < stateTime()) {
+            double at;
+            if (auto *s = rec.rewind(t, at)) {
+                state() = *s;
+                restored();
+            }
+        }
+        if (t > stateTime() + stepSize())
+            target = t;
+        else
+            target = -1;
+    }
+
+    // Calculates the steps for this frame. A time budget keeps the picture smooth:
+    // if the computer is too slow, the simulation runs slower but does not stop the menu.
+    void update(double dt) override {
+        auto t0 = std::chrono::steady_clock::now();
+        auto ms = [&] {
+            return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        };
+        bool catchUp = target >= 0;
+        double budget = catchUp ? 45 : 13;
+        slow = false;
+        if (!catchUp) {
+            if (!playing) return;
+            carry += rate * dt / stepSize();
+        }
+        while (catchUp ? stateTime() < target : carry >= 1) {
+            int n = catchUp ? std::max(1, int(std::min(8., std::ceil((target - stateTime()) / stepSize()))))
+                            : int(std::min(4., carry));
+            advance(n);
+            carry -= n;
+            if (rec.due(stateTime())) rec.add(stateTime(), state());
+            if (ms() > budget) {
+                slow = !catchUp && carry > 4;
+                if (!catchUp) carry = std::min(carry, 1.);
+                break;
+            }
+        }
+        if (catchUp) carry = 0;
+        if (catchUp && stateTime() >= target - 1e-12) target = -1;
+        if (stateTime() > horizon * .98) horizon *= 1.5;
+    }
+};
+
+// Small user interface helpers
+namespace ui {
+// A headline with a line below it.
+inline void title(App &a, const char *t) {
+    ImGui::Dummy({0, 4});
+    if (a.bold) ImGui::PushFont(a.bold, 0);
+    ImGui::TextUnformatted(t);
+    if (a.bold) ImGui::PopFont();
+    ImGui::Separator();
+}
+
+// A slider with its name above it. `log` gives a logarithmic scale.
+inline bool slide(const char *n, double *v, double lo, double hi, const char *f = "%.3g", bool log = false) {
+    ImGui::TextDisabled("%s", n);
+    ImGui::SetNextItemWidth(-1);
+    ImGui::PushID(n);
+    bool r = ImGui::SliderScalar("##s", ImGuiDataType_Double, v, &lo, &hi, f,
+                                 log ? ImGuiSliderFlags_Logarithmic : 0);
+    ImGui::PopID();
+    return r;
+}
+
+// The same slider for whole numbers.
+inline bool slideI(const char *n, int *v, int lo, int hi) {
+    ImGui::TextDisabled("%s", n);
+    ImGui::SetNextItemWidth(-1);
+    ImGui::PushID(n);
+    bool r = ImGui::SliderInt("##s", v, lo, hi);
+    ImGui::PopID();
+    return r;
+}
+
+// One line with a name and a value.
+inline void row(const char *k, const char *f, ...) {
+    ImGui::TextDisabled("%s", k);
+    ImGui::SameLine(140);
+    va_list a;
+    va_start(a, f);
+    ImGui::TextV(f, a);
+    va_end(a);
+}
+
+// Explanatory text.
+inline void note(const char *t) {
+    ImGui::PushStyleColor(ImGuiCol_Text, {.62f, .69f, .8f, 1});
+    ImGui::TextWrapped("%s", t);
+    ImGui::PopStyleColor();
+}
+} // namespace ui
+
+using ScenePtr = std::unique_ptr<Scene>;
+ScenePtr makeNucleus(App &);
+ScenePtr makeAtom(App &);
+ScenePtr makeWave(App &);
+ScenePtr makeMolecules(App &);
+ScenePtr makeLife(App &);
+ScenePtr makeForge(App &);
+ScenePtr makeFormation(App &);
+ScenePtr makeUniverse(App &);
+ScenePtr makeBlackHole(App &);
+ScenePtr makeMerger(App &);
+std::string number(double v, int digits = 3); // 1.23 x 10^4 style for large and small numbers
+} // namespace qc
