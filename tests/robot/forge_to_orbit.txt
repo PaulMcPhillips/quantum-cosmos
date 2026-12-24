@@ -7,6 +7,13 @@ above Radius: 6200
 below Radius: 6500
 above Central pressure: 300
 below Central pressure: 420
+# The distance from the Sun gives the temperature: 279 K at 1 au, and T ~ 1 / sqrt(distance).
+above Temperature: 278
+below Temperature: 279
+set Distance from the Sun (au) 4
+wait 5
+above Temperature: 139
+below Temperature: 140
 click Sun
 wait 5
 above Luminosity: 0.9
@@ -35,6 +42,11 @@ above Orbit speed: 23.5
 below Orbit speed: 23.6
 light 500 300 300 300: 0.1
 
+# The light of the Sun gives the temperature at this place too.
+expect Type: Gas giant
+above Temperature: 219
+below Temperature: 222
+
 # Two times the gravity: the object falls toward the Sun.
 set Strength of gravity (1 = real) 2
 ready
@@ -47,6 +59,22 @@ click Remove
 ready
 wait 60
 expect Type: Star
+click Real solar system again
+ready
+wait 30
+expect status: 2025-01-01
+
+# A star from the Forge gives light and has its own temperature. It is no planet.
+click Forge
+ready
+click White dwarf
+wait 5
+set Distance from the Sun (au) 3
+click Put it in orbit
+ready
+wait 200
+expect Type: White dwarf
+above Temperature: 4000
 click Real solar system again
 ready
 wait 30

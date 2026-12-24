@@ -57,7 +57,7 @@ to go to the next scale, and use the buttons that give an object to a different 
 | Wave | 10⁻⁹ m | Send an electron through a double slit, a barrier or a crystal. Measure its position. |
 | Molecules | 10⁻⁹ m | Atoms make and break chemical bonds. Burn hydrogen, dissolve salt, make minerals, start the primordial soup, or type a molecule as a SMILES text (for example `CCO` for ethanol). |
 | Life | 10⁻⁸ m | Lipids join and make membranes without help. Look into a protocell: a closed membrane with genomes. The genomes copy themselves with errors and evolve. |
-| Forge | 10⁴ to 10¹⁰ m | Select the elements and the mass. The equations decide if you get an asteroid, a planet, a star, a white dwarf, a neutron star or a black hole. |
+| Forge | 10⁴ to 10¹⁰ m | Select the elements and the mass. The equations decide if you get an asteroid, a planet, a star, a white dwarf, a neutron star or a black hole. The distance from the Sun decides about seas, ice and clouds. |
 | Planet formation | 10¹¹ m | A disc of rocks makes planets. Send the largest one to the Forge, and from there into the solar system. |
 | Universe | 10⁶ to 10²¹ m | The real solar system, 109 400 real stars and the Milky Way. This scene also has the plate tectonics. |
 | Black hole | 10⁴ to 10¹³ m | The light goes on curved paths. Send stars to the hole, and compare your clock with a clock on the Earth. |

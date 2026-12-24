@@ -1,5 +1,6 @@
 #include "planet.h"
 #include "../core/solar.h"
+#include "scene.h"
 #include <algorithm>
 
 namespace qc {
@@ -100,6 +101,109 @@ void realLook(PlanetLook &p, TextureCache &files, const std::string &name, doubl
     }
 }
 
+// ---- Worlds without a map
+
+void inventedLook(PlanetLook &p, const WorldData &w) {
+    const Layers &mix = w.mix;
+    double T = w.temperature, earths = w.mass / k::Mearth;
+    auto part = [](double x, double from, double to) { // 0 to 1 between two limits
+        return float(std::clamp((x - from) / (to - from), 0., 1.));
+    };
+    float vary = float(hash64(uint64_t(w.seed * 1000) + 17) % 1000) / 1000; // each planet is different
+    p.seed = std::fmod(w.seed, 97.f);
+    p.airHeight = .0016f;
+    if (mix.gas > .02) { // giant planets
+
+        // Their clouds depend on the temperature (classes of Sudarsky and others, 2000): ammonia, water,
+        // no clouds, dark gas with sodium, and drops of rock.
+        struct Class {
+            double T;
+            vec3 colour;
+        };
+
+        static const Class gas[] = {
+            {0, {.80f, .66f, .50f}},     {150, {.80f, .66f, .50f}},  {210, {.84f, .84f, .83f}},
+            {330, {.66f, .74f, .84f}},   {550, {.20f, .33f, .60f}},  {900, {.15f, .16f, .20f}},
+            {1300, {.13f, .11f, .105f}}, {1900, {.36f, .28f, .22f}}, {1e9, {.36f, .28f, .22f}}};
+        size_t i = 1;
+        while (T > gas[i].T) ++i;
+        p.colour = glm::mix(gas[i - 1].colour, gas[i].colour, part(T, gas[i - 1].T, gas[i].T));
+        if (mix.gas > .5)
+            p.colour *= glm::mix(vec3(1), vec3(1.08f, 1.12f, 1.12f), vary * part(T, 230, 150));
+        else // ice giants: methane takes the red light away
+            p.colour = glm::mix(glm::mix(vec3(.28f, .50f, .80f), vec3(.55f, .76f, .82f), vary), p.colour,
+                                part(T, 140, 330));
+        p.kind = 2;
+        p.airHeight = .0012f;
+        p.airDensity = .4f;
+        p.light = .85f;
+        p.heat = float(std::max(T > 850 ? T : 0., w.heat));
+        p.glow = glowOf(p.heat, T);
+        return;
+    }
+    // Does the planet hold its air? The escape speed must be 6 times higher than the speed of nitrogen.
+    double molecule = .02985 * std::sqrt(std::max(T, 60.)); // km/s
+    bool air = w.escape > 6 * molecule && w.mass > 2e22, wet = mix.water > .0002, ocean = mix.water > .1;
+    bool runaway = T > 296; // the seas boil, and the steam makes the planet hotter and hotter
+    p.heat = float(std::max(T > 850 ? T * 1.05 : 0., w.heat));
+    if (air && wet && p.heat < 600 && (!runaway || ocean)) { // seas, or ice
+        p.kind = 1;
+        p.airDensity = float(std::clamp(earths, .25, 1.4));
+        p.seaLevel = ocean ? .5f : .10f * (vary - .5f) - .14f * part(T, 284, 296);
+        // The ice comes down from the poles when the planet is cold. Below 215 K it covers everything.
+        p.iceFrom =
+            T > 279 ? glm::mix(.93f, 1.4f, part(T, 279, 292)) : glm::mix(-.2f, .93f, part(T, 215, 279));
+        p.plants = ocean || w.dark ? 0.f : part(T, 245, 262) * part(T, 296, 288);
+        p.clouds = glm::mix(.35f, 1.f, part(T, 215, 250));
+        p.ozone = p.plants;
+        if (runaway) { // an ocean below thick clouds of steam
+            p.haze = .55f + .4f * part(T, 296, 330);
+            p.colour = {.82f, .84f, .86f};
+        }
+        return;
+    }
+    if (air && runaway && earths > .3 && p.heat < 600) { // as Venus: thick clouds, very hot below
+        p.haze = .93f;
+        p.colour = glm::mix(vec3(.80f, .70f, .50f), vec3(.78f, .60f, .42f), vary);
+        p.airColour = {.55f, .6f, .75f};
+        p.airDensity = .9f;
+        return;
+    }
+    // Rock or ice without seas. The iron, the age and the sulphur give different colours.
+    static const vec3 rocks[] = {
+        {.42f, .385f, .345f}, {.50f, .37f, .27f}, {.33f, .32f, .315f}, {.46f, .42f, .33f}};
+    p.colour = rocks[int(vary * 3.999f)];
+    p.colour += vec3(.10f, -.02f, -.05f) * float(std::max(0., mix.iron - .35) * 2);
+    if (mix.water > .25) p.colour = T < 175 ? vec3(.74f, .77f, .80f) : vec3(.40f, .38f, .36f);
+    if (w.mass < 1e19) p.colour *= mix.water > .25 ? .22f : .5f; // comets and asteroids are dark
+    p.craters = !air;
+    p.airDensity = air ? float(std::clamp(earths * .8, .05, 1.)) : 0.f;
+}
+
+void forgedLook(PlanetLook &p, const CustomBody &c, double light) {
+    p.flat = c.layers.gas > .5 ? .055f : .003f; // as Jupiter and the Earth
+    inventedLook(p, {c.massKg, std::sqrt(2 * k::G * c.massKg / (c.radiusKm * 1000)) / 1000, c.layers,
+                     groundTemperature(light), 0, seedOf(c.name)});
+}
+
+double groundTemperature(double light) { return 278.6 * std::pow(light, .25); }
+
+// The camera adapts to the daylight. A gas giant near its star gets so much light that you cannot see its
+// glow on the day side, although it is hot. The law of Planck gives the glow in red light (0.6 micrometres).
+float glowOf(double heat, double ground) {
+    if (heat < 600) return 0;
+    auto planck = [](double T) { return 1 / (std::exp(23980 / T) - 1); };
+    // The daylight at the Earth is 2.16e-5 of the brightness of the surface of the Sun: (radius /
+    // distance)^2.
+    double daylight = 2.16e-5 * std::pow(std::max(ground, 50.) / 278.6, 4) * planck(5772),
+           x = std::clamp((heat - 900) / 1300, 0., 1.);
+    // The camera has a limit for very bright planets. The second part is not physics: it makes the night side
+    // a little visible.
+    return float(std::min(planck(heat) / daylight, 3.) + .04 * x * x * (3 - 2 * x));
+}
+
+float seedOf(const std::string &name) { return float(hash64(std::hash<std::string>{}(name)) % 97); }
+
 // Sends the numbers to the shader and draws one rectangle that covers the planet. The shader calculates the
 // exact shape for each pixel.
 void PlanetPainter::draw(Renderer &r, const PlanetLook &p) {
@@ -133,6 +237,7 @@ void PlanetPainter::draw(Renderer &r, const PlanetLook &p) {
         s.set("uScarNow", p.scarNow, p.scars);
     }
     s.set("uHaze", p.haze);
+    s.set("uGlow", p.glow);
     s.set("uShineDir", p.shineDir);
     s.set("uShine", p.shine);
     s.set("uHasTex", p.day ? 1 : 0);

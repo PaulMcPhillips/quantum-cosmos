@@ -1,8 +1,11 @@
 // The appearance of planets and moons. All scenes use this file, thus a planet looks the same everywhere.
 #pragma once
+#include "../core/cosmic.h"
 #include "../gfx/render.h"
 
 namespace qc {
+struct CustomBody;
+
 // All numbers that the planet shader needs for one body. Lengths are in units of the planet radius.
 struct PlanetLook {
     vec3 centre{0, 0, -5};     // position relative to the camera
@@ -22,6 +25,7 @@ struct PlanetLook {
     float airHeight = 0, airDensity = 0, ozone = 0, clouds = 1, cloudShift = 0;
     float haze = 0;    // 1 = a layer of haze with the colour `colour` hides the ground
     float heat = 0;    // temperature of a molten surface in kelvin
+    float glow = 1;    // brightness of the glow of a hot gas giant, see glowOf
     vec3 sunColour{1}; // colour of the light. 1 = our Sun
     // Planets with seas (kind 1) without a map
     float seaLevel = 0;   // 0 = as on the Earth, .5 = almost no land
@@ -67,6 +71,37 @@ const SurfaceMap *surfaceMap(const std::string &name); // nullptr when the body 
 // ground of Venus and Titan (radar and infrared pictures).
 void realLook(PlanetLook &p, TextureCache &files, const std::string &name, double radius, bool close,
               bool clouds);
+
+// A world without a map: the player made it in the Forge or in the Sandbox.
+struct WorldData {
+    double mass = 0;          // kg
+    double escape = 0;        // escape speed, km/s
+    Layers mix;               // parts of metal, rock, water and gas
+    double temperature = 255; // of the ground, K
+    double heat = 0;          // of a molten surface after an impact, K
+    float seed = 0;           // each number gives a different world
+    bool dark = false;        // no star is near, thus no plants
+};
+
+// Fills in the colours, the air, the seas, the ice and the clouds of such a world. They depend on its
+// temperature and its mass.
+void inventedLook(PlanetLook &p, const WorldData &w);
+
+// The same for a planet from the Forge. `light` is the light that it gets, 1 = as the Earth gets from the
+// Sun.
+void forgedLook(PlanetLook &p, const CustomBody &c, double light);
+
+// Temperature (K) of dark ground in this light. A ball that is in balance sends out as much energy as it
+// gets, and the law of Stefan and Boltzmann (energy ~ T^4) gives the fourth root.
+double groundTemperature(double light);
+
+// How bright a hot gas giant glows, in relation to the daylight. `heat` is its temperature in K, `ground` is
+// the temperature that its star gives to it, also in K.
+float glowOf(double heat, double ground);
+
+// The number that selects the random shapes of a surface. It comes from the name of the object, thus the
+// object has the same surface in all scenes.
+float seedOf(const std::string &name);
 
 // Holds the GPU program. Each scene that draws planets has one painter.
 class PlanetPainter {

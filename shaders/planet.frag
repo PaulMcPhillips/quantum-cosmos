@@ -6,7 +6,7 @@ layout(location = 0) out vec4 o;
 uniform vec3 uCentre, uSun, uColour, uAirColour, uTint;
 uniform mat3 uRot;
 uniform float uFlat, uSunAngle, uAirHeight, uAirDensity, uOzone, uUnit, uSeed, uLight, uFill, uCloudShift,
-    uKind, uHeat, uRelief, uCloudy, uHaze;
+    uKind, uHeat, uGlow, uRelief, uCloudy, uHaze;
 uniform vec2 uTexSize;            // width of the colour map and of the height map in pixels
 uniform vec3 uShineDir, uShine;   // light that a near planet reflects to this moon
 uniform int uHasTex, uEarth, uCraters, uShadowCount;
@@ -492,9 +492,11 @@ void main() {
         }
         base = mix(base, uColour, uHaze); // thick haze hides the ground (Titan)
         if (uScars > 0) scars(p, uKind > 1.5, base, bump, sea, glow);
-        if (uHeat > 600. && uKind > 1.5) { // a hot giant planet: the light comes from deep below the clouds
-            float deep = 1.4 - 1.1 * clamp(dot(base, vec3(.6)), 0., 1.);
-            glow += blackbody(uHeat) * pow(uHeat / 1700., 4.) * deep;
+        if (uHeat > 600. && uKind > 1.5) {
+            // A hot giant planet: the light comes from deep below the clouds. Bright clouds hide it, as in the
+            // infrared pictures of Jupiter. At the edge you see only the higher and colder gas (limb darkening).
+            float deep = 1.35 - 1.4 * min(dot(base, vec3(.3333)), .8), centre = max(nv, 0.);
+            glow += blackbody(uHeat * mix(.42, 1., centre * min(deep + .25, 1.))) * uGlow * deep * (.2 + .8 * centre);
         } else if (uHeat > 600.) { // molten rock: a dark crust with glowing cracks. Hot bodies glow everywhere.
             float crack = pow(ridged(p * 5. + uSeed + uRes.w * .004, 6), 2.), hot = smoothstep(900., 1900., uHeat);
             float T = mix(uHeat * .62, uHeat * 1.08, clamp(crack * 1.5 + hot * .55, 0., 1.));

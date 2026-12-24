@@ -16,13 +16,21 @@ struct Overlays {
     bool plateColours = false, seaFloor = false; // two more views for the plate tectonics
 };
 
-// An object that one scene gives to a different scene.
+// An object that one scene gives to a different scene, for example a planet from the Forge.
 struct CustomBody {
-    std::string name;
-    double massKg, radiusKm, temperature, luminosity;
-    std::string kind;
-    std::vector<std::pair<std::string, double>> mix;
-}; // an object from the Forge
+    std::string name, kind;
+    double massKg = 0, radiusKm = 1;
+    double temperature = 0, luminosity = 0;          // K and W, only for objects that make their own light
+    double au = 1.5;                                 // distance from its star
+    Layers layers;                                   // parts of metal, rock, water and gas
+    std::vector<std::pair<std::string, double>> mix; // parts of the elements
+
+    bool hole() const { return kind == "Black hole"; }
+
+    // Stars, brown dwarfs, white dwarfs and neutron stars make light. All of them have more than 13 Jupiter
+    // masses, and planets have less.
+    bool shines() const { return massKg >= .0124 * k::Msun && !hole(); }
+};
 
 // The scales, from small to large.
 enum SceneId {

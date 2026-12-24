@@ -178,21 +178,47 @@ public:
         eph.start(bodies, t, (lo - k::epoch) * k::day, (hi - k::epoch) * k::day, grav);
     }
 
-    // Puts an object from the Forge on a circular orbit around the Sun. The speed is v = sqrt(GM / r).
-    // The distance in au is at the end of the text `kind`, after the character '|'.
-    void addCustom(CustomBody c) {
-        double au = 1.5;
-        auto p = c.kind.find('|');
-        if (p != std::string::npos) {
-            au = std::stod(c.kind.substr(p + 1));
-            c.kind = c.kind.substr(0, p);
+    // A star in the sky of a body
+    struct Lamp {
+        dvec3 to{1, 0, 0};                          // from the body to the star, km
+        double radius = 695700, temperature = 5772; // km, K
+        double light = 0;                           // 1 = as the Earth gets from the Sun
+    };
+
+    // The two brightest stars in the sky of this place, and the light of all stars. Usually the Sun is the
+    // only star, but the player can add stars with the Forge.
+    struct Sky {
+        Lamp first, second;
+        double light = 0;
+    };
+
+    Sky skyAt(dvec3 p) const {
+        Sky s;
+        auto add = [&](dvec3 star, double radius, double temperature, double suns) {
+            dvec3 to = star - p;
+            double d = glm::length(to);
+            if (d < radius * 1.01) return; // the star does not light itself
+            Lamp l{to, radius, temperature, suns * std::pow(k::au_km / d, 2)};
+            s.light += l.light;
+            if (l.light > s.first.light) std::swap(l, s.first);
+            if (l.light > s.second.light) s.second = l;
+        };
+        add(R[0], 695700, 5772, 1);
+        for (size_t i = 0; i < custom.size(); ++i) {
+            const CustomBody &c = custom[i];
+            if (c.shines()) add(R[known + i], c.radiusKm, c.temperature, c.luminosity / k::Lsun);
         }
+        return s;
+    }
+
+    // Puts an object from the Forge on a circular orbit around the Sun. The speed is v = sqrt(GM / r).
+    void addCustom(const CustomBody &c) {
         eph.sample((jd - k::epoch) * k::day, R, V);
         Body b;
         b.name = c.name;
         b.gm = c.massKg * k::G * 1e-9;
         b.radius = c.radiusKm;
-        double r = au * k::au_km, a = 1.1 + custom.size() * 1.7, v = std::sqrt((bodies[0].gm + b.gm) / r);
+        double r = c.au * k::au_km, a = 1.1 + custom.size() * 1.7, v = std::sqrt((bodies[0].gm + b.gm) / r);
         b.r = R[0] + dvec3(cos(a), sin(a), .02) * r;
         b.v = V[0] + dvec3(-sin(a), cos(a), 0) * v;
         restartEphemeris();
@@ -566,14 +592,21 @@ public:
         if (dist > rad * 2200) return;
         auto &r = app.r;
         PlanetLook p;
-        dvec3 toSun = R[0] - pos;
+        // The light comes from the brightest star. The camera adapts to its strength and to its colour.
+        const Sky sky = skyAt(pos);
+        const dvec3 toSun = sky.first.to;
         p.centre = vec3((pos - v.eye) / rad);
         p.sun = vec3(glm::normalize(toSun));
-        p.sunAngle = float(695700 / glm::length(toSun));
+        p.sunAngle = float(std::min(.5, sky.first.radius / glm::length(toSun)));
+        if (sky.first.temperature != 5772) {
+            vec3 c = blackbodyColour(sky.first.temperature) / blackbodyColour(5772);
+            c = glm::mix(vec3(1), c, .55f);
+            p.sunColour = c / glm::dot(c, vec3(.2126f, .7152f, .0722f));
+        }
         p.rot = rotationOf(b, moon);
         p.flat = b ? float(b->flattening) : 0.f;
         p.unit = float(rad);
-        p.seed = float(hash64(std::hash<std::string>{}(nm)) % 97);
+        p.seed = seedOf(nm);
         p.fill = float(fillLight);
         // Bodies between this body and the Sun make eclipses. Keep a maximum of six.
         auto add = [&](dvec3 q, double radius) {
@@ -601,7 +634,7 @@ public:
         if (parent != nm) {
             dvec3 d = pp - pos;
             double far_ = glm::length(d), rp = bodies[bodyIndex(parent)].radius,
-                   a = std::acos(std::clamp(glm::dot(-d / far_, glm::normalize(R[0] - pp)), -1., 1.)),
+                   a = std::acos(std::clamp(glm::dot(-d / far_, glm::normalize(toSun)), -1., 1.)),
                    phase = (std::sin(a) + (k::pi - a) * std::cos(a)) / k::pi;
             auto *pm = surfaceMap(parent);
             auto *pi = infoFor(parent);
@@ -609,6 +642,11 @@ public:
             if (pm && pi)
                 p.shine = pi->colour / std::max(pi->colour.x, pi->colour.z) *
                           float(pm->albedo * phase * rp * rp / (far_ * far_));
+        }
+        // A second star, when it is brighter than the light from the planet
+        if (float s = float(sky.second.light / std::max(sky.first.light, 1e-30)); s > p.shine.y) {
+            p.shineDir = vec3(glm::normalize(sky.second.to));
+            p.shine = glm::mix(vec3(1), blackbodyColour(sky.second.temperature), .5f) * s;
         }
         // The maps. A body with a size of a few pixels does not need them.
         bool near_ = v.pixels(rad, dist) > 4;
@@ -622,13 +660,7 @@ public:
             p.clouds = showClouds ? 1.f : 0.f;
             p.cloudShift = float(std::fmod((jd - k::epoch) * .02 / (2 * k::pi), 1.));
         }
-        if (cb) { // an object that the user made
-            bool giant = cb->kind.find("giant") != std::string::npos;
-            p.colour = giant ? vec3(.75f, .62f, .48f) : vec3(.45f, .4f, .36f);
-            p.kind = giant ? 2.f : cb->massKg > 2e24 ? 1.f : 0.f;
-            p.airHeight = .0013f;
-            p.airDensity = cb->massKg > 2e24 ? .8f : 0.f;
-        }
+        if (cb) forgedLook(p, *cb, sky.light); // an object that the player made
         if (tect.holds(nm) && (tect.still || tect.sideLight)) {
             // The globe does not turn, thus one side would always be dark. Put the light beside the camera.
             p.sun = glm::normalize(v.fwd * -.64f + v.right * .67f + v.up * .38f);
@@ -643,7 +675,8 @@ public:
         eye.begin();
         auto look = [&](const std::string &nm, dvec3 p, double rad) {
             if (!LightMeter::sees(v, p, rad)) return;
-            double day = .5 + .5 * glm::dot(glm::normalize(v.eye - p), glm::normalize(R[0] - p)); // lit part
+            double day =
+                .5 + .5 * glm::dot(glm::normalize(v.eye - p), glm::normalize(skyAt(p).first.to)); // lit part
             if (tect.holds(nm) && (tect.still || tect.sideLight)) day = .82; // see drawBody
             auto *m = surfaceMap(nm);
             eye.body(v, p, rad, day, m ? m->albedo : .3);
@@ -804,9 +837,7 @@ public:
             float px = v.pixels(rad, o.d);
             const CustomBody *cb =
                 !m && o.i >= known && o.i - known < int(custom.size()) ? &custom[o.i - known] : nullptr;
-            bool star = nm == "Sun" ||
-                        (cb && (cb->luminosity > 1e23 || cb->kind.find("star") != std::string::npos)),
-                 hole = cb && cb->kind == "Black hole";
+            bool star = nm == "Sun" || (cb && cb->shines()), hole = cb && cb->hole();
             if (star) {
                 double T = cb ? cb->temperature : 5772;
                 if (o.d < rad * 9000) {
@@ -1214,6 +1245,15 @@ public:
             ui::row("Temperature", "%.0f K", b->tempK);
             if (b->fieldT > 0) ui::row("Magnetic field", "%.3g \u00b5T", b->fieldT * 1e6);
             if (b->wRate) ui::row("Day (rotation)", "%.2f hours", 8640 / std::abs(b->wRate));
+        }
+        if (focus.kind == KBody && focus.index >= known) { // an object from the Forge
+            const CustomBody &c = custom[focus.index - known];
+            bool planet = !c.shines() && !c.hole();
+            ui::row("Type", "%s", c.kind.c_str());
+            ui::row("Radius", "%s km", number(c.radiusKm).c_str());
+            if (!c.hole())
+                ui::row("Temperature", "%.0f K",
+                        planet ? groundTemperature(skyAt(position(focus)).light) : c.temperature);
         }
         if (focus.kind == KBody)
             ui::row("Mass", "%s kg", number(bodies[focus.index].gm * 1e9 / k::G).c_str());

@@ -256,6 +256,7 @@ public:
                 double w = p.ice;
                 CustomBody b;
                 b.massKg = p.m * k::Msun;
+                b.au = glm::length(p.r);
                 b.name = "New planet";
                 b.mix = {{"Fe", .32 * (1 - w)},
                          {"O", .30 * (1 - w) + .888 * w},
@@ -299,7 +300,7 @@ public:
     bool burnOn = false;
     std::vector<std::array<float, 8>> hist;
     char nm[48] = "New world";
-    double au = 1.5;
+    double au = 1; // distance from the Sun. It gives a planet its temperature.
     using Scene::Scene;
 
     const char *name() const override { return "Forge"; }
@@ -328,12 +329,13 @@ public:
 
     double rateMax() const override { return 1000; }
 
-    // The objects of the "Start from" buttons: name, mass, elements, age in millions of years.
+    // The objects of the "Start from" buttons: name, mass, elements, age in millions of years, distance from
+    // the Sun in au.
     struct Preset {
         const char *name;
         double mass;
         std::map<std::string, double> mix;
-        double age;
+        double age, au = 1.5;
     };
 
     static const std::vector<Preset> &presets() {
@@ -342,10 +344,10 @@ public:
                                                          {"Fe", .2}, {"Si", .1}, {"Mg", .1}},
             earth{{"C", .1}, {"O", 30}, {"Mg", 15}, {"Si", 16}, {"Fe", 34}, {"H", .03}},
             wet{{"C", .1}, {"O", 50}, {"Mg", 11}, {"Si", 12}, {"Fe", 22}, {"H", 3}};
-        static const std::vector<Preset> t{{"Asteroid", 1e16, earth, 100},
-                                           {"Earth", k::Mearth, earth, 4600},
-                                           {"Water world", 2 * k::Mearth, wet, 4600},
-                                           {"Jupiter", k::Mjup, solar, 4600},
+        static const std::vector<Preset> t{{"Asteroid", 1e16, earth, 100, 2.7},
+                                           {"Earth", k::Mearth, earth, 4600, 1},
+                                           {"Water world", 2 * k::Mearth, wet, 4600, 1},
+                                           {"Jupiter", k::Mjup, solar, 4600, 5.2},
                                            {"Sun", k::Msun, solar, 4600},
                                            {"Old Sun", k::Msun, solar, 12500},
                                            {"White dwarf", k::Msun, solar, 13900},
@@ -360,6 +362,21 @@ public:
         auto &q = presets()[std::clamp(i, 0, int(presets().size()) - 1)];
         preset(q.mass, q.mix);
         age = q.age;
+        au = q.au;
+    }
+
+    // All data of the object, for the painter and for the solar system
+    CustomBody forged() const {
+        CustomBody c;
+        c.name = nm;
+        c.kind = obj.kind;
+        c.massKg = obj.mass;
+        c.radiusKm = obj.radius / 1000;
+        c.temperature = obj.temperature;
+        c.luminosity = obj.luminosity;
+        c.au = au;
+        c.layers = obj.layers;
+        return c;
     }
 
     // Sets the mass and the elements.
@@ -371,6 +388,7 @@ public:
 
     // Shows an object with the mass of the Earth first.
     void start() override {
+        choose(1);
         rate = 20;
         playing = false;
         cam.minDist = 1.15;
@@ -389,6 +407,7 @@ public:
             for (auto &[a, c] : b.mix) m[a] = c * 100;
             preset(b.massKg, m);
             age = 100;
+            au = std::clamp(b.au, .02, 60.);
         }
         if (playing) {
             age = std::min(age + rate * dt, tMax());
@@ -417,12 +436,10 @@ public:
         r.ao = 0;
         r.exposure = 1;
         r.bloom = .1f;
-        bool star = obj.kind.find("star") != std::string::npos || obj.kind.find("dwarf") != std::string::npos;
-        if (obj.kind.find("Dwarf") == 0) star = false;
-        if (obj.kind == "Neutron star") star = true;
+        const CustomBody made = forged();
+        bool star = made.shines(), bh = made.hole();
         glDisable(GL_DEPTH_TEST);
         hole.use();
-        bool bh = obj.kind == "Black hole";
         hole.set("uEye", bh ? vec3(v.eye) * 3.2f : vec3(v.eye) * 1000.f);
         hole.set("uTime", float(app.wall * 6));
         hole.set("uDiscIn", 3.f);
@@ -455,22 +472,8 @@ public:
         float a = float(app.wall * .05);
         p.rot[0] = {std::cos(a), std::sin(a), 0};
         p.rot[1] = {-std::sin(a), std::cos(a), 0};
-        p.flat = obj.layers.gas > .5 ? .05f : .003f;
-        bool gas = obj.layers.gas > .02, ocean = obj.layers.water > .1, rocky = !gas && !ocean,
-             air = gas || (obj.mass > 2e24);
-        p.colour = gas ? (obj.layers.gas > .5 ? vec3(.8f, .66f, .5f) : vec3(.3f, .55f, .8f))
-                       : vec3(.42f, .36f, .31f) + vec3(.25f, -.04f, -.1f) * float(obj.layers.iron);
-        // Water without air is ice. Dust makes it a little darker and warmer, as on the moon Ganymede.
-        if (ocean && !air && !gas)
-            p.colour =
-                glm::mix(p.colour, vec3(.74f, .75f, .76f), std::min(1.f, float(obj.layers.water) * 1.3f));
-        p.airHeight = gas ? .0012f : .0016f;
-        p.airDensity = air ? (gas ? .4f : 1.f) : 0.f;
-        p.ozone = obj.layers.water > .0002 ? 1.f : 0.f;
-        p.seed = float(int(logM * 10) % 17) + 2.f;
-        p.light = gas ? .8f : air ? 1.f : .8f;
-        p.kind = gas ? 2.f : air && obj.layers.water > .0002 ? 1.f : air && rocky ? .8f : 0.f;
-        p.craters = !air;
+        p.sunAngle = float(.00465 / au); // near the Sun, its large disc makes the shadows soft
+        forgedLook(p, made, 1 / (au * au));
         r.exposure = 1.15f;
         r.bloom = .02f;
         r.contrast = 1.18f;
@@ -501,6 +504,8 @@ public:
         ui::title(app, obj.kind.c_str());
         ui::note(obj.phase.c_str());
         double M = obj.mass;
+        const CustomBody made = forged();
+        const bool planet = !made.shines() && !made.hole();
         ui::row("Mass", "%s kg", number(M).c_str());
         if (M > .01 * k::Msun)
             ui::row("", "%.4g Suns", M / k::Msun);
@@ -508,11 +513,13 @@ public:
             ui::row("", "%s Earths", number(M / k::Mearth).c_str());
         ui::row("Radius", "%s km", number(obj.radius / 1000).c_str());
         ui::row("Mean density", "%s kg/m\u00b3", number(obj.rho).c_str());
-        ui::row("Temperature", "%s K", number(obj.temperature).c_str());
+        ui::row("Temperature", "%s K",
+                number(planet ? groundTemperature(1 / (au * au)) : obj.temperature).c_str());
         ui::row("Surface gravity", "%s m/s\u00b2", number(k::G * M / obj.radius / obj.radius).c_str());
         ui::row("Escape speed", "%s km/s",
                 number(std::min(k::c, std::sqrt(2 * k::G * M / obj.radius)) / 1000).c_str());
-        if (obj.luminosity > 1e20) ui::row("Luminosity", "%s Suns", number(obj.luminosity / k::Lsun).c_str());
+        if (!planet && obj.luminosity > 1e20)
+            ui::row("Luminosity", "%s Suns", number(obj.luminosity / k::Lsun).c_str());
         ui::note(obj.detail.c_str());
         ui::title(app, "Mass and elements");
         if (ui::slide("Mass (kg, power of ten)", &logM, 12, 33, "10^%.2f")) dirty = true;
@@ -552,15 +559,12 @@ public:
         ui::title(app, "Send it to the solar system");
         ImGui::SetNextItemWidth(-60);
         ImGui::InputText("Name", nm, 48);
-        ui::slide("Distance from the Sun (au)", &au, .1, 60, "%.2f", true);
+        ui::slide("Distance from the Sun (au)", &au, .02, 60, "%.2f", true);
+        if (planet)
+            ui::note("The distance gives the temperature, and the temperature decides about seas, ice and "
+                     "clouds. Each name gives a different surface.");
         if (ImGui::Button("Put it in orbit", {-1, 0})) {
-            app.toUniverse = CustomBody{nm,
-                                        obj.mass,
-                                        obj.radius / 1000,
-                                        obj.temperature,
-                                        obj.luminosity,
-                                        obj.kind + "|" + std::to_string(au),
-                                        {}};
+            app.toUniverse = made;
             app.go(SceneUniverse);
         }
         ui::note(
