@@ -40,16 +40,24 @@ nothing. When the path of the project is long, the build folder is `%TEMP%\Quant
 Each build also writes two shortcuts on the desktop: **Quantum Cosmos** and **Cosmos Editor**. They always
 point to the newest build, thus one click starts the program. The option `-NoShortcut` stops this.
 
-A package for other computers needs the option `-Portable`. A normal build writes the path of this project
-into the program, as the last place to look for data. A portable build does not, thus it finds its data only
-in its own folder or in the current folder.
+### Make a package for other computers
+
+One script builds the two zip files of a release into the folder `dist`:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\build.ps1 -Portable -NoShortcut -BuildDir C:\Temp\qc-portable
+powershell -ExecutionPolicy Bypass -File .\tools\package.ps1
 ```
 
-A package holds the two programs and four folders beside them: `data`, `shaders`, `assets` and `wiki`.
-Without `wiki` the programs run, but the key F2 shows only a note.
+It takes the version from the line `project(QuantumCosmos VERSION ...)` in `CMakeLists.txt`, builds with
+`-Portable`, and writes `QuantumCosmos-<version>-win64.zip` with the programs, plus
+`QuantumCosmos-<version>-maps.zip` when this computer has the maps. `QuantumCosmos.exe --version` names the
+build.
+
+A portable build is the important part. A normal build writes the path of this project into the program, as
+the last place to look for data. A portable build does not, thus it finds its data only in its own folder or
+in the current folder. The package holds the two programs and three folders beside them: `data`, `shaders`
+and `wiki`. The maps go into a fourth folder, `assets`. Without `wiki` the programs run, but the key F2 shows
+only a note.
 
 The first start of a scene can need up to 10 seconds, because the graphics driver must translate the shaders.
 It keeps the result, thus all later starts are fast.
@@ -396,7 +404,7 @@ The code has three layers. A layer uses only the layers above it in this table.
 | `shaders` | | GLSL. F5 loads them again while the program runs. |
 | `wiki` | | The articles of the built-in wiki: one text file for each article |
 | `tests` | | `tests.cpp` for the physics, `robot/` for the complete program |
-| `tools` | | `fetch_data.py` downloads the public data, `maptool.cpp` converts maps |
+| `tools` | | `fetch_data.py` downloads the public data, `maptool.cpp` converts maps, `package.ps1` builds a release |
 
 Good files to start with: `engine/physics/orbit.h` (gravity), `engine/physics/tdse.h` (Schrödinger equation),
 `engine/physics/sandbox.h` (collisions, tides), `engine/physics/tissue.h` (how cells build an embryo),

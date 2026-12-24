@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
-project(QuantumCosmos LANGUAGES C CXX)
+# The version of the project. tools/package.ps1 reads this line, and the programs show it with --version.
+# Raise it before each release.
+project(QuantumCosmos VERSION 1.1.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -33,6 +35,8 @@ file(GLOB PHYSICS CONFIGURE_DEPENDS engine/core/*.cpp engine/core/*.h engine/phy
 add_library(qc_physics STATIC ${PHYSICS})
 target_link_libraries(qc_physics PUBLIC glm::glm)
 target_include_directories(qc_physics PUBLIC ${CMAKE_SOURCE_DIR})
+# Every part of the program can show the version. PUBLIC, thus the game and the editor also see it.
+target_compile_definitions(qc_physics PUBLIC QC_VERSION="${PROJECT_VERSION}")
 # The program looks for its data in the folder of the program and in the current folder. The path of the
 # source folder is the last chance, because a build folder can be on a different disk. A package for other
 # people must not hold this path: build it with -DQC_PORTABLE=ON.

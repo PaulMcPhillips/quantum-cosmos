@@ -128,7 +128,11 @@ int main(int argc, char **argv) {
             o.scale = atof(next());
         else if (a == "--size")
             sscanf(next(), "%dx%d", &o.w, &o.h);
-        else {
+        else if (a == "--version") {
+            // CMake writes QC_VERSION from the line project(... VERSION ...) in CMakeLists.txt.
+            printf("Quantum Cosmos %s\n", QC_VERSION);
+            return 0;
+        } else {
             printf(
                 "Options: --scene NAME or 0..%d  --focus NAME  --time T  --dist D  --yaw A  --pitch A  "
                 "--rate R  "
@@ -136,7 +140,7 @@ int main(int argc, char **argv) {
                 "--preset N  --film (the guided tour)  --stop N (the tour starts here)  --tour (opens all "
                 "scenes, for a test)  --wheel V (turns the wheel, for a "
                 "test)  --play FILE (a robot uses the menus, see engine/platform/robot.h)  --saves FOLDER  "
-                "--scale 1.5 (size of the menus)\n",
+                "--scale 1.5 (size of the menus)  --version\n",
                 SceneCount - 1);
             return a == "--help" ? 0 : 1;
         }
@@ -552,6 +556,9 @@ int main(int argc, char **argv) {
                     ImGui::Separator();
                     if (ImGui::Button("Open the wiki (F2)"))
                         ui::wikiShow(wiki::articleOf(sceneNames[cur].option));
+                    // The version helps when somebody reports a fault.
+                    ImGui::SameLine();
+                    ImGui::TextDisabled("Quantum Cosmos " QC_VERSION);
                     ImGui::End();
                 }
                 ui::wikiWindow(sx);

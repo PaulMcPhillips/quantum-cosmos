@@ -316,10 +316,14 @@ int main(int argc, char **argv) {
             startType = next();
         else if (a == "--size")
             sscanf(next(), "%dx%d", &w, &h);
-        else {
+        else if (a == "--version") {
+            // CMake writes QC_VERSION from the line project(... VERSION ...) in CMakeLists.txt.
+            printf("Cosmos Editor %s\n", QC_VERSION);
+            return 0;
+        } else {
             printf("Options: --open FILE  --shot FILE.png  --size WxH  --frames N  --scale S  --play FILE  "
                    "--tour "
-                   "NAME (opens every kind of space, saves and opens a file: a test)\n");
+                   "NAME (opens every kind of space, saves and opens a file: a test)  --version\n");
             return a == "--help" ? 0 : 1;
         }
     }
