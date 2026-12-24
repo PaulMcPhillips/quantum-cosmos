@@ -48,6 +48,9 @@ in its own folder or in the current folder.
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Portable -NoShortcut -BuildDir C:\Temp\qc-portable
 ```
 
+A package holds the two programs and four folders beside them: `data`, `shaders`, `assets` and `wiki`.
+Without `wiki` the programs run, but the key F2 shows only a note.
+
 The first start of a scene can need up to 10 seconds, because the graphics driver must translate the shaders.
 It keeps the result, thus all later starts are fast.
 
