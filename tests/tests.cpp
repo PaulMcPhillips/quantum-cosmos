@@ -5,6 +5,7 @@
 #include "../src/core/constants.h"
 #include "../src/core/cosmic.h"
 #include "../src/core/life.h"
+#include "../src/core/sandbox.h"
 #include "../src/core/solar.h"
 #include "../src/core/tdse.h"
 #include "../src/core/tectonics.h"
@@ -795,6 +796,344 @@ static void drift() {
     check("Same seed: same future. Other seed: other future", first == run(5) && first != run(6));
 }
 
+// Collision laws against the published simulations.
+static void collide() {
+    // Leinhardt & Stewart (2012), table 1: bodies of loose pieces, target radius 10 km, density 1000 kg/m^3.
+    // Mass ratio, sine of the angle, speed in m/s, and the mass of the largest piece in the simulation.
+    struct Row {
+        double ratio, b, V, largest;
+    };
+
+    static const Row rows[] = {
+        {1, 0, 24, .76},     {1, 0, 30, .50},     {1, 0, 35, .12},      {1, .35, 17, .48},
+        {1, .35, 30, .23},   {1, .35, 45, .02},   {1, .7, 12, .5},      {1, .7, 80, .28},
+        {1, .7, 150, .04},   {1, .9, 20, .5},     {1, .9, 400, .35},    {1, .9, 600, .25},
+        {.25, 0, 30, .69},   {.25, 0, 50, .09},   {.25, .35, 30, .67},  {.25, .35, 40, .53},
+        {.25, .35, 60, .25}, {.25, .7, 50, .69},  {.25, .7, 100, .52},  {.25, .7, 150, .32},
+        {.25, .9, 120, .77}, {.25, .9, 350, .47}, {.25, .9, 450, .31},  {.1, 0, 40, .79},
+        {.1, 0, 65, .41},    {.1, 0, 80, .14},    {.1, .35, 40, .79},   {.1, .35, 80, .47},
+        {.1, .35, 100, .33}, {.1, .7, 100, .77},  {.1, .7, 200, .52},   {.1, .7, 300, .21},
+        {.1, .9, 400, .70},  {.1, .9, 700, .53},  {.1, .9, 900, .57},   {.025, 0, 100, .77},
+        {.025, 0, 140, .55}, {.025, 0, 160, .51}, {.025, .35, 160, .6}, {.025, .35, 200, .45}};
+    double M = 4. / 3 * k::pi * 1e15, sum = 0;
+    for (auto &r : rows)
+        sum += std::abs(crash({M, 1e4, r.ratio * M, 1e4 * std::cbrt(r.ratio), r.V, r.b}).largest - r.largest);
+    check("Largest piece, mean difference to 40 simulations", sum / std::size(rows) < .18,
+          sum / std::size(rows));
+    near("Energy that breaks two equal bodies, J/kg", crash({M, 1e4, M, 1e4, 30, 0}).limit, 110, .25);
+
+    // Genda, Kokubo & Ida (2012): speed limit for a merger in units of the escape speed.
+    auto limit = [](double ratio, double angle) {
+        double m = k::Mearth, R = 6.371e6;
+        auto a = crash({m, R, ratio * m, R * std::cbrt(ratio), 1e4, std::sin(angle * k::pi / 180)});
+        return a.mergeSpeed / a.escape;
+    };
+    near("Equal planets, 30 degrees: largest merger speed", limit(1, 30), 1.39, .03);
+    near("Equal planets, 45 degrees", limit(1, 45), 1.19, .03);
+    near("Equal planets, 60 degrees", limit(1, 60), 1.11, .03);
+    near("Mass ratio 1:4, 30 degrees", limit(.25, 30), 1.55, .08);
+
+    // Two Earths. The type of the result changes with the speed and the angle.
+    auto type = [](double speed, double b) {
+        double m = k::Mearth, R = 6.371e6;
+        return crash({m, R, m, R, speed * std::sqrt(2 * k::G * m / R), b}).type;
+    };
+    check("Slow head-on hit: one planet", type(1.05, 0) == Crash::Merge);
+    check("Fast head-on hit: broken planets", type(4, 0) == Crash::Shatter);
+    check("Slow grazing hit: one planet", type(1.05, .75) == Crash::Merge);
+    check("Fast grazing hit: both planets continue", type(1.6, .75) == Crash::HitAndRun);
+
+    // The impact that made the Moon: an object like Mars hits at 45 degrees with the escape speed.
+    double all = 1.02 * k::Mearth, small = .13 * all, big = all - small;
+    Impact theia{big, 6.1e6, small, 3.4e6, 9.3e3, .72};
+    double disc = discFraction(theia) * all / 7.342e22;
+    check("Disc after the giant impact: 1 to 2 lunar masses", disc > 1 && disc < 2, disc);
+
+    auto h = mergeHoles(1);
+    near("Two equal black holes: mass that remains", h.mass, .9515, 1e-4);
+    near("Two equal black holes: rotation", h.spin, .686, .002);
+    double fastest = 0;
+    for (double q = .05; q <= 1; q += .01) fastest = std::max(fastest, mergeHoles(q).kick);
+    near("Fastest recoil of a black hole, km/s", fastest, 175.2, .01);
+}
+
+// Puts two things on a common orbit around their centre of mass. x and u: position and velocity of b
+// relative to a.
+static void pair(Thing &a, Thing &b, dvec3 x, dvec3 u) {
+    double m = a.mass + b.mass;
+    a.r = -b.mass / m * x;
+    a.v = -b.mass / m * u;
+    b.r = a.mass / m * x;
+    b.v = a.mass / m * u;
+}
+
+// The sandbox: orbits, relativity, tides, explosions, and quantities that must stay constant.
+static void sandbox() {
+    const Layers rock{.32, .68, 0, 0}, gas{.02, .03, .02, .93};
+    { // An ellipse with e = 0.6 against the exact solution
+        Sandbox w;
+        w.opt.relativity = false;
+        Thing a = makeThing(Kind::Star, k::Msun, gas, "A"), b = makeThing(Kind::Planet, 5e27, gas, "B");
+        double mu = kmG * (a.mass + b.mass), d = k::au_km;
+        dvec3 x(d, 0, 0), u(0, std::sqrt(mu / d * .4), 0), r, v;
+        pair(a, b, x, u);
+        w.add(a);
+        w.add(b);
+        double T = 40 * 86400 * 365.25;
+        while (w.s.t < T) w.step(T);
+        propagate(mu, x, u, T, r, v);
+        check("Ellipse after 40 years, relative error",
+              glm::distance(w.s.things[1].r - w.s.things[0].r, r) < 1e-7 * d,
+              glm::distance(w.s.things[1].r - w.s.things[0].r, r) / d);
+    }
+    { // Three equal stars that follow each other on a path like the number 8 (Chenciner & Montgomery 2000)
+        Sandbox w;
+        w.opt.relativity = false;
+        double L = k::au_km, V = std::sqrt(kmG * k::Msun / L), T = 6.32591398 * L / V;
+        dvec3 x(.97000436, -.24308753, 0), u(-.93240737, -.86473146, 0);
+        Thing s[3];
+        for (auto &t : s) t = makeThing(Kind::Star, k::Msun, gas, "S");
+        s[0].r = x * L;
+        s[1].r = -x * L;
+        s[0].v = s[1].v = -.5 * u * V;
+        s[2].v = u * V;
+        for (auto &t : s) w.add(t);
+        while (w.s.t < 5 * T) w.step(5 * T);
+        double e = 0;
+        for (int i = 0; i < 3; ++i) e = std::max(e, glm::distance(w.s.things[i].r, s[i].r) / L);
+        check("Figure 8 with three stars: closed after 5 turns", e < 1e-4, e);
+    }
+    { // A small body 60 degrees ahead of Jupiter stays there. With a planet of 1/20 of the star it does not.
+        for (double ratio : {1 / 1047., 1 / 20.}) {
+            Sandbox w;
+            w.opt.relativity = w.opt.tides = false;
+            Thing a = makeThing(Kind::Star, k::Msun, gas, "A"),
+                  b = makeThing(Kind::Planet, ratio * k::Msun, gas, "B");
+            Thing c = makeThing(Kind::Planet, 1e15, rock, "C");
+            double d = 7.785e8, V = std::sqrt(kmG * (a.mass + b.mass) / d), T = 2 * k::pi * d / V;
+            pair(a, b, {d, 0, 0}, {0, V, 0});
+            dvec3 way(std::cos(k::pi / 3), std::sin(k::pi / 3), 0), along(-way.y, way.x, 0);
+            c.r = a.r + d * way * 1.002;
+            c.v = a.v + V * along;
+            w.add(a);
+            w.add(b);
+            w.add(c);
+            double worst = 0;
+            while (w.s.t < 60 * T && w.s.things.size() == 3) {
+                w.step(60 * T);
+                dvec3 p = w.s.things[1].r - w.s.things[0].r, q = w.s.things[2].r - w.s.things[0].r;
+                double angle = std::acos(glm::dot(p, q) / glm::length(p) / glm::length(q)) * 180 / k::pi;
+                worst = std::max(worst, std::abs(angle - 60));
+            }
+            if (ratio < .01)
+                check("Trojan of Jupiter: largest angle from 60 degrees", worst < 8, worst);
+            else
+                check("Trojan of a planet with 1/20 of the star: it leaves", worst > 40, worst);
+        }
+    }
+    { // The binary pulsar of Hulse and Taylor: the orbit turns by 4.2266 degrees each year.
+        Sandbox w;
+        Thing a = makeThing(Kind::NeutronStar, 1.4408 * k::Msun, {}, "A"),
+              b = makeThing(Kind::NeutronStar, 1.3873 * k::Msun, {}, "B");
+        double mu = kmG * (a.mass + b.mass), P = 27906.98, e = .6171;
+        double d = std::cbrt(mu * std::pow(P / (2 * k::pi), 2));
+        pair(a, b, {d * (1 - e), 0, 0}, {0, std::sqrt(mu / d * (1 + e) / (1 - e)), 0});
+        w.add(a);
+        w.add(b);
+        while (w.s.t < 60 * P) w.step(60 * P);
+        // This vector points to the place where the two stars are nearest to each other (Laplace vector).
+        dvec3 x = w.s.things[1].r - w.s.things[0].r, u = w.s.things[1].v - w.s.things[0].v;
+        dvec3 to = glm::cross(u, glm::cross(x, u)) / mu - x / glm::length(x);
+        double turned = std::atan2(to.y, to.x) * 180 / k::pi / (60 * P / k::year);
+        near("Binary pulsar: turn of the orbit, degrees/year", turned, 4.2266, .01);
+    }
+    { // Two neutron stars at 300 km lose energy with gravitational waves (Peters 1964).
+        Sandbox w;
+        Thing a = makeThing(Kind::NeutronStar, 1.4 * k::Msun, {}, "A"), b = a;
+        double d = 300, mu = kmG * (a.mass + b.mass);
+        // The speed for a circular orbit with the first correction of Einstein's theory
+        double V = std::sqrt(mu / d * (1 - 2.75 * mu / (d * k::c_km * k::c_km)));
+        pair(a, b, {d, 0, 0}, {0, V, 0});
+        w.add(a);
+        w.add(b);
+        double c = k::c_km, G = mu / 2, T = 5. / 256 * std::pow(c, 5) * std::pow(d, 4) / (G * G * mu);
+        while (w.s.things.size() == 2 && w.s.t < 3 * T) w.step(3 * T);
+        near("Two neutron stars: time until they merge, s", w.s.t, T, .06);
+        check("The result is a black hole", w.s.things[0].kind == Kind::BlackHole,
+              w.s.things[0].mass / k::Msun);
+    }
+    { // The search for contacts must find a very fast small body, also when it only touches the edge.
+        for (double side : {.985, 1.015}) {
+            Sandbox w;
+            Thing a = makeThing(Kind::Planet, k::Mearth, rock, "A"),
+                  b = makeThing(Kind::Planet, 1e15, rock, "B");
+            double D = a.radius + b.radius, V = 300;
+            // Distance of the straight path from the centre that gives this nearest distance on the hyperbola
+            double far = side * D * std::sqrt(1 + 2 * kmG * a.mass / (side * D * V * V));
+            b.r = {-4e7, far, 0};
+            b.v = {V, 0, 0};
+            w.add(a);
+            w.add(b);
+            while (w.s.t < 3e5 && w.s.events.empty()) w.step(3e5);
+            check(side < 1 ? "Path 1.5 % inside of the edge: hit" : "Path 1.5 % outside of the edge: no hit",
+                  w.s.events.empty() == (side > 1), double(w.s.events.size()));
+        }
+    }
+    { // Roche limit: a moon on a circular orbit
+        for (double part : {1.04, .96}) {
+            Sandbox w;
+            Thing a = makeThing(Kind::Planet, 5.683e26, gas, "Planet"),
+                  b = makeThing(Kind::Planet, 1e21, {0, .3, .7, 0}, "Moon");
+            double d = part * rocheLimit(b, a.mass);
+            pair(a, b, {d, 0, 0}, {0, std::sqrt(kmG * (a.mass + b.mass) / d), 0});
+            w.add(a);
+            w.add(b);
+            while (w.s.t < 20 * 86400 && w.s.pieces.empty()) w.step(20 * 86400);
+            check(part > 1 ? "Moon 4 % outside of the Roche limit: complete" : "Moon 4 % inside: it breaks",
+                  w.s.pieces.empty() == (part > 1), w.s.t / 3600);
+        }
+    }
+    { // Comet Shoemaker-Levy 9 passed Jupiter at 1.33 radii in 1992 and broke. At 3 radii it stays complete.
+        for (double q : {1.33, 3.}) {
+            Sandbox w;
+            Thing a = makeThing(Kind::Planet, 1.89813e27, gas, "Jupiter"),
+                  b = makeThing(Kind::Planet, 1e12, {0, .2, .8, 0}, "Comet");
+            a.radius = 71492;
+            b.radius = std::cbrt(1e12 / 600 * 3 / (4 * k::pi)) / 1000; // density 600 kg/m^3
+            double mu = kmG * a.mass, p = q * a.radius, d = 40 * p;
+            double v = std::sqrt(2 * mu / d), along = std::sqrt(2 * mu * p) / d;
+            b.r = {d, 0, 0};
+            b.v = {-std::sqrt(v * v - along * along), along, 0};
+            w.add(a);
+            w.add(b);
+            while (w.s.t < 6 * 86400 && w.s.pieces.empty()) w.step(6 * 86400);
+            check(q < 2 ? "Comet at 1.33 radii of Jupiter: it breaks"
+                        : "Comet at 3 radii of Jupiter: complete",
+                  w.s.pieces.empty() == (q > 2), w.s.t / 86400);
+        }
+    }
+    { // Supernova: the star loses more than half of the mass, thus the planet leaves with a known speed.
+        Sandbox w;
+        Thing a = makeThing(Kind::Star, 12 * k::Msun, gas, "Star"),
+              b = makeThing(Kind::Planet, 1e27, gas, "Planet");
+        double d = 30 * k::au_km, V = std::sqrt(kmG * (a.mass + b.mass) / d);
+        pair(a, b, {d, 0, 0}, {0, V, 0});
+        uint32_t star = w.add(a), planet = w.add(b);
+        w.explode(star);
+        double T = 1000 * k::year;
+        while (w.s.t < T) w.step(T);
+        const Thing *s = w.find(star), *p = w.find(planet);
+        double left = kmG * s->mass, u = glm::distance(p->v, s->v), r = glm::distance(p->r, s->r);
+        near("Speed of the planet after a supernova, km/s", std::sqrt(u * u - 2 * left / r),
+             std::sqrt(V * V - 2 * left / d), .02);
+        check("A neutron star remains", s->kind == Kind::NeutronStar, s->mass / k::Msun);
+    }
+    { // A planet that breaks near a star: the pieces keep all sums constant.
+        Sandbox w;
+        Thing a = makeThing(Kind::WhiteDwarf, .6 * k::Msun, {}, "Dwarf"),
+              b = makeThing(Kind::Planet, 6e24, rock, "Planet");
+        double p = .6 * rocheLimit(b, a.mass), d = 12 * p, mu = kmG * (a.mass + b.mass);
+        double v = std::sqrt(2 * mu / d), along = std::sqrt(2 * mu * p) / d;
+        pair(a, b, {d, 0, 0}, {-std::sqrt(v * v - along * along), along, 0});
+        w.add(a);
+        w.add(b);
+        double M = w.totalMass();
+        dvec3 L = w.angularMomentum();
+        while (w.s.t < 6e4) w.step(6e4);
+        check("Planet near a white dwarf: many pieces", w.s.pieces.size() > 300, double(w.s.pieces.size()));
+        check("Mass is constant", std::abs((w.totalMass() + w.s.lostMass) / M - 1) < 1e-12,
+              (w.totalMass() + w.s.lostMass) / M - 1);
+        check("Momentum is constant (part of the largest value)",
+              glm::length(w.momentum()) < 1e-11 * b.mass * v, glm::length(w.momentum()) / (b.mass * v));
+        check("Angular momentum is constant", glm::distance(w.angularMomentum(), L) < 1e-6 * glm::length(L),
+              glm::distance(w.angularMomentum(), L) / glm::length(L));
+        // On a parabola, one half of the pieces falls back, the other half leaves for ever.
+        double bound = 0, all = 0;
+        for (auto &q : w.s.pieces) {
+            dvec3 x = q.r - w.s.things[0].r, u = q.v - w.s.things[0].v;
+            all += q.mass;
+            if (.5 * glm::dot(u, u) < mu / glm::length(x)) bound += q.mass;
+        }
+        near("Part of the pieces that falls back", bound / all, .5, .12);
+    }
+    { // The same start gives exactly the same future, also after a saved state.
+        Sandbox::State saved;
+        dvec3 place[2];
+        for (int run = 0; run < 2; ++run) {
+            Sandbox w;
+            Thing a = makeThing(Kind::Planet, k::Mearth, rock, "A"),
+                  b = makeThing(Kind::Planet, 5e23, rock, "B");
+            pair(a, b, {3e4, 0, 0}, {-7, 3.4, 0});
+            if (!run) {
+                w.add(a);
+                w.add(b);
+                while (w.s.t < 6000) w.step(6000);
+                saved = w.s;
+            } else
+                w.load(saved);
+            while (w.s.t < 3e4) w.step(3e4);
+            place[run] = w.s.things[0].r;
+            for (auto &p : w.s.pieces) place[run] += p.r;
+        }
+        check("Continue from a saved state: exactly the same result", place[0] == place[1],
+              glm::distance(place[0], place[1]));
+    }
+    Thing sun = makeThing(Kind::Star, k::Msun, gas, "Sun");
+    double in, out;
+    habitableZone(sun, in, out);
+    near("Habitable zone of the Sun, inner edge, au", in / k::au_km, .95, .01);
+    near("Habitable zone of the Sun, outer edge, au", out / k::au_km, 1.676, .01);
+    near("Radius of the Sun, km", sun.radius, 695700, .001);
+    near("Radius of the Earth, km", makeThing(Kind::Planet, k::Mearth, rock, "E").radius, 6371, .02);
+}
+
+// The giant impact: a disc of debris goes into orbit, and a moon grows from it.
+static void moonbirth() {
+    Sandbox w;
+    double all = 1.02 * k::Mearth, m = .13 * all;
+    Thing a = makeThing(Kind::Planet, all - m, {.32, .68, 0, 0}, "Earth"),
+          b = makeThing(Kind::Planet, m, {.3, .7, 0, 0}, "Theia");
+    double D = a.radius + b.radius, V = 1.02 * std::sqrt(2 * kmG * all / D), sine = .72;
+    pair(a, b, {D * 1.0001, 0, 0}, {-V * std::sqrt(1 - sine * sine), V * sine, 0});
+    w.add(a);
+    w.add(b);
+    double M = w.totalMass();
+    dvec3 L = w.angularMomentum();
+    double disc = 0, spin = 0;
+    const Thing *moon = nullptr;
+    while (w.s.t < 120 * 86400. && !moon) {
+        w.step(120 * 86400.);
+        if (disc == 0 && !w.s.pieces.empty()) {
+            const Thing &e = w.s.things[0];
+            double roche = 2.456 * std::cbrt(3 * e.mass / (4 * k::pi * 3e12));
+            dvec3 l(0);
+            for (auto &p : w.s.pieces) {
+                disc += p.mass;
+                l += p.mass * glm::cross(p.r - e.r, p.v - e.v);
+            }
+            spin = glm::length(l) / disc / std::sqrt(kmG * e.mass * roche);
+        }
+        for (auto &t : w.s.things)
+            if (t.name.rfind("New moon", 0) == 0) moon = &t;
+    }
+    check("Mass of the disc in lunar masses", disc > 7e22 && disc < 1.6e23, disc / 7.342e22);
+    check("Angular momentum of the disc (published: 0.8 to 1.1)", spin > .8 && spin < 1.1, spin);
+    check("Mass is constant", std::abs((w.totalMass() + w.s.lostMass) / M - 1) < 1e-11,
+          (w.totalMass() + w.s.lostMass) / M - 1);
+    check("Angular momentum is constant", glm::distance(w.angularMomentum(), L) < 1e-4 * glm::length(L),
+          glm::distance(w.angularMomentum(), L) / glm::length(L));
+    check("A moon grew, days", moon, w.s.t / 86400);
+    if (!moon) return;
+    // Ida, Canup & Stewart (1997) give the mass of the moon for a disc with this angular momentum.
+    double expected = moonFraction(spin, 0) * disc;
+    check("Mass of the moon / mass from the published formula",
+          moon->mass > .4 * expected && moon->mass < 1.3 * expected, moon->mass / expected);
+    const Thing &e = w.s.things[0];
+    auto el = elementsFromState(kmG * (e.mass + moon->mass), moon->r - e.r, moon->v - e.v);
+    double roche = 2.456 * std::cbrt(3 * e.mass / (4 * k::pi * 3e12));
+    near("Distance of the moon in Roche limits", el.a / roche, 1.3, .3);
+}
+
 // Runs the group with the given name, or all groups.
 int main(int argc, char **argv) {
     std::pair<const char *, void (*)()> g[] = {{"orbits", orbits},       {"relativity", relativity},
@@ -806,7 +1145,8 @@ int main(int argc, char **argv) {
                                                {"reactions", reactions}, {"soup", soup},
                                                {"life", life},           {"lipids", lipids},
                                                {"accretion", accretion}, {"plates", plates},
-                                               {"drift", drift}};
+                                               {"drift", drift},         {"collide", collide},
+                                               {"sandbox", sandbox},     {"moonbirth", moonbirth}};
     for (auto &[n, f] : g)
         if (argc < 2 || !strcmp(argv[1], n)) {
             printf("--- %s\n", n);
