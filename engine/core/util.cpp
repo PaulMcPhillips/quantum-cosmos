@@ -4,6 +4,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cmath>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -155,6 +156,12 @@ dvec3 Rng::direction() {
 std::vector<std::vector<std::string>> readCsv(const std::string &path) {
     std::vector<std::vector<std::string>> rows;
     std::ifstream f(path);
+    // A missing file gives no rows, and the program then works with an empty table. Name the file, because
+    // the usual cause is a folder "data" that is not beside the program.
+    if (!f) {
+        std::fprintf(stderr, "cannot open %s\n", path.c_str());
+        return rows;
+    }
     std::string line;
     bool header = true;
     while (std::getline(f, line)) {

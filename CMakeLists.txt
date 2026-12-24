@@ -88,6 +88,8 @@ if(EDITOR)
   add_test(NAME editor COMMAND CosmosEditor --tour test.world.json WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   set_tests_properties(editor PROPERTIES LABELS robot TIMEOUT 300)
 endif()
+# The groups of the unit tests. They read the folders data and wiki, thus they run in the project folder.
+# A portable build holds no path of this project, and then only this working folder finds the files.
 foreach(group folding assembly tissue embryo cell files layers wiki orbits relativity ephemeris moons quantum tdse nuclear nucleus eclipse structure galaxy chemistry reactions soup life lipids accretion formation impacts plates drift collide sandbox moonbirth systems game extreme rules restart damage)
-  add_test(NAME ${group} COMMAND qc_tests ${group})
+  add_test(NAME ${group} COMMAND qc_tests ${group} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 endforeach()
