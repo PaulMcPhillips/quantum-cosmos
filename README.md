@@ -125,6 +125,7 @@ After the launch, physics decides. Objects pull each other, tides break moons th
 or break, debris makes rings and new moons, stars that become too heavy explode, and two black holes send out
 gravitational waves until they merge. The page "Systems" has 21 examples, such as TRAPPIST-1, the birth of the
 Moon and the first measured merger of two black holes. The page "Missions" has 13 tasks with up to three stars.
+In a mission you can only launch objects. The tools that change or remove an object are off.
 
 The program saves your systems and results in the folder `saves`.
 
@@ -134,8 +135,8 @@ The program saves your systems and results in the folder `saves`.
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Test
 ```
 
-This starts 24 groups with 311 checks of the physics. They compare the results with measured values,
-published papers or exact solutions. Some of them:
+This starts 28 groups with 423 checks of the physics and of the game rules. They compare the results with
+measured values, published papers or exact solutions. Some of them:
 
 | Check | Result | Reference |
 |---|---|---|
@@ -197,7 +198,8 @@ The program is `QuantumCosmos.exe` in the build folder.
   are fitted to the speeds of today. The climate, the ice and the sea level of the past are approximate.
 - **Collisions in the sandbox** use formulas that fit published simulations. Each piece of debris stands for
   many small ones. New moons get 0.5 to 0.8 of the published mass. Two white dwarfs hit each other directly,
-  not after a long spiral.
+  not after a long spiral. The time until the gas of a broken star falls into a black hole is an estimate. No
+  object can be faster than 99 % of the speed of light.
 - **Pictures**: mountains are 1.7 to 4 times too high so that you can see them. In the sandbox, small objects
   are drawn larger, fast rotations are drawn slower, and gravitational waves move slower than light. The discs
   of small black holes send out X-rays, but the picture shows visible colours. Some areas of moons have no
