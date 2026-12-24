@@ -59,6 +59,7 @@ public:
     // first view shows Africa, Europe and the city lights of Asia.
     static constexpr double firstDate = k::epoch + 14 / 24.;
     double jd = firstDate, gyr = 0, lo = 2378496.5, hi = 2524593.5;
+    double rebasedAt = -1e300; // date of the last new start of the calculation
     int clock = Calendar;
     double rates[3] = {.02, 5, 5};
     Tectonics tect{engine};
@@ -111,6 +112,7 @@ public:
     double time() const { return (jd - k::epoch) * k::day; }
 
     void launch(double t);
+    void rebase();
     void locate();
 
     // The dates that the clock can show. If two objects are very near to each other, the calculation needs

@@ -1,0 +1,17 @@
+# The heliosphere: the bubble that the wind of the Sun blows into the gas between the stars.
+# The button Magnetic shows it with the termination shock and the heliopause.
+click Universe
+ready
+click Full solar system
+wait 150
+wheel -8
+wait 150
+
+# Without the overlay, this part of the sky holds only stars.
+dark 200 620 220 180: 0.06
+click Magnetic
+wait 80
+light 200 620 220 180: 0.09
+click Magnetic
+wait 60
+dark 200 620 220 180: 0.06

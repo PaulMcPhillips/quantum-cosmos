@@ -296,6 +296,19 @@ void CellSpace::update(double dt) {
         life.solve(live, horizon, clock);
     }
     if (playing) clock = std::min(horizon, clock + rate * dt);
+    // The clock has no end. When it comes near the end of the calculated history, the model calculates
+    // twice as much. At the same time it keeps only half of the samples for each minute, thus the memory
+    // stays small. One sample for each ten minutes is the limit: the divisions must stay visible.
+    if (playing && clock > horizon * .9) {
+        if (life.per > 6 / 64.) {
+            life.per /= 2;
+            horizon *= 2;
+            life.solve(live, horizon); // the complete history again, with the new number of samples
+        } else {
+            horizon *= 1.5;
+            life.solve(live, horizon, clock);
+        }
+    }
     if (building) {
         build = std::min(1., build + dt / 26);
         if (build >= 1) building = false;

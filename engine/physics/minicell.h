@@ -55,9 +55,12 @@ public:
     static constexpr double speed = 12;         // amino acids that one ribosome joins in one second at 37 C
     static constexpr double perRibosome = 7000; // amino acids in the proteins of one ribosome
     static constexpr double forkSpeed = 100;    // DNA letters that one copy machine reads in one second
-    // Calculates the complete history. from > 0: the history before this time stays as it is, and the new settings
-    // are valid from then on.
+    // Calculates the complete history. from > 0: the history before this time stays as it is, and the new
+    // settings are valid from then on.
     void solve(const CellSettings &s, double minutes, double from = 0);
+    // Samples of the history for each minute. The space makes this number smaller when the clock runs
+    // for a long time, thus the memory stays small.
+    double per = 6;
     CellMoment at(double minutes) const;
     double doubling() const; // minutes between the last two divisions. 0: the cell did not divide two times
 
@@ -152,7 +155,7 @@ private:
     std::vector<vec4> points;
     std::vector<vec3> shift;
     uint64_t steps = 0;
-    uint32_t next = 1; // id of the next new body
+    uint32_t next = 1;           // id of the next new body
     double watch = 0, moved = 0; // for the measurement of the diffusion
     std::vector<vec3> marked;
 };

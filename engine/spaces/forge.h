@@ -66,7 +66,10 @@ public:
 
     double now() const override { return age; }
 
-    double tMax() const override { return 14000; }
+    // The slider starts with the age of the universe. When the clock comes near the end, the slider
+    // becomes longer, thus the object can become as old as you want. A small star lives 10 million
+    // million years.
+    double tMax() const override { return std::max(14000., age * 1.4); }
 
     void seek(double t) override;
 

@@ -422,6 +422,12 @@ static void structure() {
     near("Radius of Mars, km", planetStructure(6.417e23, {.24, .76, 0, 0}).radius / 1000, 3389, 0.05);
     near("Radius of Jupiter, km", planetStructure(k::Mjup, {.02, .04, .02, .92}).radius / 1000, 69911, 0.1);
     near("Chandrasekhar mass, solar masses", whiteDwarf(1e16).mass / k::Msun, 1.44, 0.03);
+    // The bubble of the solar wind. Voyager 1 crossed the shock at 94 au and the heliopause at 121.6 au.
+    near("Termination shock of the Sun, au", terminationShock(1) / k::au_km, 94, 0.05);
+    near("  heliopause, au", terminationShock(1) * 1.28 / k::au_km, 121.6, 0.05);
+    // A small star has a weak wind, thus the gas outside presses its bubble together. This number comes
+    // from the model, not from a measurement.
+    near("Model: bubble of a star of 0.3 Suns, au", terminationShock(.3) / k::au_km, 33, 0.05);
     near("White dwarf of 0.6 solar masses: radius, km", whiteDwarfRadius(.6 * k::Msun) / 1000, 8800, 0.06);
     double mx = 0;
     for (double r = 8e17; r < 4e18; r *= 1.05) mx = std::max(mx, neutronStar(r).mass);
@@ -3025,6 +3031,13 @@ static void cell() {
     near("The cell halves its proteins at the division", young.protein, old.protein * .5, .12);
     check("The DNA is copied before the division", old.twoCopies);
     check("The volume follows the parts", end.volume > 0 && end.area > 0, end.volume);
+    // The clock of the cell has no end. When it runs for a long time, the space keeps fewer samples for
+    // each minute. The result must stay the same: the samples are only the picture of the history.
+    CellLife few;
+    few.per = 6 / 16.;
+    few.solve(s, 400);
+    near("Fewer samples give the same doubling time", few.doubling(), life.doubling(), .06);
+    near("  and the same quantity of protein", few.at(380).protein, life.at(380).protein, .15);
     // Less food: the cell grows more slowly. No food: it does not divide.
     CellSettings hungry = s;
     hungry.food = .002; // the pumps are at 9 percent
@@ -3125,7 +3138,6 @@ static void files() {
     check("A deep file gives an answer", true);
 }
 
-
 // ---------------------------------------------------------------- the layers
 // The engine must not use the game or the editor: it is a library. This test reads the source files.
 static void layers() {
@@ -3147,9 +3159,10 @@ static void layers() {
                             line.find("\"editor/") != std::string::npos ||
                             line.find("../game/") != std::string::npos;
             // The physics has no graphics: it must not use OpenGL or Dear ImGui.
-            const bool gfx = physics && (line.find("imgui") != std::string::npos ||
-                                         line.find("glad") != std::string::npos ||
-                                         line.find("GLFW") != std::string::npos || line.find("gl.h") != std::string::npos);
+            const bool gfx =
+                physics &&
+                (line.find("imgui") != std::string::npos || line.find("glad") != std::string::npos ||
+                 line.find("GLFW") != std::string::npos || line.find("gl.h") != std::string::npos);
             if (up || gfx) {
                 ++bad;
                 printf("      %s: %s\n", name.c_str(), line.c_str());

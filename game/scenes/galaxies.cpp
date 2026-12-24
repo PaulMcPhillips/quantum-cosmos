@@ -29,10 +29,17 @@ public:
         if (ui::slide("Gravity (1 = real)", &gScale, 0, 3, "%.2f")) begin(40, t + 4000, 160);
         ui::slide("Softening length (kpc)", &soft, .05, 2, "%.2f");
         ui::slide("Brightness", &bright, .1, 6, "%.2f", true);
+        // Each particle stands for millions of stars. Several points for each particle make a sharp picture.
+        ImGui::TextDisabled("Stars for each particle");
+        ImGui::SetNextItemWidth(-1);
+        ImGui::SliderInt("##sub", &sub, 1, 16);
+        ui::slide("Soft light", &glow, 0, 1.5, "%.2f");
         ImGui::Checkbox("Show the dark matter", &halo);
         ImGui::Checkbox("Colour = speed", &speedCol);
         ui::note("The GPU calculates the gravity between all pairs of particles. Gas pressure and new stars "
                  "are not included. 93 % of the mass is dark matter.");
+        ui::note("More stars for each particle and less soft light make a sharper picture. Each particle "
+                 "stands for approximately 2 million suns.");
     }
 
     void overlayNote() override {

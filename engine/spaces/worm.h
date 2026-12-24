@@ -15,12 +15,12 @@ public:
 
     Embryo embryo;
     int preset = 0;
-    int colours = 0;        // 0 kinds of tissue, 1 the 8 families, 2 divisions, 3 one cell and its children
-    double clock = 0;       // minutes after the first division
-    double cut = 1;         // 1 = closed, 0 = open to the middle
-    bool shell = true;      // show the egg
-    bool tracks = false;    // show the path of each cell
-    int selected = -1;      // number of the cell, or -1
+    int colours = 0;     // 0 kinds of tissue, 1 the 8 families, 2 divisions, 3 one cell and its children
+    double clock = 0;    // minutes after the first division
+    double cut = 1;      // 1 = closed, 0 = open to the middle
+    bool shell = true;   // show the egg
+    bool tracks = false; // show the path of each cell
+    int selected = -1;   // number of the cell, or -1
     bool follow = false;
 
     struct Preset {
@@ -33,7 +33,7 @@ public:
     // ---- The times of the development, in minutes after the first division
     static constexpr double measured = 379; // the last minute with a measurement
     static constexpr double hatch = 740;    // the worm leaves the egg (14 hours after the egg is laid)
-    static constexpr double end_ = 900;
+    double end_ = 900; // end of the slider. It grows while the worm crawls, thus the clock has no end
 
     int living() const { return int(live.size()); }
 
@@ -84,11 +84,11 @@ public:
 private:
     // The body of the young worm: each cell keeps its place along the body and across it.
     struct Body {
-        float along = 0;  // 0 at the nose, 1 at the tail
-        vec3 across{0};   // its place in the cross-section, micrometres
+        float along = 0; // 0 at the nose, 1 at the tail
+        vec3 across{0};  // its place in the cross-section, micrometres
     };
 
-    void makeBody();                      // reads the measured end state
+    void makeBody();                       // reads the measured end state
     vec3 late(int i, double minute) const; // the place after the measurement
     double bodyLength(double minute) const;
     float bodyRadius(double minute) const;

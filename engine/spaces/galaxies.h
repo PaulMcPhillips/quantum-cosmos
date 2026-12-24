@@ -18,7 +18,9 @@ public:
     Shader comp{"nbody.comp"}, pts{"nbody.vert", "stars.frag"};
     GLuint buf[3] = {}, vao = 0;
     int N = 40960, preset = 0;
+    int sub = 6; // stars that the picture draws for each particle. More stars = a sharper galaxy
     double t = 0, bright = 1, dtM = 2, soft = .35, gScale = 1;
+    double glow = .8; // soft light around the particles. 0 = only sharp stars, 1.5 = a soft galaxy
     bool halo = false, speedCol = false;
     static constexpr double G = .044985, KMS = .00102271; // kpc^3 / (1e10 Msun Myr^2); km/s in kpc/Myr
     using Stepped::Stepped;

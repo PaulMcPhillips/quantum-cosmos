@@ -188,7 +188,8 @@ void GalaxySpace::draw(const View &v) {
     auto &r = engine.r;
     r.ao = 0;
     r.exposure = 1;
-    r.bloom = .22f;
+    r.bloom = .12f; // little bloom, thus the single stars stay sharp
+    r.fxaa = false; // this scene has no edges. The smoothing would only make the stars soft.
     glDepthMask(0);
     r.blend(2);
     pts.use();
@@ -199,15 +200,18 @@ void GalaxySpace::draw(const View &v) {
     pts.set("uBright", float(bright * share * .3 * std::sqrt(24576. / N)));
     pts.set("uHalo", halo || engine.ov.gravity ? .5f : 0.f);
     pts.set("uColour", int(speedCol));
+    pts.set("uSoft", float(glow));
     // Size of an object of 1 kpc at a distance of 1 kpc, in pixels
     pts.set("uPix", float(r.h / 2. / std::tan(cam.fov / 2)));
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, buf[0]);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, buf[1]);
     glBindVertexArray(vao);
-    // First the soft light of the stars that are too small to see, then the points.
+    // First the soft light of the stars that are too small to see, then the sharp stars. The sharp pass
+    // draws `sub` stars for each particle, thus the galaxy shows single stars and not a smooth fog.
     for (int glow = 1; glow >= 0; --glow) {
         pts.set("uGlow", glow);
-        glDrawArrays(GL_POINTS, 0, N);
+        pts.set("uSub", glow ? 1 : sub);
+        glDrawArrays(GL_POINTS, 0, glow ? N : N * sub);
     }
     glDepthMask(1);
     r.blend(0);

@@ -78,7 +78,7 @@ different scene.
 | Planet formation | 10¹² m | A disc of rocks, ice and gas becomes a planetary system in some minutes. Send its planets to the Forge, and from there into the solar system. |
 | Universe | 10⁶ to 10²¹ m | The real solar system, 109 400 real stars and the Milky Way. This scene also has the plate tectonics. |
 | Black hole | 10⁴ to 10¹³ m | The light goes on curved paths. Send stars to the hole, and compare your clock with a clock on the Earth. |
-| Galaxies | 10²² m | The graphics card calculates the gravity between all pairs of 40 960 particles. |
+| Galaxies | 10²² m | The graphics card calculates the gravity between all pairs of 40 960 particles. Each particle stands for two million suns. The picture draws several stars for each particle: more stars and less soft light make a sharper galaxy. |
 | Sandbox | 10⁴ to 10¹⁵ m | The mini-game: build your own planetary systems. |
 
 ## The guided tour
@@ -106,7 +106,7 @@ The option `--film` starts the tour at once, and `--stop N` starts it at stop N.
 | Click | Select an object |
 | Space | Play or pause |
 | `,` and `.` | Slower or faster |
-| R, G, M | Show radiation, gravity, magnetic fields |
+| R, G, M | Show radiation, gravity, magnetic fields. In the solar system, M also shows the heliosphere: the bubble of the solar wind with the termination shock at 94 au and the heliopause at 121 au |
 | T | Show the borders and the motion of the plates |
 | P, L | Show paths, names |
 | H, F1, F11 | Hide the menu, help, full screen on or off |
@@ -114,6 +114,12 @@ The option `--film` starts the tour at once, and `--stop N` starts it at stop N.
 
 The time slider at the bottom goes to any time of the simulation. When a time is not calculated yet, the
 program first calculates all steps up to it. To type an exact number, hold Ctrl and click on a slider.
+
+No clock has an end. When the time comes near the end of the slider, the slider becomes longer and the
+simulation runs on. The solar system does this with a window of 400 years that moves forward: the program
+takes the state of the present date and calculates the next window, thus the date can pass the year 3000.
+Only two clocks have a true end, because they show measurements: the plates of the Earth (1000 million
+years) and the embryo of the worm (the measurement ends after 379 minutes; after that a model runs on).
 
 ## Change the solar system
 
@@ -227,7 +233,7 @@ objects and its changes in the time, thus a file is small and a person can read 
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Test
 ```
 
-This starts 37 groups with 560 checks of the physics and of the game rules. They compare the results with
+This starts 37 groups with 565 checks of the physics and of the game rules. They compare the results with
 measured values, published papers or exact solutions. Some of them:
 
 | Check | Result | Reference |
@@ -254,6 +260,8 @@ measured values, published papers or exact solutions. Some of them:
 | Cells without arrows: neighbours of each cell | 11.3 | about 12 in a dense packing |
 | Cells with arrows: part of the cells on the surface | 0.96 | 1.0 (a hollow ball) |
 | Worm embryo: cells at the end of the measurement | 592 | 592 tracks |
+| Termination shock of the solar wind | 94.8 au | 94 au (Voyager 1, 2004) |
+| Heliopause, the border of the bubble | 121.4 au | 121.6 au (Voyager 1, 2012) |
 
 A robot can test the complete program. It presses the buttons, solves missions, reads the values in the menu
 and measures the brightness of the picture. This needs a graphics card:
@@ -286,6 +294,12 @@ The program is `QuantumCosmos.exe` in the build folder.
 
 - **The scales are separate simulations.** One simulation of all particles in a planet is not possible: it has
   10⁵⁰ atoms. The scenes give their results to each other, for example the composition of a planet.
+- **The heliosphere is a pressure balance**, not a flow calculation. The wind of the Sun (5 protons for each
+  cm³ at 1 au, 440 km/s) pushes until the gas between the stars (0.18 pPa) stops it. The shape is a
+  paraboloid with the Sun in its focus. For another star, the program scales the wind with its light
+  (L = M³·⁵). Young stars lose much more mass; the model does not know this.
+- **A long clock loses detail.** The cell keeps a fixed number of samples: after a long run, one sample
+  stands for more minutes. The solar system keeps a window of 400 years; older dates leave the memory.
 - **Nucleons move as classical particles** with a measured force law. The products of decays come from the
   table of measured masses. The sizes of nuclei are fitted.
 - **Molecules use classical reactive dynamics**, not a quantum calculation for each electron.

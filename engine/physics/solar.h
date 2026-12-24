@@ -16,6 +16,12 @@ struct BodyInfo {
     const char *fact;
 };
 
+// The wind of a star blows a bubble into the gas between the stars. This function gives the distance of
+// the termination shock, where the wind becomes slower than sound: the pressure of the wind there is
+// equal to the pressure of the gas outside. `massSuns` is the mass of the star in Suns. The heliopause,
+// the outer border of the bubble, is 1.28 times farther. Voyager 1 measured 94 au and 121.6 au.
+double terminationShock(double massSuns); // km
+
 const std::vector<BodyInfo> &bodyInfo();
 const BodyInfo *infoFor(const std::string &name);
 // Rotation matrix from the body axes (z = pole, x = prime meridian) to ecliptic J2000 axes.

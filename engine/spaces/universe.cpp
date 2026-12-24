@@ -103,6 +103,24 @@ void UniverseSpace::launch(double t) {
     locate();
 }
 
+// The calendar has no end. When the date comes near the end of the calculated range, this function takes
+// the present state as a new start and calculates the next window. The slider then shows a window of 400
+// years that moves forward with the date. Older dates are not in the memory any more.
+void UniverseSpace::rebase() {
+    locate();
+    if (late) return; // the calculation is not ready yet: wait
+    for (size_t i = 0; i < bodies.size(); ++i) {
+        bodies[i].r = R[i];
+        bodies[i].v = V[i];
+        bodies[i].gm = gms[i];
+    }
+    const double span = hi - lo;
+    lo = jd - span * .25;
+    hi = jd + span * .75;
+    rebasedAt = jd;
+    launch(time());
+}
+
 // Reads the state at the present date.
 void UniverseSpace::locate() {
     const double t = time();
@@ -581,6 +599,9 @@ void UniverseSpace::update(double dt) {
         else if (!late) // else the clock waits for the calculation
             jd += rate * dt;
     }
+    // Near the end of the calculated range, start the calculation again from here. One year of the
+    // simulation must pass between two new starts: a very short range must not stop the program.
+    if (clock == Calendar && !deep && !late && jd > dateMax() - 7305 && jd > rebasedAt + 365.25) rebase();
     jd = std::clamp(jd, dateMin(), dateMax());
     turnCamera();
     locate();
@@ -1077,6 +1098,9 @@ void UniverseSpace::overlays(const View &v) {
             }
         }
     }
+    // The Parker spiral: the magnetic field of the Sun. The Sun turns, thus the field becomes a spiral.
+    // From far away the spiral is only a dense tangle of lines, thus it becomes weak there.
+    const float spiral = float(std::clamp(1.3 - cam.dist / (50 * k::au_km), .14, 1.));
     if (engine.ov.magnetic && (fp == 0 || wide))
         for (int q = 0; q < 12; ++q) {
             vec3 l;
@@ -1086,11 +1110,61 @@ void UniverseSpace::overlays(const View &v) {
                        a = q * k::pi / 6 - om * (rr / 420.) +
                            std::fmod(om * (jd - k::epoch) * 86400, 2 * k::pi);
                 vec3 x = v.rel(R[0] + dvec3(cos(a), sin(a), .06 * sin(q * 1.7) + .05 * sin(a - 1)) * rr);
-                vec4 c = q % 2 ? vec4(1, .45f, .35f, .55f) : vec4(.35f, .6f, 1, .55f);
+                vec4 c = q % 2 ? vec4(1, .45f, .35f, .55f * spiral) : vec4(.35f, .6f, 1, .55f * spiral);
                 if (i) r.line(l, x, c, c, 1.6f);
                 l = x;
             }
         } // Parker spiral
+    // The heliosphere: the bubble that the wind of the star blows into the gas between the stars. The wind
+    // pushes until its pressure is equal to the pressure of the gas outside. Voyager 1 measured the two
+    // borders: the termination shock at 94 au and the heliopause at 121 au. The gas outside flows against
+    // the Sun from the ecliptic longitude 255.4 degrees, thus the bubble has a nose and a long tail.
+    if (engine.ov.magnetic && (fp == 0 || wide) && cam.dist > 25 * k::au_km && !deep) {
+        const int c0 = centre();
+        // The bubble is 100 times wider than the orbit of the Earth. It appears slowly when the camera
+        // goes back far enough to see it.
+        const float a = float(std::clamp((cam.dist / k::au_km - 25) / 75, 0., 1.));
+        const double ts = terminationShock(gms[c0] / k::gmSun_km); // km
+        const dvec3 sun = R[c0];
+        const double lam = 255.4 * k::pi / 180, bet = 5.1 * k::pi / 180;
+        const dvec3 nose{std::cos(bet) * std::cos(lam), std::cos(bet) * std::sin(lam), std::sin(bet)};
+        const dvec3 e1 = glm::normalize(glm::cross(nose, dvec3(0, 0, 1))), e2 = glm::cross(nose, e1);
+        // A paraboloid with the star in its focus: round at the nose, open at the tail.
+        auto at = [&](double r0, double th, double ph) {
+            const double r = r0 * 2 / (1 + std::cos(th));
+            return sun + (nose * std::cos(th) + (e1 * std::cos(ph) + e2 * std::sin(ph)) * std::sin(th)) * r;
+        };
+        for (int s = 0; s < 2; ++s) { // 0: termination shock, 1: heliopause
+            const double r0 = s ? ts * 1.28 : ts;
+            const vec4 col = s ? vec4(.45f, .65f, 1.f, .55f * a) : vec4(1.f, .6f, .25f, .45f * a);
+            for (int m = 0; m < 12; ++m) { // lines from the nose to the tail
+                vec3 last;
+                for (int i = 0; i <= 40; ++i) {
+                    const vec3 p = v.rel(at(r0, i * 2.1 / 40, m * k::pi / 6));
+                    if (i) r.line(last, p, col, col, 1.3f);
+                    last = p;
+                }
+            }
+            for (double th : {.7, 1.3, 1.9}) { // rings around the axis
+                vec3 last;
+                for (int i = 0; i <= 64; ++i) {
+                    const vec3 p = v.rel(at(r0, th, i * 2 * k::pi / 64));
+                    if (i) r.line(last, p, col, col, 1.3f);
+                    last = p;
+                }
+            }
+            // The name of the shock stands at the nose, the name of the heliopause at the side. Two
+            // names at the same place would cover each other.
+            tag(v, s ? at(r0, 1., k::pi / 2) : at(r0, 0, 0),
+                (s ? "heliopause " : "termination shock ") + number(r0 / k::au_km) + " au",
+                s ? ink(150, 185, 255, int(230 * a)) : ink(255, 170, 90, int(230 * a)));
+        }
+        // The gas between the stars comes against the nose with 23 km/s.
+        const dvec3 far = sun + nose * (ts * 2.2);
+        r.line(v.rel(far), v.rel(sun + nose * (ts * 1.45)), vec4(.6f, .8f, 1, 0), vec4(.6f, .8f, 1, .7f * a),
+               2.f);
+        tag(v, far, "gas between the stars, 23 km/s", ink(150, 190, 255, int(210 * a)), 17.f);
+    }
     if (engine.ov.magnetic && !wide && b && b->fieldT > 0 && fp > 0) {
         dvec3 s = glm::normalize(R[0] - fpos);
         double au = glm::length(R[0] - fpos) / k::au_km, P = k::mp * 5e6 / (au * au) * 2.0e11,

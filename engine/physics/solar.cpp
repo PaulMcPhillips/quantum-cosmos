@@ -669,6 +669,17 @@ std::vector<StarName> loadStarNames(const std::string &f) {
     return v;
 }
 
+// The bubble of the solar wind. The wind of the Sun has 5 protons in each cm^3 at 1 au and flows with
+// 440 km/s. Its pressure falls with 1 / r^2. The gas around the Sun presses back with 0.18 pPa (thermal,
+// magnetic and the motion of the Sun through the cloud). The two are equal at the termination shock.
+// For another star, the wind follows its light: L = M^3.5, and the pressure of a wind grows with the
+// square root of its power. The model does not know young stars, which lose much more mass.
+double terminationShock(double massSuns) {
+    const double light = std::pow(std::clamp(massSuns, .05, 50.), 3.5);
+    const double pWind = 5e6 * k::mp * 440e3 * 440e3 * std::sqrt(light), pGas = 1.8e-13;
+    return std::sqrt(pWind / pGas) * k::au_km;
+}
+
 // Surface temperature of a star from its colour index B-V (Ballesteros 2012).
 double colourTemperature(double bv) { return 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62)); }
 } // namespace qc

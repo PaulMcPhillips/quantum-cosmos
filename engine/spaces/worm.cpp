@@ -162,6 +162,9 @@ void WormSpace::select(int cell) {
 
 void WormSpace::update(double dt) {
     if (playing) clock = std::min(end_, clock + rate * dt);
+    // The measurement ends, but the model of the young worm runs on. The slider becomes longer before
+    // the clock reaches its end.
+    if (clock > end_ * .95) end_ *= 1.5;
     if (clock < measured) embryo.living(clock, live);
     // The young worm becomes six times as long as the egg. The camera goes back with it, but only while the
     // user does not move it: `autoDist` holds the last value that this function set.

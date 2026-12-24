@@ -257,6 +257,13 @@ public:
             ui::note(deep ? "Magnetic: the field of the galaxy follows the spiral arms."
                           : "Magnetic: dipole field lines of the planet, which the solar wind bends. In a "
                             "wide view: the spiral field of the Sun.");
+        // The bubble appears when the camera is at least 25 au away. See UniverseSpace::overlays().
+        if (app.ov.magnetic && !deep && space().cam.dist > 25 * k::au_km)
+            ui::note("Heliosphere: the wind of the Sun blows a bubble into the gas between the stars. The "
+                     "orange surface is the termination shock, where the wind becomes slower than sound. "
+                     "The blue surface is the heliopause, the border of the bubble. The gas outside comes "
+                     "from the left side and gives the bubble a nose and a tail. Voyager 1 crossed the two "
+                     "borders at 94 au and 121.6 au.");
         if (app.ov.radiation)
             ui::note("Radiation: the solar wind and, near planets with a strong field, the radiation belts. "
                      "In a wide view: the habitable zone and the snow line.");

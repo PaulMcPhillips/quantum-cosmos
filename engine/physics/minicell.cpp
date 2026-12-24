@@ -31,7 +31,7 @@ void CellLife::solve(const CellSettings &s, double minutes, double from) {
         m.volume = sphere0;
         m.skin = area0 / protein0;
     } else { // continue from the last sample before this time
-        const size_t i = std::min(size_t(from * 6), line.size() - 1);
+        const size_t i = std::min(size_t(from * per), line.size() - 1);
         m = line[i];
         line.resize(i);
         std::erase_if(divided, [&](double t) { return t > m.time; });
@@ -92,7 +92,7 @@ void CellLife::solve(const CellSettings &s, double minutes, double from) {
             m.volume = std::pow(m.area / 1.12, 1.5) / std::sqrt(36 * k::pi);
         if (order <= m.time + 1e-9) {
             line.push_back(m);
-            order += 1 / 6.;
+            order += 1 / per;
         }
         // Division: the area is sufficient for two spheres. Chance gives each daughter slightly different
         // parts.
@@ -118,7 +118,7 @@ void CellLife::solve(const CellSettings &s, double minutes, double from) {
 
 CellMoment CellLife::at(double t) const {
     if (line.empty()) return {};
-    size_t i = std::min(size_t(std::max(0., t) * 6), line.size() - 1);
+    size_t i = std::min(size_t(std::max(0., t) * per), line.size() - 1);
     CellMoment a = line[i];
     if (i + 1 < line.size() && line[i + 1].divisions == a.divisions) { // a straight line between two samples
         auto &b = line[i + 1];
