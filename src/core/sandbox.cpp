@@ -39,16 +39,39 @@ static double planetRadius(double mass, const Layers &mix) {
     return std::exp(logR[0] + (logR[1] - logR[0]) * (x - lower));
 }
 
+// The type of an object follows from its mass. Collisions change the mass, and the player can change it by a
+// large factor.
+static Kind typeFor(Kind k, double suns, const Layers &mix) {
+    // Too light for the present type. The limits for stars are 5 % lower than the limits below. Thus an
+    // object near a limit does not change its type again and again.
+    if (k == Kind::Star && suns < .071) k = Kind::BrownDwarf;       // the fusion stops
+    if (k == Kind::BrownDwarf && suns < .0118) k = Kind::Planet;    // a gas giant
+    if (k == Kind::NeutronStar && suns < .09) k = Kind::WhiteDwarf; // its gravity cannot hold the neutrons
+    if (k == Kind::WhiteDwarf && suns < .01) k = Kind::Planet;
+    // Too heavy. Hydrogen gas under high pressure starts nuclear fusion: the planet becomes a brown dwarf or
+    // a star. Rock cannot do this. It becomes as dense as a white dwarf.
+    if (k == Kind::Planet && mix.gas > .3 && suns > .0124) k = Kind::BrownDwarf;
+    if (k == Kind::Planet && suns > .05) k = Kind::WhiteDwarf;
+    if (k == Kind::BrownDwarf && suns > .075) k = Kind::Star;
+    if (k == Kind::Star && suns > 300) k = Kind::BlackHole; // no star can be so heavy
+    if (k == Kind::NeutronStar && suns > neutronStarLimit) k = Kind::BlackHole;
+    return k;
+}
+
+// The gas around a black hole is a hot disc. It shines with 10 % of the energy m c^2 of the mass that falls
+// in, but not more than the Eddington limit: then the light pushes the gas away.
+static void shine(Thing &hole) {
+    double watts = std::min(.1 * hole.feed * k::c * k::c, 1.26e31 * hole.mass / k::Msun);
+    hole.light = watts / k::Lsun > 1e-6 ? watts / k::Lsun : 0;
+    double R = 10 * hole.radius * 1000; // the light comes from about 10 radii
+    hole.temperature = std::pow(watts / (4 * k::pi * R * R * k::sigmaSB), .25);
+}
+
 // Calculates the values that follow from the mass: type, radius, light and temperature.
 void measure(Thing &t) {
     double suns = t.mass / k::Msun;
     Kind before = t.kind;
-    // Hydrogen gas under high pressure starts nuclear fusion. Then the planet becomes a brown dwarf or a
-    // star.
-    if (t.kind == Kind::Planet && suns > .0124 && t.mix.gas > .3) t.kind = Kind::BrownDwarf;
-    if (t.kind == Kind::BrownDwarf && suns > .075) t.kind = Kind::Star;
-    if (t.kind == Kind::Star && suns > 300) t.kind = Kind::BlackHole; // no star can be so heavy
-    if (t.kind == Kind::NeutronStar && suns > neutronStarLimit) t.kind = Kind::BlackHole;
+    t.kind = typeFor(t.kind, suns, t.mix);
     // Light (Sun = 1) of a sphere with the radius (km) and the temperature of the object. Stefan-Boltzmann
     // law.
     auto power = [&] { return std::pow(t.radius / 695700, 2) * std::pow(t.temperature / 5772, 4); };
@@ -88,6 +111,7 @@ void measure(Thing &t) {
     case Kind::BlackHole:
         t.radius = schwarzschildRadius(t.mass) / 1000;
         t.heat = 0;
+        shine(t);
         break;
     }
     t.sized = t.mass;
@@ -104,6 +128,14 @@ double inertia(const Thing &t) {
     return f * t.mass * t.radius * t.radius;
 }
 
+// A planet or a star cannot turn faster than a satellite at its surface, otherwise it loses gas and dust
+// until it is slower. A black hole cannot turn faster than G M^2 / c. This follows from the solution of Kerr
+// (1963).
+double fastestSpin(const Thing &t) {
+    if (t.kind == Kind::BlackHole) return .998 * kmG * t.mass * t.mass / k::c_km;
+    return .8 * inertia(t) * std::sqrt(kmG * t.mass / std::pow(t.radius, 3));
+}
+
 // Makes an object with a usual rotation. The axis has a small tilt.
 Thing makeThing(Kind kind, double mass, Layers mix, const std::string &name) {
     Thing t;
@@ -117,8 +149,8 @@ Thing makeThing(Kind kind, double mass, Layers mix, const std::string &name) {
     double hours = t.kind == Kind::Star ? 600 : t.kind == Kind::Planet ? (mix.gas > .1 ? 10 : 24) : 1;
     if (t.kind == Kind::NeutronStar) hours = 1. / 3600; // one turn each second
     double tilt = .4 * double((h >> 20) % 1000) / 1000, a = 2 * k::pi * double((h >> 40) % 1000) / 1000;
-    t.spin = inertia(t) * 2 * k::pi / (hours * 3600) *
-             dvec3(std::sin(tilt) * std::cos(a), std::sin(tilt) * std::sin(a), std::cos(tilt));
+    double turn = std::min(inertia(t) * 2 * k::pi / (hours * 3600), .5 * fastestSpin(t));
+    t.spin = turn * dvec3(std::sin(tilt) * std::cos(a), std::sin(tilt) * std::sin(a), std::cos(tilt));
     return t;
 }
 
@@ -169,10 +201,14 @@ void habitableZone(const Thing &star, double &inner, double &outer) {
 // White dwarfs, neutron stars and black holes.
 static bool isCompact(const Thing &t) { return t.kind >= Kind::WhiteDwarf; }
 
-// Distance between the centres at which two things are in contact. Two black holes have no surface. They fall
+// Distance between the centres at which two things are in contact. An object that comes from far away and
+// passes a black hole at less than 2 radii of the hole cannot leave it again. (Also, the approximate law of
+// relativity in forces() is wrong at this distance: it pushes the object away.) Two dense objects fall
 // together without help when the distance is less than the last stable orbit, 6 G M / c^2.
-static double contactDistance(const Thing &a, const Thing &b) {
+double contactDistance(const Thing &a, const Thing &b) {
     double D = a.radius + b.radius;
+    if (a.kind == Kind::BlackHole) D += a.radius;
+    if (b.kind == Kind::BlackHole) D += b.radius;
     if (isCompact(a) && isCompact(b)) D = std::max(D, 6 * kmG * (a.mass + b.mass) / (k::c_km * k::c_km));
     return D;
 }
@@ -193,7 +229,12 @@ double cooled(const Thing &t, double seconds) {
 }
 
 // Time (s) in which the hot disc of a black hole becomes empty: 1000 / (speed of the inner orbit in rad/s).
-double feedTime(const Thing &t) { return 1000 * std::sqrt(std::pow(3 * t.radius, 3) / (kmG * t.mass)); }
+// Near a small hole this is less than one second. But the gas of a star first forms a disc that is as large
+// as the star, and this disc feeds the hole for some hours. This does not depend on the mass of the hole,
+// because the density of the star decides at which distance it breaks.
+double feedTime(const Thing &t) {
+    return std::max(2e4, 1000 * std::sqrt(std::pow(3 * t.radius, 3) / (kmG * t.mass)));
+}
 
 // ------------------------------------------------------------------ Simple functions of the sandbox
 
@@ -237,8 +278,12 @@ void Sandbox::changed() {
     discsReady = false;
 }
 
+static constexpr double fastest = .99 * k::c_km; // see limitSpeeds()
+
 uint32_t Sandbox::add(Thing t) {
     if (t.sized == 0) measure(t);
+    if (double v = glm::length(t.v); v > fastest) t.v *= fastest / v;
+    t.origin = t.kind;
     t.id = s.next++;
     s.things.push_back(std::move(t));
     s.h = std::min(s.h, 1000.); // the new object can need smaller steps
@@ -261,12 +306,15 @@ uint32_t Sandbox::launch(Thing t) {
     return id;
 }
 
-// Each body of the belt gets an orbit that is almost a circle, in the plane of the other planets.
 void Sandbox::belt(uint32_t host, double inner, double outer, double mass, int count, Layers mix) {
-    const Thing *h = find(host);
+    if (const Thing *h = find(host)) belt(Home{0, 1, h->mass, h->r, h->v}, inner, outer, mass, count, mix);
+}
+
+// Each body of the belt gets an orbit that is almost a circle, in the plane of the other planets.
+void Sandbox::belt(const Home &h, double inner, double outer, double mass, int count, Layers mix) {
     count = std::min(count, opt.maxPieces - int(s.pieces.size()));
-    if (!h || count < 1) return;
-    double mu = kmG * opt.gravity * h->mass, all = mix.iron + mix.rock + mix.water + mix.gas;
+    if (h.index < 0 || count < 1) return;
+    double mu = kmG * opt.gravity * h.mass, all = mix.iron + mix.rock + mix.water + mix.gas;
     for (int i = 0; i < count; ++i) {
         Piece p;
         double pick = random() * all;
@@ -287,18 +335,61 @@ void Sandbox::belt(uint32_t host, double inner, double outer, double mass, int c
                    random() * 2 * k::pi,
                    random() * 2 * k::pi};
         stateFromElements(mu, e, p.r, p.v);
-        p.r += h->r;
-        p.v += h->v;
+        p.r += h.r;
+        p.v += h.v;
         s.pieces.push_back(p);
     }
     before = s;
     changed();
 }
 
-bool Sandbox::remove(uint32_t id) {
-    size_t n = s.things.size();
+// Takes a thing out of the list, together with its contacts.
+void Sandbox::erase(uint32_t id) {
     std::erase_if(s.things, [&](const Thing &t) { return t.id == id; });
     std::erase_if(s.touches, [&](const Touch &c) { return c.a == id || c.b == id; });
+}
+
+// The mass becomes `factor` times larger. The time of one rotation stays the same, if this is possible. The
+// heaviest known black holes have almost 1e11 Suns, thus this is the limit.
+void Sandbox::changeMass(uint32_t id, double factor) {
+    Thing *t = find(id);
+    if (!t) return;
+    double old = inertia(*t);
+    t->mass = std::clamp(t->mass * factor, 1e3, 1e11 * k::Msun);
+    measure(*t);
+    if (old > 0) t->spin *= inertia(*t) / old;
+    limitSpin(*t);
+    before = s;
+    changed();
+}
+
+// Makes the rotation slower if it is faster than possible. The rest goes to dust that is not visible.
+void Sandbox::limitSpin(Thing &t) {
+    double most = fastestSpin(t), have = glm::length(t.spin);
+    if (have <= most) return;
+    s.pieceSpin += t.spin * (1 - most / have);
+    t.spin *= most / have;
+}
+
+// Nothing can be faster than light. The law of Newton does not know this limit. An object can reach it near a
+// black hole, or if the player launches it from an object that is already very fast. Thus the acceleration
+// ends at 99 % of the speed of light. The sums include the lost momentum.
+void Sandbox::limitSpeeds() {
+    auto limit = [&](double mass, const dvec3 &r, dvec3 &v) {
+        double v2 = glm::dot(v, v);
+        if (v2 <= fastest * fastest) return;
+        dvec3 lost = v * (1 - fastest / std::sqrt(v2));
+        v -= lost;
+        s.lostMomentum += mass * lost;
+        s.pieceSpin += mass * glm::cross(r, lost);
+    };
+    for (auto &t : s.things) limit(t.mass, t.r, t.v);
+    for (auto &p : s.pieces) limit(p.mass, p.r, p.v);
+}
+
+bool Sandbox::remove(uint32_t id) {
+    size_t n = s.things.size();
+    erase(id);
     before = s;
     changed();
     return s.things.size() < n;
@@ -507,16 +598,19 @@ double Sandbox::watchRate(double time) const {
             if (roche > D && d > roche) D = roche;
             // The nearest point of the orbit of the two objects around each other
             double h2 = glm::dot(glm::cross(x, u), glm::cross(x, u)), E = .5 * V2 - mu / d;
-            double e = std::sqrt(std::max(0., 1 + 2 * E * h2 / (mu * mu))), nearest = h2 / (mu * (1 + e));
+            double e = std::sqrt(std::max(0., 1 + 2 * E * h2 / (mu * mu)));
+            // Without gravity, the objects move on straight lines.
+            double nearest = mu > 0 ? h2 / (mu * (1 + e)) : std::sqrt(h2 / V2);
             if (nearest < D) limit = std::min(limit, std::max((d - D) / closing / 1.5, .4 * pass));
         }
-    // A body inside of the Roche limit breaks apart during a part of one turn.
-    if (opt.tides)
+    // A body inside of the Roche limit breaks apart during a part of one turn. This needs space for its
+    // pieces, see tides().
+    if (opt.tides && opt.maxPieces - int(before.pieces.size()) > 100)
         for (size_t i = 0; i < n; ++i)
             for (size_t j = 0; j < n; ++j) {
                 if (i == j || T[j].mass <= T[i].mass || T[i].minor || isCompact(T[i])) continue;
                 double d = glm::distance(r[i], r[j]), roche = rocheLimit(T[i], T[j].mass);
-                if (d < 1.1 * roche && roche > T[j].radius + T[i].radius)
+                if (d < roche && roche > T[j].radius + T[i].radius)
                     limit = std::min(limit, 1.5 * std::sqrt(d * d * d / (kmG * opt.gravity * T[j].mass)));
             }
     // After an event, the clock starts slowly and becomes faster and faster: the time since the event grows
@@ -560,10 +654,11 @@ void Sandbox::forces(const std::vector<dvec3> &r, const std::vector<dvec3> &v, s
             dvec3 x = r[i] - r[j], u = v[i] - v[j], rel; // rel = acceleration of i relative to j
             double d2 = glm::dot(x, x), d = std::sqrt(d2);
             if (int c = pairTouch[i * N + j]) {
-                // In contact: the two objects overlap. The force becomes smaller towards the centre, as
-                // inside of a planet. Friction makes the lighter object slower.
+                // The two objects overlap. The force becomes smaller towards the centre, as inside of a
+                // planet. During a contact, friction makes the lighter object slower.
                 double D = contactDistance(s.things[i], s.things[j]);
-                rel = -sum / (D * D * D) * std::min(1., D * D * D / (d2 * d)) * x - s.touches[c - 1].drag * u;
+                rel = -sum / (D * D * D) * std::min(1., D * D * D / (d2 * d)) * x;
+                if (c > 0) rel -= s.touches[c - 1].drag * u;
             } else {
                 rel = -sum / (d2 * d) * x;                            // Newton
                 if (opt.relativity && std::max(gm[i], gm[j]) > 5e9) { // a star or something heavier
@@ -647,8 +742,8 @@ bool Sandbox::nextContact(double H, double &when, int &I, int &J) const {
     for (size_t i = 0; i < N; ++i)
         for (size_t j = i + 1; j < N; ++j) {
             int c = pairTouch[i * N + j];
-            bool leaving = c && s.touches[c - 1].through;
-            if (c && !leaving) continue;
+            bool leaving = c > 0 && s.touches[c - 1].through;
+            if (c > 0 && !leaving) continue;
             double D = contactDistance(s.things[i], s.things[j]);
             // f(x) is negative while the two objects overlap.
             auto f = [&](double x) {
@@ -659,9 +754,13 @@ bool Sandbox::nextContact(double H, double &when, int &I, int &J) const {
                   u1 = path[i].slope(1) - path[j].slope(1);
             double gap = glm::length(x0) - D;
             if (!leaving && gap > 1.5 * std::max(glm::length(u0), glm::length(u1))) continue; // too far away
-            // They overlap at the start and come nearer. This can be a new object of the player.
+            // They overlap already at the start, for example after a change of the mass. This is a contact if
+            // they do not move apart. Nothing leaves a black hole, and two dense objects hold each other.
             if (!leaving && gap <= 0) {
-                if (glm::dot(x0, u0) < 0) {
+                const Thing &a = s.things[i], &b = s.things[j];
+                bool held =
+                    a.kind == Kind::BlackHole || b.kind == Kind::BlackHole || (isCompact(a) && isCompact(b));
+                if (held || glm::dot(x0, u0) <= 0) {
                     when = 0;
                     I = int(i);
                     J = int(j);
@@ -711,6 +810,17 @@ bool Sandbox::nextContact(double H, double &when, int &I, int &J) const {
 
 // ------------------------------------------------------------------ Debris
 
+// The attraction decides the length of the small steps for a piece. This function gives the smallest distance
+// (squared) that counts. Gas moves through a planet, and the attraction does not grow inside of it. Other
+// pieces hit the surface. A file can put such a piece at the centre, where the attraction would be infinite.
+static double deepest(const Piece &p, double radius) {
+    double d = p.stuff == Piece::Gas ? radius : .01 * radius;
+    return d * d;
+}
+
+// The distance at which a dense object breaks a star like the Sun. The gas of the star forms a disc there.
+static double gasDiscRadius(const Thing &t) { return 1.3 * std::cbrt(3 * t.mass / (4 * k::pi * 1.4e12)); }
+
 // Finds the debris that is near a thing. If it is heavy, its own gravity is important, and moons can grow in
 // it. The function also finds the longest step at which the debris still moves smoothly in the picture.
 void Sandbox::findDiscs() {
@@ -719,6 +829,10 @@ void Sandbox::findDiscs() {
     pieceStep = 1e300;
     size_t n = s.pieces.size(), N = s.things.size();
     if (!n || !N) return;
+    // G * mass. The list `gm` is not correct here: it includes the mass of the calm pieces, but this function
+    // must first find them. The result must be the same for a saved state, otherwise a replay is not exact.
+    std::vector<double> own(N);
+    for (size_t j = 0; j < N; ++j) own[j] = s.things[j].mass * (kmG * opt.gravity);
     std::vector<float> rate(n); // speed of the orbit in radians for each second
     std::vector<int> host(n), planet(N), strongestOf(n);
     std::vector<char> busy(N, 0), calm(n, 0);
@@ -737,7 +851,8 @@ void Sandbox::findDiscs() {
                 host[i] = strongestOf[i] = -1;
                 for (size_t j = 0; j < N; ++j) {
                     dvec3 x = s.pieces[i].r - s.things[j].r;
-                    double d2 = glm::dot(x, x), w = gm[j] / (d2 * std::sqrt(d2));
+                    double d2 = std::max(glm::dot(x, x), deepest(s.pieces[i], s.things[j].radius)),
+                           w = own[j] / (d2 * std::sqrt(d2));
                     if (w <= strongest) second = std::max(second, w);
                     if (w > strongest) {
                         second = strongest;
@@ -755,29 +870,38 @@ void Sandbox::findDiscs() {
                 if (j < 0 || busy[j] || !s.blasts.empty()) continue;
                 const Thing &t = s.things[j];
                 dvec3 x = s.pieces[i].r - t.r, u = s.pieces[i].v - t.v;
-                double d = glm::length(x), E = .5 * glm::dot(u, u) - gm[j] / d;
+                double d = glm::length(x), E = .5 * glm::dot(u, u) - own[j] / d;
                 if (E >= 0) continue;
-                double a = -gm[j] / (2 * E), h2 = glm::dot(glm::cross(x, u), glm::cross(x, u));
-                double e = std::sqrt(std::max(0., 1 - h2 / (gm[j] * a))), near = a * (1 - e),
+                double a = -own[j] / (2 * E), h2 = glm::dot(glm::cross(x, u), glm::cross(x, u));
+                double e = std::sqrt(std::max(0., 1 - h2 / (own[j] * a))), near = a * (1 - e),
                        far = a * (1 + e);
                 double surface = 1.02 * t.radius;
                 if (t.kind == Kind::BlackHole)
                     surface = 50 * t.radius;
                 else if (isCompact(t))
                     surface = 4e5 * std::cbrt(t.mass / k::Msun);
-                calm[i] = near > surface + s.pieces[i].radius && second < 1e-5 * gm[j] / (far * far * far);
+                // Gas in the disc of a dense object falls in after some time, see drift(). It is never calm.
+                if (isCompact(t) && s.pieces[i].stuff == Piece::Gas)
+                    surface = std::max(surface, gasDiscRadius(t));
+                calm[i] = near > surface + s.pieces[i].radius && second < 1e-5 * own[j] / (far * far * far);
             }
         },
         256);
     // Heavy discs are never calm: their pieces attract each other and collide. But the rules for discs are
     // correct only if the debris is much lighter than the thing. After a body breaks completely, its pieces
     // fly apart.
-    std::vector<double> around(N, 0.);
-    for (size_t i = 0; i < n; ++i)
+    std::vector<double> around(N, 0.), ring(N, 0.);
+    for (size_t i = 0; i < n; ++i) {
         if (host[i] >= 0 && s.pieces[i].mass > 0 && s.pieces[i].stuff != Piece::Gas)
             around[host[i]] += s.pieces[i].mass;
+        if (calm[i]) ring[strongestOf[i]] += s.pieces[i].mass;
+    }
+    // A calm piece follows an ellipse around its thing, and the thing must almost stay at its place. This is
+    // not correct if the pieces have more than 1 % of its mass, for example the gas of a star that broke near
+    // a small black hole. Then the angular momentum would change.
     for (size_t i = 0; i < n; ++i) {
-        bool heavy = host[i] >= 0 && around[host[i]] >= (opt.discs ? 1e-5 : .3) * s.things[host[i]].mass;
+        bool heavy = host[i] >= 0 && opt.discs && around[host[i]] >= 1e-5 * s.things[host[i]].mass;
+        if (int j = strongestOf[i]; calm[i] && ring[j] > .01 * s.things[j].mass) heavy = true;
         s.pieces[i].calm = calm[i] && !heavy ? s.things[strongestOf[i]].id : 0;
     }
     // 0.35 radians for each step. A few very fast pieces do not count, because they would stop everything.
@@ -789,6 +913,13 @@ void Sandbox::findDiscs() {
         std::nth_element(sorted.begin(), nth, sorted.end());
         if (*nth > 0) pieceStep = .35 / *nth;
     }
+    // drift() divides the way of each piece into small steps of 0.2 radians. For pieces on narrow orbits this
+    // can be thousands, and each small step needs the attraction of all things. The limit is one million
+    // calculations. Without it, one step could stop the picture for some seconds.
+    double work = 0;
+    for (size_t i = 0; i < n; ++i)
+        if (!s.pieces[i].calm) work += rate[i];
+    if (work > 0) pieceStep = std::min(pieceStep, 1e6 * .2 / (work * double(N)));
     if (!opt.discs) return;
     for (size_t j = 0; j < N; ++j) {
         Disc D{int(j), 0, {}};
@@ -862,6 +993,15 @@ void Sandbox::discGravity() {
     }
 }
 
+// The gas around a dense object is a disc. Friction makes it slower, and it moves inward. In a thick disc
+// this needs about 100 * (time of one turn / 2 pi). Some gas also has almost no rotation and falls in
+// earlier. Each piece has its own number between 5 and 105, thus the disc becomes empty little by little. The
+// number follows from the name of the piece: it is the same in each replay.
+static double fallTime(const Piece &p) {
+    double u = double(hash64(p.id) >> 11) * 0x1.0p-53;
+    return 5 + 100 * u * u;
+}
+
 // Moves all pieces by one step in the gravity of the things. The things pull the pieces, and the pieces pull
 // the things. Thus the total momentum does not change. Each piece has its own small steps.
 void Sandbox::drift(double H) {
@@ -882,8 +1022,7 @@ void Sandbox::drift(double H) {
         auto &t = s.things[j];
         swallow[j] = t.radius;
         speed[j] = before.things[j].v;
-        // The distance at which this dense object breaks a star like the Sun
-        if (isCompact(t)) gasDisc[j] = 1.3 * std::cbrt(3 * t.mass / (4 * k::pi * 1.4e12));
+        if (isCompact(t)) gasDisc[j] = gasDiscRadius(t);
         // Near a black hole, the formula of Paczynski & Wiita gives the correct last stable orbit.
         if (t.kind == Kind::BlackHole) {
             inner[j] = t.radius;
@@ -916,7 +1055,7 @@ void Sandbox::drift(double H) {
                         double w = 0;
                         for (size_t j = 0; j < N; ++j) {
                             dvec3 x = p.r - path[j].at(t / H);
-                            double d2 = glm::dot(x, x);
+                            double d2 = std::max(glm::dot(x, x), deepest(p, swallow[j]));
                             w = std::max(w, gm[j] / (d2 * std::sqrt(d2)));
                         }
                         double left = H - t, count = std::ceil(left * std::sqrt(w) / .2 + 1e-9);
@@ -929,11 +1068,12 @@ void Sandbox::drift(double H) {
                             for (size_t j = 0; j < N; ++j) {
                                 dvec3 x = p.r - path[j].at(at / H);
                                 double d = glm::length(x);
-                                // Gas of a broken star comes back to the dense object some weeks later. The
-                                // streams of gas hit each other and lose their speed. Then the gas falls in.
+                                // Gas of a broken star comes back to the dense object, near a heavy black
+                                // hole after some weeks. The streams of gas hit each other and lose their
+                                // speed. They become a disc, and later the gas falls in.
                                 if (p.stuff == Piece::Gas && d < gasDisc[j] &&
                                     glm::dot(x, p.v - speed[j]) < 0 &&
-                                    before.t - p.born > 5 * std::sqrt(d * d * d / gm[j])) {
+                                    before.t - p.born > fallTime(p) * std::sqrt(d * d * d / gm[j])) {
                                     hitBy[i] = int(j);
                                     break;
                                 }
@@ -1048,20 +1188,27 @@ void Sandbox::step(double until) {
     if (until <= s.t) return;
     before = s;
     size_t N = s.things.size();
-    weigh();
     pairTouch.assign(N * N, 0);
     for (size_t c = 0; c < s.touches.size(); ++c) {
-        size_t i = 0, j = 0;
-        for (size_t q = 0; q < N; ++q) {
-            if (s.things[q].id == s.touches[c].a) i = q;
-            if (s.things[q].id == s.touches[c].b) j = q;
-        }
+        const Thing *a = find(s.touches[c].a), *b = find(s.touches[c].b);
+        if (!a || !b) continue;
+        size_t i = a - s.things.data(), j = b - s.things.data();
         pairTouch[i * N + j] = pairTouch[j * N + i] = int(c) + 1;
     }
+    // Two objects can also overlap without a contact: they move apart, for example after a launch inside of a
+    // planet. Their force must stay small, too. At the same place, the law of Newton would be infinite.
+    for (size_t i = 0; i < N; ++i)
+        for (size_t j = i + 1; j < N; ++j) {
+            const Thing &a = s.things[i], &b = s.things[j];
+            if (!pairTouch[i * N + j] && glm::distance(a.r, b.r) < contactDistance(a, b))
+                pairTouch[i * N + j] = pairTouch[j * N + i] = -1;
+        }
     if (!discsReady) {
         findDiscs();
         discGravity();
+        before.pieces = s.pieces; // findDiscs() decided again which pieces are calm. The picture needs this
     }
+    weigh();
 
     // 1. The things. The last body is the clock, see forces().
     std::vector<dvec3> r(N + 1), v(N + 1);
@@ -1085,9 +1232,15 @@ void Sandbox::step(double until) {
     int I = -1, J = -1;
     double when;
     bool contact = nextContact(H, when, I, J);
-    if (contact && when <= 1e-9 * H) { // they already overlap
-        beginTouch(I, J);
-        path.clear();
+    if (contact && when <= 1e-9 * H) { // the event is now, without a step
+        if (int c = pairTouch[I * N + J]; c > 0) {
+            // The lighter object went through the other one, and now they are apart. Usually the step ends
+            // exactly at this moment. But the player can make an object smaller during the contact.
+            s.touches[c - 1].done = true;
+            endTouches();
+        } else
+            beginTouch(I, J); // they already overlap
+        changed();
         return;
     }
     if (contact) { // calculate the step again. It then ends exactly at the contact.
@@ -1102,18 +1255,27 @@ void Sandbox::step(double until) {
         s.things[i].r = r[i];
         s.things[i].v = v[i];
     }
+    const uint32_t one = contact ? s.things[I].id : 0, other = contact ? s.things[J].id : 0;
 
     // 2. The debris: half a push from the other debris, the motion, and later the second half.
     for (auto &D : discs)
         for (int i : D.pieces) s.pieces[i].v += .5 * H * pull[i];
     drift(H);
+    limitSpeeds();
     pieceR.resize(s.pieces.size());
     pieceV.resize(s.pieces.size());
     for (size_t i = 0; i < s.pieces.size(); ++i) {
         pieceR[i] = s.pieces[i].r;
         pieceV[i] = s.pieces[i].v;
     }
-    s.t = H >= until - s.t ? until : s.t + H;
+    if (H >= until - s.t) {
+        s.t = until;
+        s.rest = 0;
+    } else { // see State::rest
+        double part = H + s.rest, now = s.t + part;
+        s.rest = part - (now - s.t);
+        s.t = now;
+    }
 
     // 3. Rotation and cooling.
     for (auto &t : s.things) {
@@ -1121,15 +1283,10 @@ void Sandbox::step(double until) {
         if (I0 > 0) t.turn = std::fmod(t.turn + glm::length(t.spin) / I0 * H, 2 * k::pi);
         t.heat = cooled(t, H);
     }
-    // The gas around a black hole is a hot disc. It shines with 10 % of the energy m c^2 of the mass that
-    // falls in, but not more than the Eddington limit: then the light pushes the gas away.
     for (auto &t : s.things)
-        if (t.kind == Kind::BlackHole) {
+        if (t.kind == Kind::BlackHole) { // the hot disc around the hole becomes empty
             t.feed *= std::exp(-H / feedTime(t));
-            double watts = std::min(.1 * t.feed * k::c * k::c, 1.26e31 * t.mass / k::Msun);
-            t.light = watts / k::Lsun > 1e-6 ? watts / k::Lsun : 0;
-            double R = 10 * t.radius * 1000; // the light comes from about 10 radii
-            t.temperature = std::pow(watts / (4 * k::pi * R * R * k::sigmaSB), .25);
+            shine(t);
         }
     for (auto &p : s.pieces) // the surface of a small piece becomes dark after some hours to days
         if (p.heat > 0) p.heat = float(std::pow(std::pow(double(p.heat), -3.) + 1e-15 * H, -1. / 3));
@@ -1138,11 +1295,13 @@ void Sandbox::step(double until) {
     discCollisions(H);
     swallowPieces();
     if (contact) {
-        int c = pairTouch[I * N + J];
-        if (c)
-            s.touches[c - 1].done = true; // it went through the other object and leaves it now
-        else
-            beginTouch(I, J);
+        // swallowPieces() can remove a thing: a white dwarf that becomes too heavy explodes. Thus the places
+        // in the lists can be different now, and only the numbers of the things are correct.
+        bool leaves = false;
+        for (auto &c : s.touches)
+            if ((c.a == one && c.b == other) || (c.a == other && c.b == one)) c.done = leaves = true;
+        const Thing *a = find(one), *b = find(other);
+        if (!leaves && a && b) beginTouch(int(a - s.things.data()), int(b - s.things.data()));
     }
     endTouches();
     if (opt.tides) tides(H);
@@ -1150,7 +1309,6 @@ void Sandbox::step(double until) {
     countTurns();
 
     // 5. Find the discs again, and give the debris the second half of the push.
-    weigh();
     findDiscs();
     discGravity();
     for (auto &D : discs)

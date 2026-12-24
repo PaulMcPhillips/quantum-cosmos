@@ -39,10 +39,14 @@ public:
                         V[i] += dv;
                         Tr[q][i] = R[i];
                         Tv[q][i] = V[i];
+                        if (!exists(i)) continue;
                         // Relative error, with the distance that the body moves in one step as the scale.
-                        if (exists(i))
-                            err = std::max(err, glm::length(dr) / (glm::length(R[i] - r[i]) +
-                                                                   1e-3 * glm::length(R[i]) + 1e-9));
+                        double e =
+                            glm::length(dr) / (glm::length(R[i] - r[i]) + 1e-3 * glm::length(R[i]) + 1e-9);
+                        // A step that is much too long gives values that are too large for a number, and then
+                        // "not a number" (NaN). std::max() ignores NaN, thus this needs its own check.
+                        if (!std::isfinite(e + glm::dot(V[i], V[i]))) e = 1e300;
+                        err = std::max(err, e);
                     }
                 }
                 // Now R and V contain the best estimate of this row.
@@ -62,7 +66,7 @@ public:
             h = len * 0.5;
             if (h < smallest) { // A singular encounter. Take a short simple step and continue.
                 for (size_t i = 0; i < N; ++i) {
-                    v[i] += direction * h * a0[i];
+                    if (std::isfinite(glm::dot(a0[i], a0[i]))) v[i] += direction * h * a0[i];
                     r[i] += direction * h * v[i];
                 }
                 double done = h;

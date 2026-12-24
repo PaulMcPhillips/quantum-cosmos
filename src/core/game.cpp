@@ -125,18 +125,26 @@ Thing makeLaunch(int type, double amount, const std::string &name) {
 
 // ------------------------------------------------------------------ 3. Timeline
 
-void Timeline::begin(Sandbox start, double interval) {
+void Timeline::begin(Sandbox start) {
     sim = std::move(start);
     sim.load(sim.s);
     now = sim.s.t;
     actions.clear();
     done = 0;
-    frames.clear(interval);
-    frames.add(now, {sim.s, sim.opt, 0});
+    frames.clear(0);
+    every = 4;
+    save();
+}
+
+// Saves the present state. When the list is full, the recorder removes each second state. Then the distance
+// between two states is twice as long, also for the next ones.
+void Timeline::save() {
+    if (frames.add(sim.s.t, {sim.s, sim.opt, done})) every *= 2;
+    steps = 0;
 }
 
 void Timeline::begin(const Setup &s) {
-    begin(startSystem(s), s.rate * .25);
+    begin(startSystem(s));
     if (s.event) actions.push_back({s.later, s.laterName, s.event, true, false});
 }
 
@@ -162,7 +170,7 @@ bool Timeline::run(double until, double seconds) {
         sim.step(1e300); // always the longest possible step, thus a second calculation gives the same steps
         if (waits && sim.s.t > actions[done].time) stopAt(actions[done].time);
         if (onStep) onStep(sim);
-        if (frames.due(sim.s.t)) frames.add(sim.s.t, {sim.s, sim.opt, done});
+        if (++steps >= every && sim.s.t > frames.last()) save();
         if (elapsed(start) > seconds) break;
     }
     now = std::clamp(until, sim.before.t, sim.s.t);
@@ -178,6 +186,7 @@ bool Timeline::seek(double t, double seconds) {
         sim.opt = f->opt;
         sim.load(f->state);
         done = f->done;
+        steps = 0;
     }
     return run(t, seconds);
 }
@@ -203,23 +212,24 @@ void Timeline::insert(Action a) {
     sim.load(sim.s);
 }
 
-bool Timeline::undo() {
+double Timeline::undo(double seconds) {
     size_t i = actions.size();
     while (i > 0 && (actions[i - 1].planned || actions[i - 1].automatic)) --i;
-    if (i == 0) return false;
+    if (i == 0) return -1;
     double t = actions[--i].time, at = 0;
     // Later automatic actions were a result of this action, thus they go too.
     for (size_t j = actions.size(); j-- > i;)
         if (!actions[j].planned) actions.erase(actions.begin() + j);
     frames.removeIf([&](double, const Frame &f) { return f.done > i; });
     const Frame *f = frames.find(t, at);
-    if (!f) return false;
+    if (!f) return -1;
     if (onChange) onChange(t);
     sim.opt = f->opt;
     sim.load(f->state);
     done = f->done;
-    run(t, 1e9);
-    return true;
+    steps = 0;
+    run(t, seconds);
+    return t;
 }
 
 // How many objects the player launched up to the present time. The missions count them for the stars.
@@ -405,18 +415,23 @@ Forecast forecast(const Sandbox &now, const Thing &t, double seconds) {
 }
 
 // ------------------------------------------------------------------ 6. Files
-// A simple text file with commas. Each line is one object. %.17g writes a number without any loss.
 
-bool saveSystem(const Sandbox &w, const std::string &file) {
+// Writes a simple text file with commas. Each line is one object. %.17g writes a number without any loss.
+// false: the file cannot be written.
+bool saveSystem(const Sandbox &w, const std::string &file, const FileView &v) {
+    auto clean = [](std::string name) { // these characters have a special function in the file
+        for (char &c : name)
+            if (c == ',' || c == '"' || c == '\n' || c == '\r') c = ' ';
+        return name;
+    };
     FILE *f = fopen(file.c_str(), "w");
     if (!f) return false;
     fprintf(f, "QuantumCosmos system, version 1. Units: kg, km, km/s, K\n");
     fprintf(f, "options,%.17g,%d,%d,%d\n", w.opt.gravity, w.opt.relativity, w.opt.tides, w.opt.discs);
+    if (v.clock > 0 && v.width > 0)
+        fprintf(f, "view,%s,%.17g,%.17g\n", clean(v.focus).c_str(), v.clock, v.width);
     for (auto &t : w.s.things) {
-        std::string name = t.name;
-        for (char &c : name)
-            if (c == ',' || c == '"' || c == '\n' || c == '\r') c = ' ';
-        fprintf(f, "thing,%s,%d", name.c_str(), int(t.kind));
+        fprintf(f, "thing,%s,%d", clean(t.name).c_str(), int(t.kind));
         for (double x :
              {t.mass,     t.radius,       t.r.x,           t.r.y,           t.r.z,    t.v.x,
               t.v.y,      t.v.z,          t.spin.x,        t.spin.y,        t.spin.z, t.turn,
@@ -432,13 +447,22 @@ bool saveSystem(const Sandbox &w, const std::string &file) {
             fprintf(f, ",%.17g", x);
         fprintf(f, "\n");
     }
+    for (auto &b : w.s.blasts) { // the gas of exploded stars
+        fprintf(f, "gas");
+        for (double x : {b.mass, b.speed, b.size, w.s.t - b.time, b.r.x, b.r.y, b.r.z, b.v.x, b.v.y, b.v.z})
+            fprintf(f, ",%.17g", x);
+        fprintf(f, "\n");
+    }
     return fclose(f) == 0;
 }
 
 // A file can come from a different person, or it can be damaged. Thus this function checks each value.
-bool loadSystem(const std::string &file, Sandbox &w) {
+bool loadSystem(const std::string &file, Sandbox &w, FileView *v) {
     Sandbox n;
+    FileView seen;
     std::vector<double> x;
+    std::vector<Blast> gas;
+    bool known = false; // the file has the line with the options. A system without objects is correct, too
     // Changes the texts from the column `first` into numbers. false: a text is not a normal number.
     auto numbers = [&](const std::vector<std::string> &row, size_t first, size_t count) {
         if (row.size() != first + count) return false;
@@ -450,21 +474,28 @@ bool loadSystem(const std::string &file, Sandbox &w) {
         }
         return true;
     };
-    // Checks a mass, a radius, a place and a speed.
+    // Checks a mass, a radius, a place and a speed. Debris falls to a black hole with the simple formula of
+    // Paczynski & Wiita, and it can be a little faster than light there. Thus the limit is higher.
     auto sane = [](double mass, double radius, dvec3 r, dvec3 v) {
-        return mass > 0 && mass < 1e42 && radius > 0 && radius < 1e13 && glm::length(r) < 1e18 &&
-               glm::length(v) < k::c_km;
+        return mass > 0 && mass < 1e43 && radius > 0 && radius < 1e14 && glm::length(r) < 1e18 &&
+               glm::length(v) < 3 * k::c_km;
     };
     for (auto &row : readCsv(file)) {
         if (row.empty()) continue;
         if (row[0] == "options") {
             if (!numbers(row, 1, 4) || x[0] < 0 || x[0] > 100) return false;
+            known = true;
             n.opt.gravity = x[0];
             n.opt.relativity = x[1] != 0;
             n.opt.tides = x[2] != 0;
             n.opt.discs = x[3] != 0;
+        } else if (row[0] == "view") {
+            if (!numbers(row, 2, 2) || x[0] <= 0 || x[0] > 1e15 || x[1] <= 0 || x[1] > 1e18) return false;
+            seen = {x[0], x[1], row[1].substr(0, 60)};
         } else if (row[0] == "thing") {
-            if (!numbers(row, 2, 23) || x[0] < 0 || x[0] > int(Kind::BlackHole) || n.s.things.size() >= 60)
+            // More objects than the player can launch: fragments and new moons need some space, too.
+            if (!numbers(row, 2, 23) || x[0] < 0 || x[0] > int(Kind::BlackHole) ||
+                n.s.things.size() >= mostThings + 100)
                 return false;
             Thing t;
             t.name = row[1].substr(0, 60);
@@ -482,8 +513,15 @@ bool loadSystem(const std::string &file, Sandbox &w) {
             t.seed = float(x[20]);
             t.minor = x[21] != 0;
             t.player = x[22] != 0;
+            // The light of a black hole follows from the gas that falls in, see measure(). The file only has
+            // the light. Thus calculate the gas (kg/s) from it.
+            if (t.kind == Kind::BlackHole) t.feed = t.light * k::Lsun / (.1 * k::c * k::c);
             double parts = t.mix.iron + t.mix.rock + t.mix.water + t.mix.gas;
-            if (!sane(t.mass, t.radius, t.r, t.v) || t.light < 0 || t.light > 1e16 ||
+            // The surface of a turning object cannot be faster than light (with some reserve), and nothing is
+            // smaller than a black hole with the same mass.
+            double most = 10 * t.mass * t.radius * k::c_km, hole = 2 * kmG * t.mass / (k::c_km * k::c_km);
+            if (!sane(t.mass, t.radius, t.r, t.v) || t.radius < .99 * hole || t.light < 0 || t.light > 1e16 ||
+                std::max({std::abs(t.spin.x), std::abs(t.spin.y), std::abs(t.spin.z)}) > most ||
                 std::min({t.mix.iron, t.mix.rock, t.mix.water, t.mix.gas}) < 0 || std::abs(parts - 1) > .02)
                 return false;
             n.add(t);
@@ -501,12 +539,22 @@ bool loadSystem(const std::string &file, Sandbox &w) {
             p.id = n.s.next++;
             if (!sane(p.mass, p.radius, p.r, p.v)) return false;
             n.s.pieces.push_back(p);
+        } else if (row[0] == "gas") {
+            if (!numbers(row, 1, 10) || gas.size() >= 100) return false;
+            Blast b{-x[3], x[0], x[1], x[2], {x[4], x[5], x[6]}, {x[7], x[8], x[9]}};
+            // The loaded system starts at the time 0, thus the explosion was before.
+            if (!sane(b.mass, b.size, b.r, b.v) || b.speed <= 0 || b.speed > k::c_km || x[3] < 0 ||
+                x[3] > 1e18)
+                return false;
+            gas.push_back(b);
         } else
             return false;
     }
-    if (n.s.things.empty()) return false;
+    if (!known) return false;
     n.load(n.s);
+    for (auto &b : gas) n.addBlast(b);
     w = std::move(n);
+    if (v) *v = seen;
     return true;
 }
 } // namespace qc

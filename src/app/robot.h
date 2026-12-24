@@ -6,6 +6,7 @@
 // set NAME VALUE   types a value into a slider
 // type NAME = TEXT      replaces the text in a text box and presses Enter
 // see NAME         an error if no visible button has this name
+// unseen NAME      an error if a visible button has this name
 // until NAME       waits until a button with this name is visible, for example "Next mission"
 // expect ROW: TEXT          an error if the menu line "ROW" does not contain this text. The row "status" is
 //                           the name of the scene, the time and the speed of the clock

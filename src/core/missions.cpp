@@ -31,8 +31,10 @@ bool orbitOf(const Sandbox &w, size_t i, Elements &e, Home *centre = nullptr) {
 // Mission 1: an object of the player completes one turn around the star.
 bool firstOrbit(const Sandbox &w, std::string &text) {
     const Thing *best = nullptr;
-    for (auto &t : w.s.things)
-        if (t.player && t.host && (!best || t.turned > best->turned)) best = &t;
+    for (auto &t : w.s.things) {
+        const Thing *h = w.find(t.host);
+        if (t.player && h && h->kind == Kind::Star && (!best || t.turned > best->turned)) best = &t;
+    }
     text = best ? print("%s: %.2f of 1 turn", best->name.c_str(), std::min(1., best->turned / turn))
                 : "No object of yours orbits the star.";
     return best && best->turned >= turn;
@@ -59,12 +61,13 @@ bool homeForLife(const Sandbox &w, std::string &text) {
     return false;
 }
 
-// Mission 3: an object of the player completes three turns around a planet, not around the star.
+// Mission 3: an object of the player completes three turns around the giant planet, not around the star and
+// not around a planet that the player launched.
 bool moonOfGiant(const Sandbox &w, std::string &text) {
     text = "No object of yours orbits the giant.";
     for (auto &t : w.s.things) {
         const Thing *h = w.find(t.host);
-        if (!t.player || !h || h->kind != Kind::Planet) continue;
+        if (!t.player || !h || h->kind != Kind::Planet || h->player) continue;
         text = print("%s: %.1f of 3 turns around %s", t.name.c_str(), std::min(3., t.turned / turn),
                      h->name.c_str());
         if (t.turned >= 3 * turn) return true;
@@ -101,13 +104,18 @@ bool planetWithTwoSuns(const Sandbox &w, std::string &text) {
     return false;
 }
 
-// Mission 6: an object hits the Moon. "struck" is the distance between the launch place and the Moon, thus a
-// launch directly next to the Moon does not count.
+// Mission 6: an object hits the Moon. "gap" is the distance between the launch place and the nearest object,
+// thus a launch directly next to the Moon does not count. A heavy object can destroy the Moon. Thus the rule
+// uses the list of the hits, and the Moon can be gone.
 bool bullseye(const Sandbox &w, std::string &text) {
     double best = 0;
-    for (auto &t : w.s.things)
-        if (t.name == "Moon") best = t.struck;
-    text = best > 0 ? print("Hit from %.0f km", best) : "No hit";
+    bool there = false; // the Moon still exists
+    for (auto &q : w.s.strikes)
+        if (q.target == "Moon") best = q.gap;
+    for (auto &t : w.s.things) there |= t.name == "Moon" && !t.player;
+    text = best > 0 ? print("Hit from %.0f km", best)
+           : there  ? "No hit"
+                    : "The Moon broke before the hit. Use Undo or Restart.";
     return best >= 2e5;
 }
 
@@ -115,8 +123,8 @@ bool bullseye(const Sandbox &w, std::string &text) {
 bool defence(const Sandbox &w, std::string &text) {
     const Thing *home = nullptr, *intruder = nullptr;
     for (auto &t : w.s.things) {
-        if (t.name == "Home planet") home = &t;
-        if (t.name == "Intruder") intruder = &t;
+        if (t.name == "Home planet" && !t.player) home = &t;
+        if (t.name == "Intruder" && !t.player) intruder = &t;
     }
     double days = w.s.t / k::day;
     if (!home || home->hits > 0) {
@@ -152,7 +160,7 @@ bool slingshot(const Sandbox &w, std::string &text) {
 bool rings(const Sandbox &w, std::string &text) {
     const Thing *p = nullptr;
     for (auto &t : w.s.things)
-        if (t.name == "Giant planet") p = &t;
+        if (t.name == "Giant planet" && !t.player) p = &t;
     int n = 0;
     for (auto &q : w.s.pieces) {
         if (!p || q.mass <= 0) break;
@@ -170,7 +178,7 @@ bool rings(const Sandbox &w, std::string &text) {
 bool birthOfMoon(const Sandbox &w, std::string &text) {
     double debris = 0;
     for (auto &t : w.s.things) {
-        if (t.name.rfind("New moon", 0) == 0) {
+        if (!t.player && t.name.rfind("New moon", 0) == 0) {
             text = print("A new moon with %.2f times the mass of our Moon", t.mass / 7.342e22);
             return true;
         }
@@ -183,27 +191,39 @@ bool birthOfMoon(const Sandbox &w, std::string &text) {
 }
 
 // Mission 11: the brown dwarf is now a star. The change of the type is a rule of the sandbox (78.6 Jupiters).
+// The new star keeps the name of the heavier object. This can also be a brown dwarf of the player. But a star
+// that the player launched does not count: its first type is "star".
 bool lightAStar(const Sandbox &w, std::string &text) {
+    double heaviest = 0, born = 0;
+    bool waits = false; // the brown dwarf from the start is still there
     for (auto &t : w.s.things) {
-        if (t.name != "Brown dwarf") continue;
-        text = print("%.1f of 78.6 Jupiters", t.mass / k::Mjup);
-        return t.kind == Kind::Star;
+        if (t.kind == Kind::Star && t.origin != Kind::Star) born = std::max(born, t.mass / k::Mjup);
+        if (t.kind != Kind::BrownDwarf) continue;
+        heaviest = std::max(heaviest, t.mass / k::Mjup);
+        waits |= !t.player;
     }
-    text = "The brown dwarf is gone. Use Undo or Restart.";
-    return false;
+    bool done = born > 0 && !waits;
+    text = done           ? print("A star with %.1f Jupiters", born)
+           : heaviest > 0 ? print("%.1f of 78.6 Jupiters", heaviest)
+                          : "The brown dwarf is gone. Use Undo or Restart.";
+    return done;
 }
 
-// Mission 12: a white dwarf exploded. An explosion of less than 1.4 Suns comes from a collision and does not
-// count.
+// Mission 12: a white dwarf became too heavy and exploded. Only such an explosion has more than 1.5e44 J in
+// the log, see Sandbox::collapse(). The explosion of a normal star does not count.
 bool supernova(const Sandbox &w, std::string &text) {
-    for (auto &b : w.s.blasts)
-        if (b.mass > 1.4 * k::Msun) {
+    double heaviest = 0;
+    bool waits = false; // the white dwarf from the start is still there
+    for (auto &t : w.s.things) {
+        if (t.kind != Kind::WhiteDwarf) continue;
+        heaviest = std::max(heaviest, t.mass / k::Msun);
+        waits |= !t.player;
+    }
+    for (auto &e : w.s.events)
+        if (e.type == Event::Nova && e.energy > 1.5e44 && !waits) {
             text = "The white dwarf exploded.";
             return true;
         }
-    double heaviest = 0;
-    for (auto &t : w.s.things)
-        if (t.kind == Kind::WhiteDwarf) heaviest = std::max(heaviest, t.mass / k::Msun);
     text = heaviest > 0 ? print("%.2f of 1.44 Suns", heaviest) : "There is no white dwarf. Use Undo.";
     return false;
 }

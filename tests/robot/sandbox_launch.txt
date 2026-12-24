@@ -1,0 +1,88 @@
+# The launch tool with numbers. First in empty space, where no circular orbit exists.
+click Sandbox
+ready
+click Systems
+click Empty space
+wait 20
+click Launch
+click Place it with numbers
+wait 5
+expect Speed: 0 km/s
+set Speed (part of the usual speed) 2
+wait 5
+above Speed: 40
+below Speed: 55
+# The speed stays the same after a change of the type, the mass and the place.
+click type
+wait 3
+click Moon
+wait 5
+set Mass 2
+wait 5
+set Distance (au) 3
+wait 5
+expect Type: Rocky moon
+above Speed: 40
+below Speed: 55
+click Launch now
+wait 20
+click Object
+wait 5
+expect Type: Rocky moon
+above Speed: 40
+below Speed: 55
+
+# Near a star, the speed is a part of the speed of a circular orbit. At 1 au this is 29.78 km/s. At a distance
+# that is 4 times larger, it is half as fast.
+click Systems
+click One star
+wait 20
+key Space
+click Launch
+click Place it with numbers
+wait 5
+set Distance (au) 1
+wait 5
+above Speed: 29.7
+below Speed: 29.9
+expect Forecast: one turn in 365
+set Speed (circular orbit = 1) 1.2
+wait 5
+set Distance (au) 4
+wait 5
+above Speed: 17.8
+below Speed: 17.95
+click type
+wait 3
+click Gas giant
+wait 5
+above Speed: 17.8
+below Speed: 17.95
+click Cancel
+
+# A file also contains the view: the object in the centre, the width of the picture and the clock. Here Jupiter
+# is so near that its left edge is 250 pixels away from the centre of the picture.
+click Systems
+click Shoemaker-Levy 9
+wait 30
+key Space
+click Object
+wait 5
+click Jupiter
+wait 5
+click Follow
+wait 60
+wheel 14
+wait 150
+light 570 440 40 40: 0.1
+click Systems
+type file = Near Jupiter
+wait 3
+click ###save
+wait 5
+click Empty space
+wait 60
+dark 570 440 40 40: 0.1
+click Load Near Jupiter
+wait 90
+light 570 440 40 40: 0.1

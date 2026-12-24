@@ -75,6 +75,11 @@ static void stumpff(double z, double &c2, double &c3) {
 // Kepler motion in universal variables. First find x so that the time equation f(x) = 0 is true.
 // Then the Lagrange coefficients F and g give the new state from the old state.
 void propagate(double mu, dvec3 r0, dvec3 v0, double dt, dvec3 &r, dvec3 &v) {
+    if (mu <= 0) { // without gravity, the path is a straight line
+        r = r0 + dt * v0;
+        v = v0;
+        return;
+    }
     double R0 = glm::length(r0), sm = std::sqrt(mu), rv = glm::dot(r0, v0) / sm,
            al = 2 / R0 - glm::dot(v0, v0) / mu;
     if (al > 0) dt = std::remainder(dt, 2 * k::pi / (sm * al * std::sqrt(al))); // remove full periods

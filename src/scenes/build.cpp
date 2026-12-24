@@ -114,7 +114,7 @@ public:
         else if (setup >= 0)
             open(setup, -1);
         else // a system from a file
-            openSystem(loaded, fileRate, fileView);
+            openSystem(loaded, fileView);
     }
 
     // For the options --preset and --tour: the start systems, and from 100 the missions.
@@ -200,7 +200,7 @@ private:
 
     // ---- the system
     void open(int number, int missionNumber);
-    void openSystem(const Sandbox &w, double clock, double width);
+    void openSystem(const Sandbox &w, const FileView &v);
     void ready_(double clock, double width, const std::string &focusName);
 
     void startMission(int n) { open(findSetup(missions()[n].setup), n); }
@@ -228,8 +228,13 @@ private:
     bool onPlane(const View &v, vec2 mouse, dvec3 through, dvec3 &hit) const;
     bool place(const View &v, vec2 mouse);
     void beginAim(dvec3 r);
+    void moveAim(dvec3 r);
     void aimed();
     void launch();
+
+    // During a mission, the player can only launch objects. All other tools would make the missions too easy.
+    bool onlyLaunch() const { return mission >= 0 && !won; }
+
     Thing object() const;
     std::string objectName() const;
     double unitLength(const View &v) const;
@@ -269,6 +274,7 @@ private:
     std::string about = "Launch objects and see what gravity does with them.";
     // the clock
     double rateNow = 1, goal = -1, horizon = 1, late = 0;
+    double carry = 0; // a part of the time that is too short for the clock, see update()
     bool slowMotion = true, finishAlone = true;
     // the camera
     uint32_t focus = 0, selected = 0;
@@ -300,7 +306,7 @@ private:
     char fileName[48] = "My system";
     std::string fileNote;
     Sandbox loaded;
-    double fileRate = 1, fileView = 1;
+    FileView fileView;
 
     // messages in the picture
     struct Line {
@@ -329,11 +335,11 @@ void BuildScene::open(int number, int missionNumber) {
     tool = mission >= 0 || s.group == Setup::Build;
 }
 
-void BuildScene::openSystem(const Sandbox &w, double clock, double width) {
+void BuildScene::openSystem(const Sandbox &w, const FileView &v) {
     setup = mission = -1;
-    line.begin(w, clock * .25);
+    line.begin(w);
     about = "A system from a file.";
-    ready_(clock, width, "");
+    ready_(std::clamp(v.clock, rateMin(), rateMax()), v.width, v.focus);
 }
 
 // The same preparations for all systems.
@@ -342,7 +348,7 @@ void BuildScene::ready_(double clock, double width, const std::string &focusName
     rate = rateNow = clock;
     horizon = clock * 60;
     goal = -1;
-    late = 0;
+    late = carry = 0;
     playing = true;
     aim = {};
     lift = 0;
@@ -376,12 +382,14 @@ void BuildScene::act(const std::string &what, std::function<void(Sandbox &)> run
 
 // Does all actions that wait.
 void BuildScene::actions() {
-    if (back) {
+    if (back && goal < 0) {
         aim = {};
-        line.undo();
+        // The way back can need more time than one picture. Then it continues as a jump of the time slider.
+        double t = line.undo(.045);
+        if (line.now < t) goal = t;
         told = line.now;
-        back = false;
     }
+    back = false;
     for (auto &w : wishes) {
         line.act(w.what, std::move(w.run), w.launch);
         told = std::nextafter(line.now, -1e300); // show the events of this moment, too
@@ -397,6 +405,7 @@ void BuildScene::update(double dt) {
     if (jump) {
         bool complete = line.seek(goal, .045);
         late = complete ? 0 : late + dt;
+        carry = 0;
         if (complete) goal = -1;
         told = line.now;
     } else if (playing && !aim.on) {
@@ -404,12 +413,17 @@ void BuildScene::update(double dt) {
         double most = slowMotion ? line.sim.watchRate(line.now) : 1e300, want = std::min(rate, most);
         rateNow *= std::pow(want / rateNow, 1 - std::exp(-dt / (want < rateNow ? .1 : .45)));
         rateNow = std::clamp(rateNow, rateMin() * .01, std::min(rate, most * 1.05));
-        bool intime = line.run(line.now + rateNow * dt, .013);
+        // After millions of years, the time of one picture can be smaller than the last digit of the clock.
+        // `carry` keeps the part that the clock did not accept, and the next picture uses it.
+        double add = rateNow * dt + carry, next = line.now + add;
+        carry = add - (next - line.now);
+        bool intime = line.run(next, .013);
         late = intime ? std::max(0., late - 2 * dt) : late + dt;
     }
     // A disc of debris with thousands of collisions can be too slow for the clock that the player selected.
-    // Then the program calculates only the final state of the disc.
-    if (late > (jump ? 1.5 : 3) && finishAlone && line.sim.hasDiscs()) {
+    // Then the program calculates only the final state of the disc. It does not do this in the past of a
+    // later launch: this action would change the future, and the launch would be lost.
+    if (late > (jump ? 1.5 : 3) && finishAlone && line.sim.hasDiscs() && line.laterActions() == 0) {
         line.automatic("The disc becomes calm", [](Sandbox &w) { w.finishDiscs(); });
         messages.push_back(
             {app.wall, "The program calculated the end of this disc in one step", Event::Info});
@@ -583,6 +597,28 @@ void BuildScene::beginAim(dvec3 r) {
         aim.forward = circleWay(turnAxis(base, aim.home.index), x);
         aim.v = aim.home.v + aim.forward * aim.circle;
         aim.outer = d * 1.25;
+    } else {
+        // In empty space there is no circular orbit. An object with the usual speed moves through a tenth of
+        // the picture height in one second.
+        double height = 2 * std::tan(cam.fov / 2) * glm::distance(r, cam.eye());
+        aim.circle = std::min(.1 * height / std::max(rate, 1e-9), .2 * k::c_km);
+    }
+    aimed();
+}
+
+// The player changes the place, the type or the mass of the object that waits. The direction of its speed
+// stays the same, and also its speed as a part of the speed of a circular orbit.
+void BuildScene::moveAim(dvec3 r) {
+    const Aim old = aim;
+    beginAim(r);
+    bool orbit = aim.home.index >= 0;
+    if (orbit != (old.home.index >= 0)) return; // the object moved into empty space, or out of it
+    if (!orbit) {
+        aim.v = old.v;
+        aim.circle = old.circle;
+    } else if (old.circle > 0) {
+        aim.v = aim.home.v + (old.v - old.home.v) * (aim.circle / old.circle);
+        aim.outer = old.outer * glm::distance(r, aim.home.r) / glm::distance(old.r, old.home.r);
     }
     aimed();
 }
@@ -597,8 +633,6 @@ bool BuildScene::press(const View &v, vec2 m) {
     beginAim(cursor);
     aim.held = true;
     aim.from = m;
-    // In empty space there is no circular orbit. There, the object goes 100 pixels in one second.
-    if (aim.home.index < 0) aim.circle = std::min(unitLength(v) / std::max(rate, 1e-9), .2 * k::c_km);
     return true;
 }
 
@@ -636,18 +670,25 @@ void BuildScene::launch() {
     if (!aim.on) return;
     const LaunchType &l = launchTypes()[type];
     std::string label = objectName();
+    if (!l.ring && base.s.things.size() >= size_t(mostThings)) {
+        messages.push_back(
+            {app.wall, "There are already " + std::to_string(mostThings) + " objects", Event::Info});
+        aim = {};
+        return;
+    }
     if (l.ring) {
         if (aim.home.index < 0) {
             messages.push_back({app.wall, "A ring needs an object in its centre", Event::Info});
             aim = {};
             return;
         }
-        uint32_t host = base.s.things[aim.home.index].id;
+        dvec3 at = aim.r;
         double inner = glm::distance(aim.r, aim.home.r), outer = aim.outer, m = amount[type] * l.unit;
         inner = std::max(inner, base.s.things[aim.home.index].radius * 1.05);
         outer = std::max(outer, inner * 1.02);
         Layers mix = l.mix;
-        act("Launch: " + label, [=](Sandbox &w) { w.belt(host, inner, outer, m, 900, mix); }, true);
+        // The centre can be one object or a group, for example two stars.
+        act("Launch: " + label, [=](Sandbox &w) { w.belt(w.around(at), inner, outer, m, 900, mix); }, true);
     } else {
         Thing t = object();
         for (auto &o : base.s.things)
@@ -689,9 +730,10 @@ void BuildScene::keys() {
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) aim = {};
     if (ImGui::IsKeyPressed(ImGuiKey_C, false) && selected) setFocus(selected, false);
     if (ctrl && ImGui::IsKeyPressed(ImGuiKey_Z, false) && goal < 0) back = true;
-    if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) && selected) {
+    const auto *b = view.find(selected);
+    if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) && b && !onlyLaunch()) {
         uint32_t id = selected;
-        act("Remove an object", [id](Sandbox &w) { w.remove(id); });
+        act("Remove " + b->t->name, [id](Sandbox &w) { w.remove(id); });
     }
 }
 
@@ -1138,7 +1180,7 @@ void BuildScene::launchMenu() {
         for (size_t i = 0; i < all.size(); ++i) {
             if (ImGui::Selectable(all[i].name, int(i) == type)) {
                 type = int(i);
-                if (aim.on) beginAim(aim.r);
+                if (aim.on) moveAim(aim.r);
             }
             ImGui::SetItemTooltip("%s", all[i].info);
         }
@@ -1146,7 +1188,7 @@ void BuildScene::launchMenu() {
     }
     char b[64];
     snprintf(b, sizeof b, "%%.3g %s", l.unitName);
-    if (ui::slide("Mass", &amount[type], l.least, l.most, b, true) && aim.on) aimed();
+    if (ui::slide("Mass", &amount[type], l.least, l.most, b, true) && aim.on) moveAim(aim.r);
     if (l.ring)
         ui::note(l.info);
     else {
@@ -1183,7 +1225,6 @@ void BuildScene::launchMenu() {
         dvec3 left = glm::cross(dvec3(0, 0, 1), target - cam.eye());
         left = glm::length(left) > 1e-6 * cam.dist ? glm::normalize(left) : dvec3(1, 0, 0);
         beginAim(target + left * d + dvec3(0, 0, lift));
-        if (aim.home.index < 0) aim.circle = std::min(d / 20 / std::max(rate, 1e-9), .2 * k::c_km);
     }
     if (line.canUndo()) ImGui::SameLine();
     undoButton();
@@ -1221,13 +1262,8 @@ void BuildScene::aimMenu() {
     if (ui::slide(("Distance" + in).c_str(), &place_, std::max(least, middle_ * .2) / unit,
                   middle_ * 5 / unit, digits, true) &&
         d > 0) {
-        double f = aim.circle > 0 ? glm::length(aim.v - still) / aim.circle : 1;
-        dvec3 way = glm::length(aim.v - still) > 0 ? glm::normalize(aim.v - still) : aim.forward;
-        double outer = aim.outer / d;
-        beginAim(c + x * (place_ * unit / d));
-        if (orbit) aim.v = still + way * (f * aim.circle);
-        aim.outer = outer * place_ * unit;
-        aimed();
+        moveAim(c + x * (place_ * unit / d));
+        return; // the other numbers belong to the old place. The next picture shows the new ones
     }
     if (l.ring) {
         double wide = aim.outer / unit;
@@ -1397,6 +1433,11 @@ void BuildScene::objectMenu() {
     ImGui::SameLine();
     if (ImGui::Button("Follow")) setFocus(id, false);
     ImGui::SetItemTooltip("Key C");
+    if (onlyLaunch()) {
+        ui::note("In a mission, you can only launch objects.");
+        undoButton();
+        return;
+    }
     ImGui::SameLine();
     if (ImGui::Button("Remove")) act("Remove " + t.name, [id](Sandbox &w) { w.remove(id); });
     if ((t.kind == Kind::Star && t.mass > 8 * k::Msun) || t.kind == Kind::WhiteDwarf) {
@@ -1445,14 +1486,7 @@ void BuildScene::objectMenu() {
     ui::slide("Change the mass (now = 1)", &wanted, .01, 100, "x %.3g", true);
     if (ImGui::IsItemDeactivatedAfterEdit() && wanted != 1) {
         double f = wanted;
-        act("New mass: " + t.name, [id, f](Sandbox &w) {
-            if (Thing *q = w.find(id)) {
-                double I0 = inertia(*q);
-                q->mass *= f;
-                measure(*q);
-                if (I0 > 0) q->spin *= inertia(*q) / I0; // the time of one rotation stays the same
-            }
-        });
+        act("New mass: " + t.name, [id, f](Sandbox &w) { w.changeMass(id, f); });
         wanted = 1;
     }
 }
@@ -1528,6 +1562,8 @@ void BuildScene::logMenu() {
 }
 
 void BuildScene::physicsMenu() {
+    if (onlyLaunch()) ui::note("In a mission, you cannot change the laws of physics.");
+    ImGui::BeginDisabled(onlyLaunch());
     static double g = 1;
     if (!ImGui::IsAnyItemActive()) g = line.sim.opt.gravity;
     ui::slide("Strength of gravity (real = 1)", &g, 0, 5, "%.2f");
@@ -1547,9 +1583,11 @@ void BuildScene::physicsMenu() {
            &Sandbox::Options::tides);
     option("Gravity of the debris", "Debris attracts debris, thus new moons can grow",
            &Sandbox::Options::discs);
+    ImGui::EndDisabled();
     ImGui::Checkbox("Slow motion at impacts", &slowMotion);
     ImGui::Checkbox("Finish slow discs automatically", &finishAlone);
     ImGui::SetItemTooltip("If a disc of debris needs too much calculation, the program uses its final state");
+    ImGui::BeginDisabled(onlyLaunch());
     if (line.sim.hasDiscs() && ImGui::Button("Finish the discs now"))
         act("Finish the discs", [](Sandbox &w) { w.finishDiscs(); });
     if (!line.sim.s.pieces.empty() && ImGui::Button("Remove the debris"))
@@ -1557,6 +1595,7 @@ void BuildScene::physicsMenu() {
             for (auto &p : w.s.pieces) w.s.lostMass += p.mass, w.s.lostMomentum += p.mass * p.v;
             w.s.pieces.clear();
         });
+    ImGui::EndDisabled();
     // The laws of conservation. The sum over all pairs needs some time, thus only two times in a second.
     if (app.wall - measured > .5 || measured < 0) {
         measured = app.wall;
@@ -1589,9 +1628,12 @@ void BuildScene::fileMenu() {
     // changes.
     if (ImGui::Button(old ? "Replace###save" : "Save###save")) {
         fs::create_directories(folder, e);
-        fileNote = clean.empty()                               ? "Write a name first"
-                   : saveSystem(line.at(line.now), utf8(file)) ? "Saved: " + utf8(file.filename())
-                                                               : "The program cannot write this file";
+        // The file also gets the speed of the clock and the view of the camera.
+        const auto *b = view.find(focus);
+        FileView v{rate, cam.dist * 2 * std::tan(cam.fov / 2) * 16 / 9, b ? b->t->name : ""};
+        fileNote = clean.empty()                                  ? "Write a name first"
+                   : saveSystem(line.at(line.now), utf8(file), v) ? "Saved: " + utf8(file.filename())
+                                                                  : "The program cannot write this file";
     }
     if (!fileNote.empty()) ui::note(fileNote.c_str());
     if (fs::exists(folder, e))
@@ -1600,13 +1642,20 @@ void BuildScene::fileMenu() {
             std::string n = utf8(f.path().stem());
             if (!ImGui::Button(("Load " + n).c_str())) continue;
             Sandbox w;
-            if (loadSystem(utf8(f.path()), w)) {
+            FileView v;
+            if (loadSystem(utf8(f.path()), w, &v)) {
+                if (v.width <= 0) { // a file without a view: show all objects around their centre of mass
+                    dvec3 centre(0);
+                    double mass = 0, far_ = 1000;
+                    for (auto &t : w.s.things) centre += t.mass * t.r, mass += t.mass;
+                    if (mass > 0) centre /= mass;
+                    for (auto &t : w.s.things)
+                        far_ = std::max(far_, glm::distance(t.r, centre) + 6 * t.radius);
+                    v = {rate, far_ * 3, ""};
+                }
                 loaded = w;
-                fileRate = rate;
-                double far_ = 1000;
-                for (auto &t : w.s.things) far_ = std::max(far_, glm::length(t.r));
-                fileView = far_ * 3;
-                openSystem(loaded, fileRate, fileView);
+                fileView = v;
+                openSystem(loaded, fileView);
                 fileNote = "Loaded: " + n;
             } else
                 fileNote = "This file is not correct: " + n;

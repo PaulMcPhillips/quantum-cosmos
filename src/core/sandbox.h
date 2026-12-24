@@ -25,6 +25,7 @@ struct Thing {
     uint32_t id = 0; // number of this object. It never changes, thus it stays correct when other objects go.
     std::string name;
     Kind kind = Kind::Planet;
+    Kind origin = Kind::Planet;        // its type at the start. A brown dwarf can become a star later
     double mass = 0, radius = 0;       // kg, km
     dvec3 r{0}, v{0};                  // position in km, velocity in km/s
     dvec3 spin{0};                     // angular momentum of its rotation, kg km^2/s
@@ -49,7 +50,6 @@ struct Thing {
     double born = 0;       // time of the launch in s
     double bornGap = 0;    // free distance to the nearest object at the launch, km
     double bornEnergy = 0; // see Sandbox::bond()
-    double struck = 0;     // largest `bornGap` of all objects of the player that hit this thing
     double feed = 0;       // black hole: mass that falls into it now, kg/s
 };
 
@@ -106,6 +106,13 @@ struct Cloud { // the debris of one object that the tides broke apart. It keeps 
     std::string name;             // name of the old object
 };
 
+// An object of the player hit a different thing. The mission "Bullseye" needs this, also if the target does
+// not exist any more. For each target there is only the best hit.
+struct Strike {
+    std::string target; // its name
+    double gap = 0;     // the largest `bornGap` of all objects that hit it, km
+};
+
 struct Event { // one line for the log, and the data for a flash in the picture
 
     enum Type { Info, Launch, Hit, Merge, Shatter, Tides, Swallow, Nova, Waves, Moon };
@@ -123,12 +130,16 @@ class Sandbox {
 public:
     struct State {           // everything that changes. A copy of it is a saved game.
         double t = 0, h = 1; // time in s, proposal for the next step
+        // After millions of years, a short step is smaller than the last digit of `t`. `rest` collects such
+        // steps until they are large enough (Kahan summation). Without it, the clock would stop.
+        double rest = 0;
         std::vector<Thing> things;
         std::vector<Piece> pieces;
         std::vector<Touch> touches;
         std::vector<Blast> blasts;
         std::vector<Cloud> clouds;
         std::vector<Event> events;
+        std::vector<Strike> strikes;
         uint32_t next = 1; // number for the next new object
         uint64_t dice = 1; // state of the random numbers
         // Heat, and the values that left the system with gravitational waves or with removed debris.
@@ -151,10 +162,14 @@ public:
 
     uint32_t add(Thing t);    // puts an object into space and returns its number
     uint32_t launch(Thing t); // the same for an object of the player
-    // Puts a belt of small bodies around a thing. The distances are in km, `mass` is the mass of all bodies.
+    // Puts a belt of small bodies around a thing or around a group, for example two stars. The distances are
+    // in km, `mass` is the mass of all bodies.
+    void belt(const Home &centre, double inner, double outer, double mass, int count, Layers mix);
     void belt(uint32_t host, double inner, double outer, double mass, int count, Layers mix);
     bool remove(uint32_t id);
-    void explode(uint32_t id); // the core of the star collapses, or the white dwarf burns in one second
+    void changeMass(uint32_t id, double factor);
+    void explode(uint32_t id);     // the core of the star collapses, or the white dwarf burns in one second
+    void addBlast(const Blast &b); // puts the gas of an exploded star into space, for example from a file
     // Replaces each heavy disc of debris by its final state. Use this if the calculation is too slow.
     void finishDiscs();
 
@@ -225,13 +240,17 @@ private:
     void settle(const Touch &c);
     void leave(const Touch &c);
     void mergeCompact(const Touch &c);
-    void spray(const Thing &from, double mass, int count, double largest, dvec3 way, dvec3 side, double b,
-               double speed, dvec3 drift, Layers stuff, float heat);
+    void spray(const Thing &from, double start, double mass, int count, double largest, dvec3 way, dvec3 side,
+               double b, double speed, dvec3 drift, Layers stuff, float heat);
     void makeDisc(const Thing &planet, double mass, int count, dvec3 spin, dvec3 side, float heat);
     void tides(double length);
     void breakApart(int i, int host);
     void collapse(uint32_t id);
     void burst(const Thing &t, double mass, double energy);
+    void showGas(const Blast &b);
+    void erase(uint32_t id);
+    void limitSpin(Thing &t);
+    void limitSpeeds();
     bool roomForMinor() const;
     void promote(size_t piece, const char *name);
     void nameMoons();
@@ -242,9 +261,10 @@ private:
     dvec3 randomDirection();
 
     GbsStep integrator;
-    std::vector<double> gm;     // G * mass of each thing
-    std::vector<int> pairTouch; // number of the contact + 1 for each pair of things
-    std::vector<Curve> path;    // the paths during the last step
+    std::vector<double> gm; // G * mass of each thing
+    // For each pair of things: the number of their contact + 1, or 0, or -1 if they overlap without a contact
+    std::vector<int> pairTouch;
+    std::vector<Curve> path; // the paths during the last step
 
     struct Knot { // state of a piece of debris during the last step
         double t; // time after the start of the step in s
@@ -266,11 +286,13 @@ Thing makeThing(Kind kind, double mass, Layers mix, const std::string &name);
 void measure(Thing &t); // calculates radius, light and temperature again after a change of the mass
 const char *typeName(const Thing &t);          // "Rocky planet", "Gas giant", "Star"...
 double inertia(const Thing &t);                // moment of inertia, kg km^2
+double fastestSpin(const Thing &t);            // largest possible angular momentum, kg km^2/s
 double cooled(const Thing &t, double seconds); // value of `heat` after this time, K
 double feedTime(const Thing &t);               // time in which the hot disc of a black hole becomes empty, s
 float pieceRadius(double mass, uint8_t stuff); // radius (km) of a piece of debris with this mass (kg)
 dmat3 orientation(const Thing &t);             // from the axes of the turning object to the axes of space
 double rocheLimit(const Thing &t, double hostMass); // km. Nearer to the host, tides break the thing apart.
+double contactDistance(const Thing &a, const Thing &b); // km between the centres when two things touch
 // Inner and outer edge of the habitable zone in km. Kopparapu and others (2014).
 void habitableZone(const Thing &star, double &inner, double &outer);
 std::string distanceText(double km);       // with a unit that makes the number easy to read

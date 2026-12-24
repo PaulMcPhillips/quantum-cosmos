@@ -20,9 +20,10 @@ public:
 
     bool due(double t) const { return frames.empty() || t >= frames.back().first + interval * 0.9999; }
 
-    void add(double t, State s) {
+    // Adds a state. The result is true if the list was full: each second state is gone now.
+    bool add(double t, State s) {
         frames.emplace_back(t, std::move(s));
-        if (frames.size() < limit) return;
+        if (frames.size() < limit) return false;
         size_t w = 0;
         for (size_t i = 0; i < frames.size(); i += 2) {
             if (w != i) frames[w] = std::move(frames[i]);
@@ -30,6 +31,7 @@ public:
         }
         frames.resize(w);
         interval *= 2;
+        return true;
     }
 
     // Returns the last state at or before t, and removes later states. The simulation then

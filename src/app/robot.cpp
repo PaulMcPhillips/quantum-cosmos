@@ -189,6 +189,11 @@ bool Robot::act(Step &s, bool busy) {
         if (!findItem(s.text)) fail(s, "no visible item has this name");
         return true;
     }
+    if (s.verb == "unseen") {
+        if (now < 3) return false; // the menu needs some frames after the last step
+        if (findItem(s.text)) fail(s, "this item is visible");
+        return true;
+    }
     if (s.verb == "until") {
         if (findItem(s.text)) return true;
         if (now > 15000) return fail(s, "no item with this name appeared"), true;

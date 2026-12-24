@@ -69,7 +69,7 @@ public:
     size_t done = 0; // number of actions that already happened in the present state
 
     void begin(const Setup &s);
-    void begin(Sandbox start, double interval); // `interval`: time between two saved states in s
+    void begin(Sandbox start);
     // Calculates until the time `until`, but not longer than `seconds` of real time. The result is false if
     // the time was not sufficient. Then call the function again in the next frame.
     bool run(double until, double seconds);
@@ -77,7 +77,10 @@ public:
     // Does something with the system at the time `now`. If there are later actions, they become invalid.
     void act(const std::string &name, std::function<void(Sandbox &)> run, bool launch = false);
     void automatic(const std::string &name, std::function<void(Sandbox &)> run); // the same for the program
-    bool undo(); // removes the last action of the player and goes to its time
+    // Removes the last action of the player and goes to its time. The result is this time, or -1 if there is
+    // no action. If the calculation needs more than `seconds` of real time, `now` is earlier than the result.
+    // Then call seek() with the result in the next frames.
+    double undo(double seconds = 1e300);
     int launches() const;
     bool canUndo() const;       // is there an action of the player?
     int laterActions() const;   // number of actions of the player after `now`
@@ -96,7 +99,11 @@ private:
 
     void insert(Action a);
     void stopAt(double t);
+    void save();
     Recorder<Frame> frames;
+    // The time to go back depends on the number of steps, not on the simulated time: one collision can need
+    // more steps than 1000 years without an event. Thus the timeline saves a state after each `every` steps.
+    int every = 4, steps = 0;
 };
 
 // ---------------------------------------------------------------- 4. Forecast
@@ -148,6 +155,15 @@ const std::vector<Mission> &missions();
 int starsFor(const Mission &m, int launches); // 1 to 3
 
 // ---------------------------------------------------------------- 6. Files
-bool saveSystem(const Sandbox &w, const std::string &file);
-bool loadSystem(const std::string &file, Sandbox &w); // false: the file is not correct, and w did not change
+inline constexpr int mostThings = 200; // the player cannot launch more objects than this
+
+struct FileView {      // what the player saw when the file was saved
+    double clock = 0;  // simulated seconds in one second. 0 = not known
+    double width = 0;  // width of the picture, km
+    std::string focus; // name of the object in the centre. "" = centre of mass
+};
+
+bool saveSystem(const Sandbox &w, const std::string &file, const FileView &v = {});
+// false: the file is not correct, and w and v did not change
+bool loadSystem(const std::string &file, Sandbox &w, FileView *v = nullptr);
 } // namespace qc

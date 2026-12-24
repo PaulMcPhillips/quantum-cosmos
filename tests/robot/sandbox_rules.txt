@@ -1,0 +1,47 @@
+# In a mission, the player can only launch objects. All other tools would make the mission too simple.
+click Sandbox
+ready
+click Missions
+click A moon for the giant
+wait 5
+key Space
+at 338 446
+wait 5
+click Object
+wait 5
+expect Type: Gas giant
+see Go to it
+unseen Remove
+unseen Stop
+unseen Reverse
+unseen Make the orbit a circle
+key Delete
+wait 10
+expect Type: Gas giant
+click More
+wait 5
+unseen Finish the discs now
+unseen Remove the debris
+
+# Without a mission, the same planet has all tools.
+click Missions
+click Leave the mission
+wait 5
+click Object
+wait 5
+expect Type: Gas giant
+see Remove
+see Stop
+see Make the orbit a circle
+key Delete
+wait 10
+unseen Stop
+
+# "Undo" brings the planet back.
+key Ctrl+Z
+wait 10
+at 338 446
+wait 5
+click Object
+wait 5
+expect Type: Gas giant
