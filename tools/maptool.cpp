@@ -3,6 +3,7 @@
 //   maptool height OUT.png WIDTH HEIGHT FORMAT IN [scale=1]
 //       FORMAT: le or be = plain 16-bit numbers, tif = GeoTIFF without compression, nc = NetCDF classic.
 //       The result is a 16-bit grey PNG. Pixel value = height in metres + 32768.
+//       When OUT ends with .bin, the result is the same numbers without the PNG format.
 //   maptool colour OUT.jpg WIDTH HEIGHT IN [shift=.5] [fill=1] [sat=.5] [gain=1] [gamma=1] [ramp=r,g,b,...]
 //       shift = part of the width by which the map must turn, so that longitude 0 is in the centre.
 //       fill = paint the areas that no spacecraft photographed. ramp = colours for dark to bright pixels.
@@ -259,6 +260,12 @@ static int height(const std::string &out, int w, int h, const std::string &forma
         lo = std::min(lo, m);
         hi = std::max(hi, m);
         v[i] = uint16_t(std::clamp(std::lround(m + 32768), 0l, 65535l));
+    }
+    if (out.size() > 4 && out.substr(out.size() - 4) == ".bin") { // plain numbers for the physics library
+        FILE *f = fopen(out.c_str(), "wb");
+        if (!f || fwrite(v.data(), 2, v.size(), f) != v.size()) stop("cannot write " + out);
+        fclose(f);
+        return 0;
     }
     writePng16(out, w, h, v);
     printf("%s: %.0f to %.0f m\n", out.c_str(), lo, hi);

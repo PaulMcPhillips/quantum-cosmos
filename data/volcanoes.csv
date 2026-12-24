@@ -1,0 +1,1613 @@
+name,type,lon,lat,height
+West Eifel Volcanic Field,Maar,6.85,50.17,600
+Chaine des Puys,Cinder cone,2.981,45.786,1464
+Olot Volcanic Field,Pyroclastic cone,2.53,42.17,893
+Calatrava Volcanic Field,Pyroclastic cones,-4.02,38.87,1117
+Campi Flegrei,Caldera,14.139,40.827,458
+Vesuvius,Complex volcano,14.426,40.821,1281
+Ischia,Complex volcano,13.897,40.73,789
+Stromboli,Stratovolcano,15.213,38.789,924
+Vulcano,Stratovolcano,14.962,38.404,500
+Etna,Stratovolcano,14.999,37.748,3357
+Campi Flegrei del Mar di Sicilia,Submarine volcanoes,12.7,37.1,-8
+Marsili,Submarine,14.399,39.284,-779
+Methana,Lava dome,23.333,37.619,380
+Milos,Stratovolcano,24.439,36.699,751
+Santorini,Shield volcano,25.396,36.404,367
+Nisyros,Stratovolcano,27.155,36.589,698
+Kula,Cinder cone,28.52,38.58,750
+Erciyes Volcanic Complex,Stratovolcano,35.447,38.531,3864
+Nemrut Dagi,Stratovolcano,42.229,38.654,2948
+Tenduruk Dagi,Shield volcano,43.874,39.356,3514
+Ararat,Stratovolcano,44.3,39.7,5165
+Kars Plateau,Volcanic field,42.9,40.75,3000
+Elbrus,Stratovolcano,42.442,43.351,5642
+Kazbek,Stratovolcano,44.5,42.7,5004
+Kabargin Oth Group,Cinder cone,44,42.55,3650
+Unnamed,Cinder cone,44.25,42.45,3750
+Samsari Volcanic Center,Lava cone,43.7,41.542,3290
+Aragats,Stratovolcano,44.2,40.53,4095
+Ghegham Volcanic Ridge,Volcanic field,45,40.283,3597
+Vaiyots-Sar,Unknown,45.497,39.797,2575
+Porak,Stratovolcano,45.74,40.028,3029
+Tskhouk-Karckar,Pyroclastic cones,45.992,39.742,3139
+Tair Jebel at,Stratovolcano,41.83,15.55,244
+Zubair Group,Shield volcano,42.18,15.05,191
+Jalua,Stratovolcano,39.82,15.042,713
+Alid,Stratovolcano,39.92,14.88,904
+Gada Ale,Stratovolcano,40.408,13.975,287
+Alu-Dalafilla,Fissure vent,40.553,13.793,578
+Dalaffilla,Stratovolcano,40.55,13.792,613
+Erta Ale,Shield volcano,40.666,13.601,585
+Ale Bagu,Stratovolcano,40.631,13.512,988
+Dubbi,Stratovolcano,41.809,13.579,1625
+Afdera,Stratovolcano,40.853,13.088,1250
+Kurub,Shield volcano,41.208,11.88,625
+Gabillema,Stratovolcano,41.27,11.08,1459
+Ayelu,Stratovolcano,40.702,10.082,2145
+Adwa,Stratovolcano,40.831,10.063,1670
+Dofen,Stratovolcano,40.13,9.35,1151
+Fentale,Stratovolcano,39.906,8.985,2007
+Kone,Caldera,39.695,8.811,1380
+Boset,Stratovolcano,39.475,8.558,2447
+Bishoftu Volcanic Field,Fissure vent,38.98,8.78,1850
+Gedemsa,Caldera,39.172,8.363,1909
+Bora-Bericcio,Pumice cone,39.05,8.221,2267
+Bora-Bericha-Tullu Moye,Pumice cone,39.081,8.211,2345
+Butajiri-Silti Field,Fissure vent,38.35,8.05,2281
+Aluto,Stratovolcano,38.78,7.77,2335
+Shala,Stratovolcano,38.557,7.457,2075
+Corbetti,Caldera,38.39,7.193,2289
+Chiracha,Stratovolcano,38.12,6.65,1636
+Tosa Sucha,Cinder cone,37.57,5.92,1650
+Korath Range,Tuff cone,35.892,5.117,912
+Mega Volcanic Field,Pyroclastic cone,38.213,3.971,1500
+Lake Turkana Central Island,Stratovolcano,36.04,3.496,518
+Lake Turkana South Island,Stratovolcano,36.596,2.636,800
+Barrier The,Shield volcano,36.57,2.32,1032
+Namarunu,Shield volcano,36.43,1.98,817
+Segererua Plateau,Pyroclastic cone,37.9,1.57,699
+Menengai,Shield volcano,36.07,-0.2,2278
+Homa Mountain,Complex volcano,34.5,-0.38,1751
+Eburru Ol Doinyo,Complex volcano,36.22,-0.65,2856
+Olkaria,Pumice cone,36.292,-0.904,2434
+Longonot,Stratovolcano,36.446,-0.914,2776
+Suswa,Shield volcano,36.357,-1.151,2356
+Lengai Ol Doinyo,Stratovolcano,35.914,-2.764,2962
+Chyulu Hills,Volcanic field,37.88,-2.68,2188
+Kilimanjaro,Stratovolcano,37.35,-3.07,5895
+Meru,Stratovolcano,36.75,-3.244,4550
+Kyejo,Stratovolcano,33.792,-9.229,2176
+May-ya-moto,Fumarole field,29.33,-0.93,950
+Nyamulagira,Shield volcano,29.2,-1.408,3058
+Nyiragongo,Stratovolcano,29.25,-1.52,3470
+Karisimbi,Stratovolcano,29.45,-1.506,4490
+Visoke,Stratovolcano,29.485,-1.458,3696
+Muhavura,Stratovolcano,29.678,-1.383,4103
+Bufumbira,Cinder cone,29.683,-1.304,2100
+Tshibinda,Cinder cone,28.75,-2.32,1460
+Cameroon,Stratovolcano,9.17,4.203,4095
+Manengouba,Stratovolcano,9.83,5.03,2411
+Oku Volcanic Field,Maar,10.5,6.25,3011
+Ngaoundere Plateau,Volcanic field,13.67,7.25,0
+Biu Plateau,Volcanic field,12,10.75,0
+Haruj,Scoria cone,17.5,27.25,1200
+Tousside Tarso,Stratovolcano,16.45,21.03,3299
+Voon Tarso,Stratovolcano,17.28,20.92,3100
+Marra Jebel,Volcanic field,24.27,12.95,3042
+Kutum Volcanic Field,Scoria cone,25.85,14.57,1779
+Meidob Volcanic Field,Scoria cone,26.47,15.32,2000
+Bayuda Volcanic Field,Cinder cone,32.75,18.33,670
+Umm Arafieb Jebel,Shield volcano,33.83,18.17,0
+Sharat Kovakab,Volcanic field,40.858,36.536,516
+Unnamed,Unknown,37,36.67,0
+Unnamed,Volcanic field,36.925,33.308,945
+Unnamed,Volcanic field,36.258,33.15,1197
+Es Safa,Volcanic field,37.15,33.08,979
+Unnamed,Volcanic field,36.425,32.658,1436
+Rahah Harrat ar,Volcanic field,36.17,27.8,1950
+Uwayrid Harrat,Volcanic field,37.25,27.08,1920
+Lunayyir Harrat,Volcanic field,37.75,25.17,1370
+Ithnayn Harrat,Volcanic field,40.2,26.58,1625
+Khaybar Harrat,Volcanic field,40,25.5,2093
+Rahat Harrat,Volcanic field,39.78,23.08,1744
+Yar Jabal,Volcanic field,42.83,17.05,305
+Arhab Harra of,Volcanic field,44.098,15.603,3100
+Marha Jabal el-,Tuff cone,44.236,15.245,2506
+Haylan Jabal,Volcanic field,45.1,15.4,1550
+Dhamar Harras of,Volcanic field,44.67,14.57,3500
+Unnamed,Submarine volcano,45,12.25,0
+Sawad Harra Es-,Volcanic field,46.12,13.58,1737
+Balhaf-Bir Ali Volcanic Field,Volcanic field,48.3,14.067,604
+Bir Borhut,Volcanic field,50.935,15.515,464
+Unnamed,Volcanic field,45.167,39.25,0
+Damavand,Stratovolcano,52.109,35.951,5670
+Qal'eh Hasan Ali,Maar,57.57,29.4,0
+Bazman,Stratovolcano,60,28.07,3490
+Kuh-e Nader,Volcanic field,60.67,28.17,1500
+Taftan,Stratovolcano,61.13,28.6,3940
+Dacht-I-Navar Group,Lava dome,67.92,33.95,3800
+Vakak Group,Volcanic field,67.97,34.25,3190
+Ormus Islands,Submarine volcano,57,26,0
+Karthala,Shield volcano,43.38,-11.75,2350
+Fournaise Piton de la,Shield volcano,55.708,-21.244,2632
+Fani Maore,Cone,45.708,-12.912,-2500
+Boomerang Seamount,Submarine volcano,77.822,-37.722,-650
+Heard,Stratovolcano,73.513,-53.106,2745
+Kerguelen Islands,Stratovolcano,69.5,-49.58,1840
+Est Ile de l',Stratovolcano,52.2,-46.43,1090
+Possession Ile de la,Stratovolcano,51.75,-46.42,934
+Cochons Ile Aux,Stratovolcano,50.23,-46.1,775
+Prince Edward Island,Shield volcano,37.95,-46.63,672
+Marion Island,Shield volcano,37.75,-46.9,1230
+Unnamed,Submarine volcano,80.75,11.75,0
+Kaikohe-Bay of Islands,Volcanic field,173.9,-35.3,388
+Auckland Volcanic Field,Volcanic field,174.81,-36.89,260
+Taranaki,Stratovolcano,174.07,-39.3,2518
+Whakaari/White Island,Stratovolcano,177.18,-37.52,294
+Okataina,Lava dome,176.507,-38.157,1111
+Reporoa,Caldera,176.33,-38.42,592
+Taupo,Caldera,175.893,-38.781,760
+Tongariro,Stratovolcano,175.632,-39.157,1978
+Ngauruhoe,Stratovolcano,175.63,-39.158,2291
+Ruapehu,Stratovolcano,175.57,-39.28,2797
+Rumble V,Submarine volcano,178.196,-36.142,-400
+Rumble IV,Submarine volcano,178.05,-36.13,-500
+Rumble III,Submarine volcano,178.478,-35.745,-220
+Healy,Submarine volcano,178.973,-35.004,-980
+Brothers,Submarine volcano,179.075,-34.875,-1350
+Curtis Island,Submarine volcano,-178.556,-30.543,47
+Brimstone Island,Submarine volcano,-178.92,-30.23,-2000
+Raoul Island,Stratovolcano,-177.92,-29.27,516
+Unnamed,Submarine volcano,-177.87,-29.18,-560
+Monowai,Submarine volcano,-177.188,-25.887,-132
+Tofua Arc at 21.3°S,Submarine volcano,-175.65,-21.338,-68
+Unnamed,Not Volcanic,-175.33,-21.07,0
+Tofua Arc at 20.9°S,Submarine volcano,-175.55,-20.852,-296
+Hunga Tonga-Hunga Ha'apai,Submarine volcano,-175.384,-20.553,114
+Fonuafo'ou,Submarine volcano,-175.42,-20.32,-17
+Tofua,Caldera,-175.07,-19.75,515
+Lateiki,Submarine volcano,-174.87,-19.18,43
+Home Reef,Submarine volcano,-174.775,-18.992,-10
+Late,Stratovolcano,-174.65,-18.806,540
+Fonualei,Stratovolcano,-174.317,-18.023,188
+Niuafo'ou,Shield volcano,-175.63,-15.6,260
+Tafu-Maka,Submarine volcano,-174.23,-15.37,-1400
+West Mata,Submarine volcano,-173.75,-15.1,-1174
+Vailulu'u,Submarine volcano,-169.058,-14.215,-592
+Ofu-Olosega,Shield volcano,-169.618,-14.175,639
+Tutuila,Tuff cone,-170.702,-14.29,653
+Upolu,Shield volcano,-171.72,-13.935,1100
+Savaii,Shield volcano,-172.525,-13.612,1858
+Wallis Islands,Shield volcano,-176.17,-13.3,143
+Taveuni,Shield volcano,-179.964,-16.841,1241
+Koro,Cinder cone,179.4,-17.32,522
+Nabukelevu,Lava domes,177.982,-19.118,791
+St. Andrew Strait,Complex volcano,147.35,-2.38,270
+Baluan,Stratovolcano,147.28,-2.57,254
+Titan Ridge,Submarine volcano,147.78,-3.03,-1300
+Bam,Stratovolcano,144.818,-3.613,685
+Manam,Stratovolcano,145.037,-4.08,1807
+Karkar,Stratovolcano,145.976,-4.647,1839
+Unnamed,Submarine volcano,146.256,-4.311,-2000
+Long Island,Complex volcano,147.12,-5.358,1263
+Umboi,Complex volcano,147.892,-5.592,1335
+Ritter Island,Stratovolcano,148.115,-5.519,75
+Sakar,Stratovolcano,148.094,-5.414,947
+Langila,Complex volcano,148.42,-5.525,1330
+Garove,Stratovolcano,149.511,-4.687,368
+Dakataua,Caldera,150.1,-5.046,408
+Bola,Stratovolcano,150.038,-5.141,1116
+Garua Harbour,Volcanic field,150.07,-5.3,565
+Krummel-Garbuna-Welcker,Stratovolcano,150.027,-5.416,564
+Witori,Caldera,150.516,-5.575,724
+Sulu Range,Hydrothermal field,150.942,-5.5,610
+Hargy,Stratovolcano,151.1,-5.33,1148
+Bamus,Stratovolcano,151.23,-5.2,2248
+Ulawun,Stratovolcano,151.33,-5.05,2334
+Lolobau,Caldera,151.162,-4.916,878
+Rabaul,Pyroclastic shield,152.194,-4.246,688
+Tavui,Caldera,152.213,-4.109,200
+Doma Peaks,Stratovolcano,143.15,-5.9,3568
+Lamington,Stratovolcano,148.15,-8.95,1680
+Musa River,Hydrothermal field,148.13,-9.308,808
+Victory,Stratovolcano,149.072,-9.2,1832
+Sessagara Hills,Pyroclastic cone,149.128,-9.554,493
+Iamalele,Lava dome,150.524,-9.506,194
+Dawson Strait Group,Volcanic field,150.88,-9.62,500
+Lihir,Volcanic complex,152.642,-3.125,700
+Ambitle,Stratovolcano,153.65,-4.08,450
+Tore,Lava cone,154.935,-5.835,2175
+Balbi,Stratovolcano,155.001,-5.916,2715
+Bagana,Lava cone,155.196,-6.137,1855
+Loloru,Pyroclastic shield,155.62,-6.52,1887
+Simbo,Stratovolcano,156.52,-8.292,335
+Kavachi,Submarine volcano,157.979,-8.991,-20
+Savo,Stratovolcano,159.82,-9.13,455
+Tinakula,Stratovolcano,165.804,-10.386,796
+Suretamatai,Complex volcano,167.47,-13.8,921
+Gaua,Stratovolcano,167.514,-14.281,729
+Ambae,Shield volcano,167.835,-15.389,1496
+Ambrym,Pyroclastic shield,168.12,-16.25,1334
+Lopevi,Stratovolcano,168.346,-16.507,1413
+East Epi,Stratovolcano,168.389,-16.68,833
+Kuwae,Caldera,168.523,-16.83,-2
+NE Shepherd Islands,Stratovolcano,168.592,-16.992,216
+Traitor's Head,Stratovolcano,169.238,-18.754,817
+Yasur,Stratovolcano,169.447,-19.532,361
+Aneityum,Stratovolcano,169.78,-20.2,852
+Matthew Island,Stratovolcano,171.32,-22.33,177
+Hunter Island,Stratovolcano,172.05,-22.4,297
+Unnamed,Submarine volcano,168.63,-25.78,-2400
+Newer Volcanics Province,Shield volcano,142.5,-37.77,1011
+Barren Island,Stratovolcano,93.858,12.278,354
+Seulawah Agam,Stratovolcano,95.658,5.448,1810
+Peuet Sague,Complex volcano,96.289,4.903,2785
+Telong Bur ni,Stratovolcano,96.821,4.769,2617
+Singkut,Stratovolcano,98.513,3.238,2181
+Sinabung,Stratovolcano,98.392,3.17,2460
+Toba,Caldera,98.842,2.608,2157
+Sibualbuali,Stratovolcano,99.255,1.556,1819
+Sorikmarapi,Stratovolcano,99.539,0.686,2145
+Talakmau,Complex volcano,99.98,0.079,2911
+Marapi,Complex volcano,100.474,-0.38,2885
+Tandikat-Singgalang,Stratovolcano,100.331,-0.39,2879
+Talang,Stratovolcano,100.681,-0.979,2575
+Kerinci,Stratovolcano,101.264,-1.697,3800
+Sumbing,Stratovolcano,101.728,-2.414,2507
+Hululais,Compound volcano,102.239,-3.247,2122
+Daun Bukit,Stratovolcano,102.37,-3.38,2467
+Kaba,Stratovolcano,102.615,-3.522,1962
+Dempo,Stratovolcano,103.121,-4.016,3142
+Lumut Balai Bukit,Stratovolcano,103.62,-4.22,2055
+Besar,Stratovolcano,103.67,-4.43,1899
+Sekincau Belirang,Caldera,104.317,-5.107,1717
+Suoh,Maar,104.27,-5.25,1000
+Hulubelu,Caldera,104.59,-5.334,849
+Rajabasa,Stratovolcano,105.625,-5.78,1281
+Krakatau,Caldera,105.423,-6.101,285
+Pulosari,Caldera,105.978,-6.343,1324
+Karang,Stratovolcano,106.05,-6.268,1768
+Kiaraberes-Gagak,Stratovolcano,106.65,-6.73,1511
+Perbakti-Gagak,Stratovolcano,106.675,-6.75,1726
+Salak,Stratovolcano,106.733,-6.716,2218
+Gede-Pangrango,Stratovolcano,106.983,-6.786,3026
+Patuha,Stratovolcano,107.4,-7.162,2422
+Wayang-Windu,Lava dome,107.63,-7.208,2182
+Tangkuban Parahu,Stratovolcano,107.6,-6.77,2084
+Papandayan,Stratovolcano,107.73,-7.32,2643
+Kendang,Stratovolcano,107.709,-7.245,2594
+Guntur,Complex volcano,107.841,-7.143,2251
+Galunggung,Stratovolcano,108.058,-7.25,2168
+Talagabodas,Stratovolcano,108.07,-7.208,2201
+Karaha Kawah,Fumarole field,108.08,-7.12,1155
+Ciremai,Stratovolcano,108.408,-6.895,3039
+Slamet,Stratovolcano,109.208,-7.242,3428
+Dieng Volcanic Complex,Complex volcano,109.879,-7.2,2565
+Sundoro,Stratovolcano,109.996,-7.302,3149
+Sumbing,Stratovolcano,110.07,-7.384,3370
+Ungaran,Stratovolcano,110.346,-7.188,2033
+Merbabu,Stratovolcano,110.44,-7.454,3118
+Merapi,Stratovolcano,110.446,-7.54,2910
+Lawu,Stratovolcano,111.192,-7.625,3265
+Wilis,Stratovolcano,111.758,-7.808,2563
+Kelud,Stratovolcano,112.314,-7.935,1730
+Arjuno-Welirang,Stratovolcano,112.575,-7.733,3343
+Semeru,Stratovolcano,112.922,-8.108,3657
+Tengger Caldera,Stratovolcano,112.95,-7.942,2329
+Lamongan,Stratovolcano,113.341,-7.981,1641
+Iyang-Argapura,Complex volcano,113.57,-7.97,3088
+Raung,Stratovolcano,114.056,-8.119,3260
+Ijen,Stratovolcano,114.242,-8.058,2769
+Batur,Caldera,115.378,-8.24,1711
+Agung,Stratovolcano,115.508,-8.343,2997
+Rinjani,Stratovolcano,116.47,-8.42,3726
+Tambora,Stratovolcano,118,-8.25,2850
+Sangeang Api,Complex volcano,119.07,-8.2,1912
+Sano Wai,Caldera,120.007,-8.735,1319
+Poco Leok,Unknown,120.48,-8.68,1675
+Inierie,Stratovolcano,120.95,-8.875,2245
+Inielika,Complex volcano,120.98,-8.73,1559
+Ebulobo,Stratovolcano,121.191,-8.817,2096
+Iya,Stratovolcano,121.641,-8.891,618
+Sukaria Caldera,Caldera,121.77,-8.792,1500
+Ndete Napu,Fumarole field,121.78,-8.72,750
+Kelimutu,Complex volcano,121.82,-8.77,1639
+Paluweh,Stratovolcano,121.708,-8.32,875
+Egon,Stratovolcano,122.455,-8.676,1661
+Ilimuda,Stratovolcano,122.761,-8.479,881
+Lewotobi,Stratovolcano,122.775,-8.542,1703
+Lewotobi Perempuan,Stratovolcano,122.78,-8.575,1703
+Leroboleng,Complex volcano,122.833,-8.365,1095
+Iliboleng,Stratovolcano,123.258,-8.342,1659
+Lewotolok,Stratovolcano,123.508,-8.274,1431
+Ililabalekan,Stratovolcano,123.38,-8.55,1018
+Iliwerung,Complex volcano,123.573,-8.532,583
+Tara Batu,Stratovolcano,123.585,-7.791,633
+Sirung,Complex volcano,124.131,-8.497,1347
+Yersey,Submarine volcano,123.95,-7.53,-3800
+Emperor of China,Submarine volcano,124.22,-6.62,-2850
+Nieuwerkerk,Submarine volcano,124.675,-6.6,-2285
+Wetar,Stratovolcano,126.65,-6.642,282
+Wurlali,Stratovolcano,128.675,-7.125,868
+Teon,Stratovolcano,129.144,-6.976,728
+Nila,Stratovolcano,129.5,-6.73,781
+Serua,Stratovolcano,130.017,-6.312,608
+Manuk,Stratovolcano,130.303,-5.543,257
+Banda Api,Caldera,129.881,-4.523,596
+Colo,Stratovolcano,121.601,-0.162,404
+Ambang,Complex volcano,124.42,0.75,1795
+Soputan,Stratovolcano,124.737,1.112,1785
+Riendengan-Sempu,Caldera,124.758,1.13,1549
+Tondano Caldera,Caldera,124.83,1.23,1202
+Lokon-Empung,Stratovolcano,124.792,1.358,1580
+Mahawu,Stratovolcano,124.865,1.352,1299
+Klabat,Stratovolcano,125.031,1.454,1968
+Tangkoko-Duasudara,Stratovolcano,125.185,1.518,1334
+Ruang,Stratovolcano,125.37,2.3,703
+Karangetang,Stratovolcano,125.407,2.781,1797
+Banua Wuhu,Submarine volcano,125.491,3.138,-5
+Awu,Stratovolcano,125.447,3.689,1318
+Unnamed,Submarine volcano,124.17,3.97,-5000
+Dukono,Complex volcano,127.878,1.699,1273
+Tobaru,Unknown,127.67,1.63,1035
+Ibu,Stratovolcano,127.63,1.488,1357
+Gamkonora,Stratovolcano,127.53,1.38,1635
+Todoko-Ranu,Caldera,127.456,1.239,979
+Gamalama,Stratovolcano,127.332,0.81,1714
+Kie Besi,Stratovolcano,127.4,0.32,1357
+Bombalai,Pyroclastic cone,117.88,4.4,531
+Bud Dajo,Pyroclastic cone,121.07,5.95,440
+Balut,Stratovolcano,125.376,5.398,840
+Matutum,Stratovolcano,125.077,6.36,2262
+Apo,Stratovolcano,125.269,6.989,2938
+Makaturing,Stratovolcano,124.317,7.644,1818
+Latukan,Stratovolcano,124.47,7.65,2338
+Ragang,Stratovolcano,124.507,7.691,2790
+Musuan,Tuff cone,125.07,7.877,610
+Camiguin,Stratovolcano,124.673,9.203,1552
+Paco,Stratovolcano,125.52,9.593,524
+Cuernos de Negros,Stratovolcano,123.17,9.25,1862
+Kanlaon,Stratovolcano,123.13,10.41,2422
+Mandalagan,Stratovolcano,123.25,10.65,1885
+Silay,Stratovolcano,123.23,10.77,1510
+Cabalian,Stratovolcano,125.218,10.285,912
+Mahagnao,Stratovolcano,124.888,10.882,860
+Biliran,Compound volcano,124.535,11.523,1301
+Bulusan,Stratovolcano,124.056,12.769,1535
+Pocdol Mountains,Compound volcano,123.958,13.05,1102
+Mayon,Stratovolcano,123.685,13.257,2462
+Malinao,Stratovolcano,123.597,13.422,1548
+Banahaw,Complex volcano,121.48,14.07,2158
+San Pablo Volcanic Field,Stratovolcano,121.3,14.12,1090
+Taal,Stratovolcano,120.998,14.011,311
+Laguna Caldera,Fumarole field,121.27,14.42,743
+Cagua,Stratovolcano,122.123,18.222,1133
+Camiguin de Babuyanes,Stratovolcano,121.86,18.83,712
+Didicas,Compound volcano,122.202,19.077,228
+Babuyan Claro,Stratovolcano,121.95,19.524,1064
+Smith Volcano,Stratovolcano,121.94,19.523,2090
+Unnamed,Submarine volcano,121.75,20.33,-24
+Iraya,Stratovolcano,122.01,20.469,1009
+Leizhou Bandao,Volcanic field,109.78,20.83,259
+Ly Son Group,Volcanic field,109.12,15.38,157
+Toroeng Prong,Cinder cone,108,14.93,800
+Haut Dong Nai,Volcanic field,108.2,11.6,1000
+Bas Dong Nai,Volcanic field,107.2,10.8,392
+Cendres Ile des,Submarine volcanoes,109.014,10.158,-20
+Veteran,Submarine volcano,109.05,9.83,-50
+Popa,Stratovolcano,95.25,20.92,1518
+Lower Chindwin,Volcanic field,95.1,22.28,385
+Singu Plateau,Fissure vent,95.98,22.7,507
+Tengchong,Pyroclastic cone,98.5,25.23,2865
+Unnamed,Submarine volcano,134.75,20.93,-6000
+Unnamed,Submarine volcano,121.18,21.83,-115
+Unnamed,Submarine volcano,121.83,24,0
+Unnamed,Submarine volcano,122.33,25.42,-100
+Zengyu,Submarine volcano,122.458,26.18,-418
+Submarine Volcano NNE of Iriomotejima,Submarine volcano,123.93,24.57,-200
+Io-Torishima,Complex volcano,128.223,27.881,212
+Suwanosejima,Stratovolcano,129.714,29.638,796
+Nakanoshima,Stratovolcano,129.857,29.859,979
+Kuchinoerabujima,Stratovolcano,130.217,30.443,657
+Kikai,Caldera,130.305,30.793,704
+Ata,Caldera,130.57,31.22,924
+Aira,Stratovolcano,130.659,31.577,1117
+Kirishimayama,Shield volcano,130.862,31.934,1700
+Unzendake,Complex volcano,130.299,32.761,1483
+Asosan,Caldera,131.085,32.885,1592
+Kujusan,Stratovolcano,131.249,33.086,1791
+Yufu-Tsurumi,Lava dome,131.39,33.282,0
+Izu-Tobu,Pyroclastic cone,139.098,34.9,580
+Hakoneyama,Complex volcano,139.021,35.233,1438
+Fujisan,Stratovolcano,138.728,35.361,3776
+Ontakesan,Complex volcano,137.48,35.893,3067
+Hakusan,Stratovolcano,136.771,36.155,2702
+Norikuradake,Stratovolcano,137.554,36.106,3026
+Yakedake,Stratovolcano,137.587,36.227,2455
+Midagahara,Stratovolcano,137.59,36.571,2621
+Niigata-Yakeyama,Lava dome,138.036,36.921,2400
+Myokosan,Stratovolcano,138.114,36.891,2454
+Asamayama,Complex volcano,138.523,36.406,2568
+Kusatsu-Shiranesan,Stratovolcano,138.528,36.618,2165
+Akagisan,Stratovolcano,139.193,36.56,1828
+Nikko-Shiranesan,Shield volcano,139.376,36.799,2578
+Nasudake,Stratovolcano,139.963,37.125,1915
+Bandaisan,Stratovolcano,140.072,37.601,1816
+Adatarayama,Stratovolcano,140.281,37.647,1728
+Azumayama,Stratovolcano,140.244,37.735,1949
+Zaozan [Zaosan],Complex volcano,140.44,38.144,1841
+Naruko,Caldera,140.734,38.729,470
+Kurikomayama,Stratovolcano,140.788,38.961,0
+Chokaisan,Stratovolcano,140.049,39.099,2236
+Akita-Komagatake,Stratovolcano,140.799,39.761,1637
+Iwatesan,Complex volcano,141.001,39.853,2038
+Hachimantai,Stratovolcano,140.854,39.958,1613
+Akita-Yakeyama,Complex volcano,140.757,39.964,1366
+Iwakisan,Stratovolcano,140.303,40.656,1624
+Hakkodasan,Stratovolcano,140.877,40.659,1584
+Osorezan,Stratovolcano,141.12,41.279,878
+Izu-Oshima,Stratovolcano,139.394,34.724,758
+Niijima,Lava dome,139.27,34.397,432
+Kozushima,Lava dome,139.153,34.219,572
+Miyakejima,Stratovolcano,139.526,34.094,775
+Hachijojima,Stratovolcano,139.766,33.137,854
+Aogashima,Stratovolcano,139.759,32.458,423
+Myojinsho,Submarine volcano,139.918,31.888,11
+Sumisujima,Submarine volcano,140.051,31.44,136
+Izu-Torishima,Stratovolcano,140.303,30.484,394
+Kaitoku Seamount,Submarine volcano,141.096,26.122,-95
+Funka Asane,Stratovolcano,141.284,25.424,-20
+Ioto,Caldera,141.289,24.751,172
+Fukutoku-Oka-no-Ba,Submarine volcano,141.481,24.285,-29
+Farallon de Pajaros,Stratovolcano,144.893,20.546,337
+Asuncion,Stratovolcano,145.406,19.671,857
+Agrigan,Stratovolcano,145.67,18.77,965
+Pagan,Stratovolcano,145.8,18.13,570
+Alamagan,Stratovolcano,145.83,17.6,744
+Guguan,Stratovolcano,145.845,17.307,232
+Anatahan,Stratovolcano,145.67,16.35,790
+Esmeralda Bank,Submarine volcano,145.249,14.958,-74
+Forecast Seamount,Submarine volcano,143.92,13.4,-1456
+Seamount X,Submarine volcano,144.02,13.25,-1230
+Oshima-Oshima,Stratovolcano,139.367,41.51,732
+Hokkaido-Komagatake,Stratovolcano,140.677,42.063,1131
+Toya,Stratovolcano,140.839,42.544,733
+Shikotsu,Caldera,141.38,42.688,1320
+Tokachidake,Stratovolcano,142.686,43.418,2077
+Taisetsuzan,Stratovolcano,142.854,43.664,2291
+Akan,Caldera,144.013,43.384,1499
+Kussharo,Caldera,144.427,43.615,574
+Shiretoko-Iozan,Stratovolcano,145.161,44.133,1562
+Tomariyama [Golovnin],Caldera,145.504,43.844,535
+Raususan [Mendeleev],Stratovolcano,145.733,43.979,882
+Chachadake [Tiatia],Stratovolcano,146.252,44.353,1772
+Berutarubesan [Berutarube],Stratovolcano,146.932,44.462,1221
+Etorofu-Atosanupuri [Atosanupuri],Stratovolcano,147.131,44.808,1209
+Hitokappu Volcano Group,Stratovolcano,147.403,44.857,1610
+Etorofu-Yakeyama [Grozny Group],Complex volcano,147.871,45.012,1147
+Sashiusudake [Baransky],Stratovolcano,148.019,45.1,1128
+Chirippusan [Chirip],Stratovolcano,147.92,45.338,1587
+Moyorodake [Medvezhia],Somma volcano,148.838,45.389,1124
+Rakkibetsudake [Demon],Stratovolcano,148.85,45.5,1205
+Kolokol Group,Somma volcano,150.083,46.042,1328
+Kuril Arc at 46.3°N,Submarine volcano,150.853,46.294,-100
+Chirpoi,Caldera,150.871,46.532,742
+Unnamed,Submarine volcano,151.28,46.47,-502
+Goriaschaia Sopka,Stratovolcano,151.75,46.83,891
+Zavaritzki Caldera,Caldera,151.952,46.918,612
+Prevo Peak,Stratovolcano,152.117,47.014,1360
+Ketoi,Stratovolcano,152.475,47.35,1172
+Ushishur,Caldera,152.814,47.513,357
+Rasshua,Stratovolcano,153.02,47.77,956
+Unnamed,Submarine volcano,153.33,48.08,-150
+Sarychev Peak,Stratovolcano,153.2,48.092,1496
+Raikoke,Stratovolcano,153.25,48.292,551
+Chirinkotan,Stratovolcano,153.48,48.98,724
+Ekarma,Stratovolcano,153.93,48.958,1170
+Sinarka,Stratovolcano,154.182,48.873,911
+Kharimkotan,Stratovolcano,154.508,49.12,1145
+Tao-Rusyr Caldera,Stratovolcano,154.725,49.34,1272
+Nemo Peak,Caldera,154.808,49.57,994
+Fuss Peak,Stratovolcano,155.246,50.267,1742
+Karpinsky Group,Cone,155.373,50.148,1326
+Chikurachki,Stratovolcano,155.461,50.324,1781
+Vernadsky Ridge,Cinder cone,155.97,50.55,1183
+Ebeko,Somma volcano,156.014,50.686,1103
+Alaid,Stratovolcano,155.565,50.861,2285
+Kambalny,Stratovolcano,156.875,51.306,2116
+Koshelev,Stratovolcano,156.753,51.356,1822
+Iliinsky,Stratovolcano,157.203,51.498,1555
+Zheltovsky,Stratovolcano,157.328,51.577,1926
+Ksudach,Stratovolcano,157.572,51.844,1007
+Mutnovsky,Complex volcano,158.196,52.449,2288
+Gorely,Caldera,158.036,52.555,1799
+Opala,Caldera,157.339,52.543,2439
+Koryaksky,Stratovolcano,158.712,53.321,3430
+Avachinsky,Stratovolcano,158.836,53.256,2717
+Dzenzursky,Compound volcano,158.922,53.637,2285
+Zhupanovsky,Compound volcano,159.15,53.589,2899
+Karymsky,Stratovolcano,159.443,54.049,1513
+Maly Semyachik,Caldera,159.674,54.135,1527
+Bolshoi Semiachik,Stratovolcano,160.02,54.32,1720
+Taunshits,Stratovolcano,159.804,54.528,2301
+Uzon,Caldera,159.974,54.489,1617
+Kikhpinych,Stratovolcano,160.251,54.489,1515
+Krasheninnikov,Caldera,160.27,54.596,1816
+Kronotsky,Stratovolcano,160.533,54.753,3482
+Gamchen,Complex volcano,160.703,54.974,2539
+Komarov,Stratovolcano,160.725,55.033,2065
+Kizimen,Stratovolcano,160.32,55.131,2334
+Tolbachik,Shield volcano,160.326,55.832,3611
+Bezymianny,Stratovolcano,160.595,55.972,2882
+Klyuchevskoy,Stratovolcano,160.642,56.056,4754
+Sheveluch,Stratovolcano,161.36,56.653,3283
+Ichinsky,Stratovolcano,157.718,55.678,3596
+Maly Payalpan,Shield volcano,157.98,55.82,1802
+Bolshoi Payalpan,Shield volcano,157.78,55.88,1906
+Plosky,Shield volcano,158.47,55.2,1236
+Akhtang,Shield volcano,158.65,55.43,1956
+Kozyrevsky,Shield volcano,158.38,55.58,2016
+Romanovka,Stratovolcano,158.8,55.65,1442
+Uksichan,Shield volcano,158.38,56.08,1692
+Bolshoi-Kekuknaysky,Shield volcano,157.917,56.483,1401
+Kulkev,Shield volcano,158.37,56.37,915
+Geodesistoy,Shield volcano,158.67,56.33,1170
+Anaun,Stratovolcano,158.83,56.32,1828
+Krainy,Shield volcano,159.03,56.37,1554
+Kekurny,Shield volcano,158.85,56.4,1377
+Eggella,Shield volcano,158.52,56.57,1046
+Unnamed,Shield volcano,158.95,56.82,1185
+Verkhovoy,Shield volcano,159.53,56.52,1400
+Alney-Chashakondzha,Stratovolcano,159.647,56.656,2570
+Cherny,Stratovolcano,159.67,56.82,1778
+Pogranychny,Shield volcano,159.8,56.85,1427
+Zaozerny,Shield volcano,159.95,56.88,1349
+Bliznets,Stratovolcano,159.78,56.97,1244
+Kebeney,Shield volcano,159.93,57.1,1527
+Fedotych,Shield volcano,160.4,57.13,965
+Sedanka Lava Field,Shield volcano,160.067,57.317,1399
+Gorny Institute,Stratovolcano,160.2,57.33,2125
+Leutongey,Shield volcano,159.827,57.306,1318
+Tuzovsky,Shield volcano,159.967,57.32,1516
+Titila,Shield volcano,160.108,57.406,1523
+Mezhdusopochny,Shield volcano,160.25,57.47,1641
+Shishel,Shield volcano,160.37,57.45,2525
+Elovsky,Shield volcano,160.53,57.55,1381
+Alngey,Stratovolcano,160.418,57.702,1822
+Uka,Shield volcano,160.59,57.706,1607
+Kaileney,Shield volcano,160.67,57.8,1582
+Plosky,Shield volcano,160.25,57.83,1255
+Bely,Shield volcano,160.53,57.88,2080
+Nylgimelkin,Shield volcano,160.65,57.97,1764
+Snezhniy,Shield volcano,160.8,58.02,2169
+Iktunup,Shield volcano,160.77,58.08,2300
+Ostry,Stratovolcano,160.82,58.18,2552
+Snegovoy,Shield volcano,160.97,58.2,2169
+Severny,Shield volcano,160.87,58.28,1936
+Iettunup,Shield volcano,161.08,58.4,1340
+Voyampolsky,Shield volcano,160.631,58.374,1103
+Southern Sikhote-Alin,Volcanic field,135.5,44.5,0
+Udokan Plateau,Shield volcano,117.77,56.28,2180
+Vitim Volcanic Field,Cinder cone,113.25,53.75,1250
+Tunkin Depression,Volcanic field,102.5,51.5,1200
+Jombolok,Cinder cone,99.021,52.713,2047
+Azas Plateau,Cinder cone,98.303,52.433,2765
+Taryatu-Chulutu,Volcanic field,99.95,48.133,2326
+Khanuy Gol,Volcanic field,102.75,48.67,1886
+Bus-Obo,Cinder cone,109.08,47.12,1162
+Dariganga Volcanic Field,Cinder cone,114.279,45.754,1778
+Middle Gobi,Cinder cone,106.7,45.28,1120
+Turfan,Cone,89.25,42.9,0
+Tianshan Volc Group,Volcanic field,82.5,42.5,0
+Ashikule Volcanic Field,Pyroclastic cone,81.646,35.742,5090
+Unnamed,Volcanic field,91.7,35.85,5400
+Honggeertu,Cinder cone,113.111,41.59,1605
+Keluo Group,Pyroclastic cone,125.92,49.37,670
+Wudalianchi,Volcanic field,126.15,48.722,597
+Jingpohu,Volcanic field,128.83,44.08,1000
+Longgang Group,Cinder cone,126.5,42.33,1000
+Changbaishan,Stratovolcano,128.08,41.98,2744
+Xianjindao,Unknown,128,41.33,0
+Ch'uga-ryong,Shield volcano,127.33,38.33,452
+Ulleungdo,Stratovolcano,130.87,37.5,984
+Halla,Shield volcano,126.53,33.361,1919
+Larderello,Explosion crater,10.87,43.25,500
+Vulsini,Caldera,11.93,42.6,800
+Colli Albani,Caldera,12.725,41.757,949
+Palinuro,Submarine volcano,14.83,39.48,-70
+Panarea,Stratovolcano,15.064,38.638,399
+Lipari,Stratovolcanoes,14.933,38.49,590
+Pantelleria,Shield volcano,12.02,36.77,836
+Kolumbo,Volcanic complex,25.483,36.524,-18
+Yali,Lava dome,27.14,36.671,180
+Karapinar Field,Cinder cone,33.6,37.667,1302
+Hasandag-Keciboyduran Volcanic Complex,Stratovolcano,34.17,38.13,3253
+Gollu Dag,Lava dome,34.57,38.25,2143
+Acigol-Nevsehir,Maar,34.621,38.537,1683
+Karaca Dag,Shield volcano,39.83,37.67,1957
+Suphan Dagi,Stratovolcano,42.82,38.92,4434
+Girekol,Unknown,43.33,39.17,0
+Buldir,Stratovolcano,175.911,52.35,656
+Kiska,Stratovolcano,177.602,52.103,1220
+Segula,Stratovolcano,178.136,52.015,1160
+Davidof,Stratovolcano,178.33,51.97,328
+Little Sitkin,Stratovolcano,178.543,51.95,1174
+Semisopochnoi,Stratovolcano,179.58,51.93,1221
+Gareloi,Stratovolcano,-178.794,51.79,1573
+Tanaga,Stratovolcano,-178.146,51.885,1806
+Takawangha,Stratovolcano,-178.006,51.873,1449
+Bobrof,Stratovolcano,-177.438,51.91,738
+Kanaga,Stratovolcano,-177.168,51.923,1307
+Great Sitkin,Stratovolcano,-176.13,52.076,1740
+Kasatochi,Stratovolcano,-175.508,52.177,314
+Koniuji,Stratovolcano,-175.13,52.22,273
+Sergief,Stratovolcano,-174.93,52.03,560
+Atka Volcanic Complex,Stratovolcano,-174.139,52.331,1518
+Unnamed,Submarine volcano,-173.5,52,0
+Seguam,Stratovolcano,-172.51,52.315,1054
+Amukta,Stratovolcano,-171.252,52.5,1066
+Chagulak,Stratovolcano,-171.13,52.577,1028
+Yunaska,Shield volcano,-170.632,52.639,550
+Herbert,Stratovolcano,-170.111,52.742,1280
+Carlisle,Stratovolcano,-170.054,52.894,1620
+Cleveland,Stratovolcano,-169.944,52.825,1730
+Uliaga,Stratovolcano,-169.77,53.065,888
+Kagamil,Stratovolcano,-169.72,52.974,893
+Vsevidof,Stratovolcano,-168.693,53.13,2160
+Recheschnoi,Stratovolcano,-168.539,53.157,1984
+Okmok,Shield volcano,-168.13,53.43,1073
+Bogoslof,Submarine volcano,-168.03,53.93,150
+Makushin,Stratovolcano,-166.923,53.891,1800
+Akutan,Stratovolcano,-165.986,54.134,1303
+Westdahl,Stratovolcano,-164.65,54.516,1563
+Fisher,Stratovolcano,-164.43,54.65,1112
+Shishaldin,Stratovolcano,-163.97,54.756,2857
+Isanotski,Stratovolcano,-163.723,54.765,2446
+Roundtop,Stratovolcano,-163.589,54.8,1871
+Amak,Stratovolcano,-163.147,55.418,547
+Frosty,Stratovolcano,-162.835,55.067,1728
+Emmons Lake Volcanic Center,Caldera,-162.045,55.352,1534
+Pavlof,Stratovolcano,-161.894,55.417,2493
+Pavlof Sister,Stratovolcano,-161.854,55.457,2142
+Dana,Stratovolcano,-161.214,55.641,1354
+Kupreanof,Stratovolcano,-159.797,56.011,1895
+Veniaminof,Stratovolcano,-159.38,56.17,2507
+Black Peak,Stratovolcano,-158.785,56.552,1032
+Aniakchak,Caldera,-158.17,56.88,1341
+Yantarni,Stratovolcano,-157.185,57.019,1345
+Chiginagak,Stratovolcano,-156.99,57.135,2221
+Kialagvik,Stratovolcano,-156.745,57.203,1677
+Ugashik-Peulik,Stratovolcano,-156.368,57.751,1474
+Martin,Stratovolcano,-155.361,58.172,1863
+Mageik,Stratovolcano,-155.253,58.195,2165
+Trident,Stratovolcano,-155.1,58.236,1864
+Katmai,Stratovolcano,-154.953,58.279,2047
+Novarupta,Caldera,-155.159,58.266,841
+Griggs,Stratovolcano,-155.092,58.354,2317
+Snowy Mountain,Stratovolcano,-154.682,58.336,2162
+Denison,Stratovolcano,-154.449,58.418,2287
+Steller,Unknown,-154.39,58.43,2279
+Kukak,Stratovolcano,-154.355,58.453,2043
+Kaguyak,Stratovolcano,-154.025,58.611,901
+Fourpeaked,Stratovolcano,-153.672,58.77,2105
+Douglas,Stratovolcano,-153.542,58.855,2140
+Augustine,Lava dome,-153.435,59.363,1218
+Iliamna,Stratovolcano,-153.09,60.032,3053
+Redoubt,Stratovolcano,-152.742,60.485,3108
+Spurr,Stratovolcano,-152.251,61.299,3374
+Hayes,Stratovolcano,-152.411,61.64,3034
+Espenberg,Volcanic field,-164.33,66.35,243
+Imuruk Lake,Shield volcano,-163.92,65.6,610
+Kookooligit Mountains,Shield volcano,-170.43,63.6,673
+St. Michael,Shield volcano,-162.12,63.45,715
+Ingakslugwat Hills,Cinder cone,-164.47,61.43,190
+Imuruk Lake,Shield volcano,-163.45,65.517,610
+Sanford,Shield volcano,-144.13,62.22,4949
+Wrangell,Shield volcano,-144.017,62.006,4278
+Churchill,Stratovolcano,-141.75,61.38,5005
+Edgecumbe,Stratovolcano,-135.75,57.05,970
+Duncan Canal,Unknown,-133.1,56.5,15
+Tlevak Strait-Suemez Island,Volcanic field,-133.3,55.25,50
+Behm Canal-Rudyerd Bay,Cinder cone,-131,55.35,500
+Fort Selkirk,Volcanic field,-137.38,62.93,1239
+Alligator Lake,Volcanic field,-135.42,60.42,2217
+Atlin Volcanic Field,Cinder cone,-133.358,59.708,1880
+Heart Peaks,Shield volcano,-131.97,58.6,2012
+Level Mountain,Shield volcano,-131.35,58.42,2164
+Edziza,Stratovolcano,-130.63,57.72,2786
+Spectrum Range,Shield volcano,-130.68,57.43,2430
+Hoodoo Mountain,Subglacial volcano,-131.28,56.78,1850
+Iskut-Unuk River Cones,Cinder cone,-130.75,56.567,1880
+Tseax River Cone,Pyroclastic cone,-128.899,55.111,612
+Crow Lagoon,Pyroclastic cone,-130.23,54.7,335
+Milbanke Sound Group,Cinder cone,-128.723,52.498,233
+Satah Mountain,Volcanic field,-124.7,52.47,1921
+Nazko,Cinder cone,-123.732,52.928,1238
+Wells Gray-Clearwater,Cinder cone,-120.57,52.33,950
+Silverthrone,Caldera,-126.113,51.518,2860
+Bridge River Cones,Volcanic field,-123.4,50.8,2500
+Meager,Complex volcano,-123.5,50.63,2680
+Garibaldi Lake,Volcanic field,-123,49.933,2316
+Garibaldi,Stratovolcano,-123,49.85,2678
+Baker,Stratovolcano,-121.813,48.777,3285
+Glacier Peak,Stratovolcano,-121.113,48.112,3213
+Rainier,Stratovolcano,-121.76,46.853,4392
+Adams,Stratovolcano,-121.49,46.206,3742
+St. Helens,Stratovolcano,-122.18,46.2,2549
+West Crater,Volcanic field,-122.08,45.88,1329
+Indian Heaven,Shield volcano,-121.82,45.93,1806
+Hood,Stratovolcano,-121.695,45.374,3426
+Jefferson,Stratovolcano,-121.8,44.674,3199
+Blue Lake Crater,Maar,-121.769,44.413,1136
+Sand Mountain Field,Cinder cone,-121.93,44.38,1664
+Belknap,Shield volcano,-121.841,44.285,2094
+Three Sisters,Complex volcano,-121.767,44.133,3159
+South Sister,Complex volcano,-121.77,44.1,3157
+Bachelor,Stratovolcano,-121.688,43.979,2763
+Davis Lake,Volcanic field,-121.82,43.57,2163
+Newberry,Shield volcano,-121.229,43.722,2434
+Devils Garden,Volcanic field,-120.861,43.512,1698
+Squaw Ridge Field,Volcanic field,-120.754,43.472,1711
+Four Craters Lava Field,Volcanic field,-120.669,43.361,1501
+Cinnamon Butte,Cinder cone,-122.111,43.241,1958
+Crater Lake,Caldera,-122.107,42.942,2487
+Diamond Craters,Volcanic field,-118.75,43.1,1435
+Jordan Craters,Volcanic field,-117.46,43.147,1473
+Shasta,Stratovolcano,-122.193,41.409,4317
+Medicine Lake,Shield volcano,-121.554,41.611,2412
+Brushy Butte,Shield volcano,-121.443,41.178,1174
+Big Cave,Shield volcano,-121.365,40.955,1259
+Twin Buttes,Cinder cone,-121.6,40.78,1631
+Tumble Buttes,Cinder cone,-121.55,40.68,2191
+Lassen Volcanic Center,Stratovolcano,-121.508,40.492,3187
+Eagle Lake Field,Fissure vent,-120.83,40.63,1652
+Clear Lake Volcanic Field,Volcanic field,-122.77,38.97,1439
+Mono Lake Volcanic Field,Cinder cone,-119.03,38,2121
+Mono-Inyo Craters,Lava dome,-119.029,37.804,2796
+Inyo Craters,Lava dome,-119.02,37.692,2629
+Mammoth Mountain,Cinder cone,-119.032,37.631,3369
+Ubehebe Craters,Maar,-117.45,37.02,752
+Golden Trout Creek,Volcanic field,-118.32,36.358,2886
+Coso Volc Field,Lava dome,-117.82,36.03,2400
+Lavic Lake,Volcanic field,-116.625,34.75,1495
+Salton Buttes,Cinder cone,-115.616,33.197,-40
+Black Butte Crater Lava Field,Cinder cone,-114.352,43.183,1478
+Craters of the Moon,Cinder cone,-113.493,43.371,2005
+Wapi Lava Field,Shield volcano,-113.217,42.886,1597
+Hell's Half Acre,Shield volcano,-112.45,43.492,1632
+Yellowstone,Caldera,-110.67,44.43,2805
+Soda Lakes,Lava dome,-118.878,39.525,1251
+Santa Clara,Volcanic field,-113.625,37.257,1465
+Bald Knoll,Cinder cone,-112.408,37.328,2135
+Markagunt Plateau,Volcanic field,-112.67,37.58,2840
+Black Rock Desert,Volcanic field,-112.5,38.97,1800
+Dotsero,Maar,-107.036,39.661,2230
+Uinkaret Field,Volcanic field,-113.13,36.38,1555
+San Francisco Volcanic Field,Cinder cone,-111.678,35.347,3850
+Carrizozo,Cinder cone,-105.93,33.78,1731
+Zuni-Bandera,Volcanic field,-108,34.8,2550
+Endeavour Segment,Submarine volcano,-129.1,47.95,-2050
+Cleft Segment,Submarine volcano,-130.3,44.83,-2140
+Unnamed,Submarine volcano,-124.25,31.75,-2533
+Escanaba Segment,Submarine volcano,-127.5,40.98,-1700
+Unnamed,Submarine volcano?,-124.25,31.75,-2533
+Kamaehuakanaloa,Submarine volcano,-155.27,18.92,-975
+Kilauea,Shield volcano,-155.287,19.421,1222
+Mauna Loa,Shield volcano,-155.608,19.475,4170
+Mauna Kea,Shield volcano,-155.47,19.82,4205
+Hualalai,Shield volcano,-155.87,19.692,2523
+Haleakala,Shield volcano,-156.25,20.708,3053
+Unnamed,Submarine volcano,-158.75,21.75,-3000
+Unnamed,Submarine volcano,-163.83,23.58,-4000
+Unnamed,Submarine volcano,-104.3,9.82,-2500
+Galapagos Rift,Submarine volcano,-86.15,0.792,-2430
+Teahitia,Submarine volcano,-148.821,-17.564,-1743
+Rocard,Submarine volcano,-148.586,-17.662,-2515
+Moua Pihaa,Submarine volcano,-148.525,-18.325,-312
+Mehetia,Stratovolcano,-148.068,-17.874,389
+Macdonald,Submarine volcano,-140.25,-28.98,-39
+Unnamed,Submarine volcano,-140.3,-53.9,-1000
+Northern EPR at 10.7°N,Submarine volcano,-103.58,10.73,-2900
+Northern EPR at 9.8°N,Submarine volcano,-104.3,9.83,-2500
+Galapagos Rift at 86°W,Submarine volcano,-86.15,0.792,-2430
+Southern EPR at 8°S,Submarine volcano,-107.95,-8.27,-2800
+Southern EPR at 17.5°S-Segment K,Submarine volcano,-113.206,-17.436,-2566
+Southern EPR at 18.2°S-Segment J,Submarine volcano,-113.35,-18.175,-2650
+Southern EPR at 18.5°S-Segment I,Submarine volcano,-113.42,-18.53,-2600
+Antipodes Island,Pyroclastic cones,178.767,-49.683,402
+Hollister Ridge,Submarine volcano,-139.845,-53.998,-1000
+Udintsev Transform,Submarine volcano,-143.373,-56.153,-5700
+Prieto Cerro,Lava dome,-115.305,32.418,223
+Tres Virgenes,Stratovolcano,-112.591,27.47,1934
+Barcena,Cinder cone,-110.82,19.3,332
+Ceboruco,Stratovolcano,-104.508,21.125,2280
+Colima,Stratovolcano,-103.62,19.514,3850
+Paricutin Volcanic Field,Cinder cone,-102.25,19.48,3860
+Michoacan-Guanajuato,Cinder cone,-101.75,19.85,3860
+Toluca Nevado de,Stratovolcano,-99.758,19.108,4680
+Chichinautzin,Volcanic field,-99.16,19.139,3938
+Popocatepetl,Stratovolcano,-98.622,19.023,5393
+Orizaba Pico de,Stratovolcano,-97.27,19.03,5564
+San Martin,Shield volcano,-95.2,18.57,1660
+Chichon El,Tuff cone,-93.23,17.36,1150
+Tacana,Stratovolcano,-92.109,15.132,4064
+Tajumulco,Stratovolcano,-91.903,15.043,4203
+Santa Maria,Stratovolcano,-91.552,14.757,3745
+Almolonga,Stratovolcano,-91.519,14.797,3173
+Atitlan,Stratovolcano,-91.186,14.583,3535
+Toliman,Stratovolcano,-91.189,14.612,3158
+Acatenango,Stratovolcano,-90.876,14.501,3976
+Fuego,Stratovolcano,-90.88,14.473,3799
+Agua,Stratovolcano,-90.743,14.465,3760
+Pacaya,Complex volcano,-90.601,14.382,2569
+Tecuamburro,Stratovolcano,-90.407,14.156,1845
+Moyuta,Stratovolcano,-90.1,14.03,1662
+Flores,Volcanic field,-89.992,14.308,1600
+Chingo,Stratovolcano,-89.73,14.12,1775
+Santiago Cerro,Volcanic field,-89.87,14.33,1192
+Suchitan,Stratovolcano,-89.78,14.4,2042
+Ixtepeque,Lava dome,-89.68,14.42,1292
+Ipala,Stratovolcano,-89.63,14.55,1650
+Chiquimula Volcanic Field,Cinder cone,-89.55,14.83,1192
+Quezaltepeque,Volcanic field,-89.45,14.57,1200
+Apaneca Range,Stratovolcano,-89.742,13.872,2028
+Santa Ana,Stratovolcano,-89.63,13.853,2381
+Izalco,Stratovolcano,-89.633,13.813,1950
+San Marcelino,Stratovolcano,-89.63,13.853,2381
+San Salvador,Stratovolcano,-89.294,13.734,1893
+Ilopango,Caldera,-89.053,13.672,450
+San Vicente,Stratovolcano,-88.837,13.595,2149
+Tecapa,Stratovolcano,-88.502,13.494,1593
+Chinameca,Stratovolcano,-88.33,13.478,1300
+San Miguel,Stratovolcano,-88.269,13.434,2130
+Conchagua,Stratovolcano,-87.853,13.277,1250
+Conchaguita,Stratovolcano,-87.765,13.22,550
+Tigre Isla del,Stratovolcano,-87.639,13.274,774
+Zacate Grande Isla,Stratovolcano,-87.63,13.33,640
+Yojoa Lago,Volcanic field,-87.983,14.964,1060
+Utila Island,Pyroclastic cone,-86.9,16.1,74
+Cosiguina,Stratovolcano,-87.57,12.98,872
+San Cristobal,Stratovolcano,-87.004,12.702,1745
+Telica,Stratovolcano,-86.84,12.606,1036
+Rota,Stratovolcano,-86.75,12.55,832
+Negro Cerro,Cinder cone,-86.702,12.506,728
+Las Pilas-El Hoyo Complex,Complex volcano,-86.679,12.492,1088
+Momotombo,Stratovolcano,-86.539,12.423,1270
+Masaya,Caldera,-86.169,11.984,594
+Mombacho,Stratovolcano,-85.968,11.826,1344
+Concepcion,Stratovolcano,-85.622,11.538,1700
+Maderas,Stratovolcano,-85.515,11.446,1394
+Azul Volcan,Cinder cone,-83.87,12.53,201
+Orosi,Stratovolcano,-85.473,10.98,1659
+Rincon de la Vieja,Complex volcano,-85.324,10.83,1729
+Miravalles,Stratovolcano,-85.153,10.748,2028
+Poas,Stratovolcano,-84.233,10.2,2697
+Barva,Complex volcano,-84.1,10.135,2906
+Irazu,Stratovolcano,-83.852,9.979,3436
+Turrialba,Stratovolcano,-83.767,10.025,3340
+Baru,Complex volcano,-82.543,8.808,3474
+Valle El,Stratovolcano,-80.17,8.58,1185
+Ruiz Nevado del,Stratovolcano,-75.324,4.892,5279
+Tolima Nevado del,Stratovolcano,-75.33,4.658,5215
+Machin,Stratovolcano,-75.389,4.487,2749
+Huila Nevado del,Stratovolcano,-76.03,2.93,5364
+Purace,Stratovolcano,-76.4,2.32,4650
+Dona Juana,Stratovolcano,-76.936,1.5,4137
+Galeras,Complex volcano,-77.37,1.22,4276
+Azufral,Stratovolcano,-77.68,1.08,4070
+Cumbal,Stratovolcano,-77.87,0.95,4764
+Chiles-Cerro Negro,Stratovolcano,-77.938,0.817,4698
+Reventador,Stratovolcano,-77.656,-0.077,3562
+Guagua Pichincha,Stratovolcano,-78.598,-0.171,4784
+Antisana,Stratovolcano,-78.141,-0.481,5753
+Sumaco,Stratovolcano,-77.626,-0.538,3990
+Cotopaxi,Stratovolcano,-78.436,-0.677,5911
+Quilotoa,Caldera,-78.904,-0.859,3914
+Tungurahua,Stratovolcano,-78.442,-1.467,5023
+Sangay,Stratovolcano,-78.341,-2.005,5286
+Fernandina,Shield volcano,-91.55,-0.37,1476
+Wolf,Shield volcano,-91.35,0.02,1710
+Darwin,Shield volcano,-91.28,-0.18,1330
+Alcedo,Shield volcano,-91.12,-0.43,1130
+Negra Sierra,Shield volcano,-91.17,-0.83,1124
+Azul Cerro,Shield volcano,-91.408,-0.92,1640
+Pinta,Shield volcano,-90.75,0.58,729
+Marchena,Shield volcano,-90.47,0.33,343
+Santiago,Shield volcano,-90.77,-0.22,920
+San Cristobal,Shield volcano,-89.5,-0.88,707
+Quimsachata-Oroscocha,Stratovolcano,-71.363,-14.131,3848
+Misti El,Stratovolcano,-71.409,-16.294,5793
+Ubinas,Stratovolcano,-70.897,-16.345,5608
+Huaynaputina,Stratovolcano,-70.854,-16.614,4679
+Tutupaca,Stratovolcano,-70.372,-17.026,5801
+Yucamane,Stratovolcano,-70.196,-17.184,5495
+Casiri Nevados,Stratovolcano,-69.789,-17.485,5626
+Tacora,Stratovolcano,-69.773,-17.721,5960
+Guallatiri,Stratovolcano,-69.092,-18.42,6071
+Isluga,Stratovolcano,-68.83,-19.15,5550
+Irruputuncu,Stratovolcano,-68.55,-20.73,5163
+Olca-Paruma,Stratovolcano,-68.413,-20.939,5705
+Azufre Cerro del,Stratovolcano,-68.237,-21.787,5846
+San Pedro-San Pablo,Stratovolcano,-68.391,-21.888,6142
+Putana,Stratovolcano,-67.853,-22.557,5884
+Lascar,Stratovolcano,-67.73,-23.37,5592
+Llullaillaco,Stratovolcano,-68.53,-24.72,6739
+Lastarria,Stratovolcano,-68.507,-25.168,5706
+Ojos del Salado Nevados,Stratovolcano,-68.541,-27.109,6879
+Copiapo,Stratovolcano,-69.13,-27.3,6052
+Tuzgle,Stratovolcano,-66.48,-24.05,5486
+Aracar,Stratovolcano,-67.783,-24.29,6095
+Antofagasta Volcanic Field,Scoria cones,-67.4,-26.12,3495
+Condor El,Stratovolcano,-68.361,-26.632,6373
+Peinado,Stratovolcano,-68.116,-26.623,5741
+Blanco Cerro,Caldera,-67.746,-26.766,4670
+Tipas,Complex volcano,-68.561,-27.196,6658
+San Felix,Shield volcano,-80.12,-26.27,183
+Robinson Crusoe,Shield volcano,-78.85,-33.658,922
+Unnamed,Submarine volcano,-78.78,-33.622,0
+Unnamed,Submarine volcano,-76.83,-33.62,-642
+Tupungatito,Stratovolcano,-69.797,-33.425,5660
+San Jose,Stratovolcano,-69.895,-33.789,6070
+Tinguiririca,Stratovolcano,-70.352,-34.814,4280
+Planchon-Peteroa,Caldera,-70.568,-35.223,3977
+Descabezado Grande,Stratovolcano,-70.75,-35.58,3953
+Azul Cerro,Stratovolcano,-70.761,-35.653,3788
+Chillan Nevados de,Stratovolcano,-71.378,-36.868,3180
+Antuco,Stratovolcano,-71.349,-37.406,2979
+Copahue,Stratovolcano,-71.183,-37.856,2953
+Lonquimay,Stratovolcano,-71.586,-38.379,2832
+Llaima,Stratovolcano,-71.729,-38.692,3125
+Villarrica,Stratovolcano,-71.93,-39.42,2847
+Mocho-Choshuenco,Stratovolcano,-72.027,-39.927,2422
+Carran-Los Venados,Pyroclastic cone,-72.07,-40.35,1114
+Puyehue-Cordon Caulle,Stratovolcano,-72.117,-40.59,2236
+Puntiagudo-Cordon Cenizos,Stratovolcano,-72.264,-40.969,2493
+Osorno,Stratovolcano,-72.496,-41.105,2659
+Calbuco,Stratovolcano,-72.618,-41.33,1974
+Huequi,Stratovolcano,-72.578,-42.377,1318
+Michinmahuida,Stratovolcano,-72.445,-42.799,2452
+Yanteles,Stratovolcano,-72.782,-43.469,1790
+Lautaro,Stratovolcano,-73.504,-49.019,3542
+Burney Monte,Stratovolcano,-73.4,-52.33,1758
+Pali-Aike Volcanic Field,Cinder cone,-69.698,-52.082,282
+Fueguino,Lava dome,-70.262,-54.97,157
+Saba,Stratovolcano,-63.23,17.63,887
+Quill The,Stratovolcano,-62.96,17.478,601
+Liamuiga,Stratovolcano,-62.8,17.37,1156
+Nevis Peak,Stratovolcano,-62.58,17.15,985
+Soufriere Hills,Stratovolcano,-62.18,16.72,915
+Soufriere Guadeloupe,Stratovolcano,-61.664,16.044,1467
+Unnamed,Submarine volcano,-61.28,16.13,-7
+Diables Morne aux,Stratovolcano,-61.43,15.612,861
+Diablotins Morne,Stratovolcano,-61.397,15.503,1430
+Trois Pitons Morne,Lava dome,-61.33,15.37,1387
+Plat Pays Morne,Stratovolcano,-61.341,15.255,940
+Pelee,Stratovolcano,-61.166,14.809,1372
+Qualibou,Caldera,-61.05,13.83,777
+Soufriere St. Vincent,Stratovolcano,-61.18,13.33,1220
+Kick 'em Jenny,Submarine volcano,-61.64,12.3,-185
+St. Catherine,Stratovolcano,-61.67,12.15,840
+Piparo,Mud volcano,-61,10,140
+Snaefellsjokull,Stratovolcano,-23.783,64.8,1446
+Helgrindur,Pyroclastic cone,-23.283,64.866,986
+Ljosufjoll,Fissure vent,-22.483,64.9,1063
+Reykjaneshryggur,Submarine volcanoes,-23.33,63.67,80
+Reykjanes,Crater rows,-22.717,63.817,140
+Krysuvik-Trolladyngja,Crater rows,-22.067,63.917,360
+Brennisteinsfjoll,Crater rows,-21.783,63.933,610
+Hengill,Crater rows,-21.416,64.083,803
+Grimsnes,Crater rows,-20.883,64.05,200
+Prestahnukur,Subglacial volcano,-20.666,64.583,1385
+Oddnyjarhnjukur-Langjokull,Stratovolcano,-19.7,64.85,1100
+Hofsjokull,Subglacial volcano,-18.766,64.833,1765
+Kristnitokugigar,Crater rows,-21.42,63.98,301
+Vestmannaeyjar,Submarine volcano,-20.266,63.416,283
+Eyjafjallajokull,Stratovolcano,-19.633,63.633,1651
+Katla,Subglacial volcano,-19.083,63.633,1490
+Tindfjallajokull,Stratovolcano,-19.716,63.783,1464
+Torfajokull,Stratovolcano,-19.122,63.892,1280
+Hekla,Stratovolcano,-19.666,63.983,1490
+Mundafell,Stratovolcano,-19.7,63.98,1491
+Krakagiger,Stratovolcano,-19.7,63.98,1491
+Lambafit,Crater rows,-19.4,64.08,550
+Lakagigar,Caldera,-17.33,64.42,1725
+Trollagigar,Crater rows,-18.13,64.43,1000
+Thordarhyrna,Stratovolcano,-17.6,62.27,1659
+Grimsvotn,Caldera,-17.316,64.416,1719
+Bardarbunga,Stratovolcano,-17.516,64.633,2000
+Tungnafellsjokull,Stratovolcano,-17.916,64.75,1523
+Kverkfjoll,Stratovolcano,-16.647,64.653,1930
+Askja,Stratovolcano,-16.783,65.033,1080
+Fremrinamar,Stratovolcano,-16.666,65.416,970
+Krafla,Caldera,-16.728,65.715,800
+Theistareykir,Shield volcano,-16.967,65.883,563
+Tjornes Fracture Zone,Submarine volcano,-17.118,66.309,-75
+Manareyjar,Submarine volcano,-17.1,66.3,0
+Oraefajokull,Stratovolcano,-16.65,64,2010
+Esjufjoll,Stratovolcano,-16.583,64.25,1620
+Kolbeinsey Ridge,Submarine volcano,-18.5,66.67,5
+Jan Mayen,Stratovolcano,-8.155,71.082,2197
+Unnamed,Submarine volcano,-65.6,88.27,-1500
+East Gakkel Ridge at 85°E,Submarine volcano,85.25,85.608,-3800
+Unnamed,Submarine volcano,-27.75,66,-108
+Unnamed,Submarine volcano,-34.5,49,-1650
+Unnamed,Submarine volcano,-25.83,39.95,-2835
+Pico Fracture Zone,Submarine volcano,-38.08,38.75,-4200
+Fayal,Stratovolcano,-28.713,38.576,1041
+Pico,Stratovolcano,-28.4,38.47,2351
+Sao Jorge,Fissure vent,-28.08,38.65,1053
+Graciosa,Stratovolcano,-27.97,39.02,402
+Terceira,Stratovolcano,-27.32,38.73,1023
+Don Joao de Castro Bank,Submarine volcano,-26.63,38.23,-13
+Sete Cidades,Stratovolcano,-25.785,37.865,842
+Agua de Pau,Stratovolcano,-25.47,37.77,947
+Furnas,Stratovolcano,-25.32,37.77,805
+Monaco Bank,Submarine volcano,-25.88,37.6,-197
+Madeira,Shield volcano,-16.97,32.73,1862
+La Palma,Stratovolcano,-17.83,28.57,2426
+Hierro,Shield volcano,-18.03,27.73,1500
+Tenerife,Stratovolcano,-16.641,28.271,3715
+Gran Canaria,Fissure vent,-15.58,28,1950
+Fuerteventura,Fissure vent,-14.02,28.358,529
+Lanzarote,Fissure vent,-13.63,29.03,670
+Fogo,Stratovolcano,-24.35,14.95,2829
+Brava,Stratovolcano,-24.704,14.851,956
+Santo Antao,Stratovolcano,-25.17,17.07,1979
+Unnamed,Submarine volcano,-21.83,7,-1415
+Unnamed,Submarine volcano,-21.45,4.2,-2900
+Romanche Fracture Zone,Submarine volcano,-19.596,-0.433,-1528
+Unnamed,Submarine volcano,-24.5,-3.5,-5300
+Ascension,Stratovolcano,-14.37,-7.95,822
+Tristan da Cunha,Stratovolcano,-12.28,-37.092,2060
+Bouvet,Shield volcano,3.351,-54.408,741
+Thompson Island,Submarine volcano,5.5,-53.93,0
+Buckle Island,Stratovolcano,163.25,-66.78,1239
+Erebus,Stratovolcano,167.17,-77.53,3794
+Deception Island,Caldera,-60.637,-62.957,602
+Bridgeman Island,Stratovolcano,-56.713,-62.063,240
+Seal Nunataks Group,Pyroclastic cone,-60.05,-65.03,368
+Lindenberg Island,Pyroclastic cone,-60.05,-65.03,368
+Southern Thule,Stratovolcano,-27.225,-59.442,1075
+Bristol Island,Stratovolcano,-26.533,-59.017,1100
+Saunders,Stratovolcano,-26.483,-57.8,843
+Candlemas Island,Stratovolcano,-26.67,-57.08,550
+Hodson,Stratovolcano,-27.176,-56.712,835
+Leskov Island,Stratovolcano,-28.14,-56.656,190
+Zavodovski,Stratovolcano,-27.57,-56.3,551
+Protector Seamounts,Submarine volcano,-28.167,-55.912,-55
+Zukur,Shield volcano,42.75,14.02,624
+Hanish,Shield volcano,42.73,13.72,422
+Dallol,Explosion crater,40.3,14.242,-48
+Bora Ale,Stratovolcano,40.6,13.725,668
+Hayli Gubbi,Shield volcano,40.722,13.51,493
+Nabro,Stratovolcano,41.7,13.37,2218
+Mallahle,Stratovolcano,41.65,13.27,1875
+Sork Ale,Stratovolcano,41.725,13.18,1611
+Asavyo,Shield volcano,41.599,13.098,1338
+Mat Ala,Shield volcano,41.161,13.106,493
+Tat Ali,Shield volcano,41.063,13.284,655
+Borawli,Stratovolcano,40.987,13.304,784
+Ma Alalta,Stratovolcano,40.185,13.013,1745
+Alayta,Shield volcano,40.573,12.888,1496
+Dabbahu,Stratovolcano,40.48,12.595,1401
+Dabbayra,Shield volcano,40.07,12.38,1302
+Manda Hararo,Shield volcano,40.82,12.17,600
+Groppo,Stratovolcano,40.242,11.816,852
+Manda Gargori,Fissure vents,41.48,11.75,700
+Borawli Complex,Lava dome,41.45,11.63,875
+Manda-Inakir,Fissure vent,42.2,12.38,600
+Mousa Alli,Stratovolcano,42.404,12.469,1993
+Gufa,Volcanic field,42.53,12.55,600
+Assab Volcanic Field,Volcanic field,42.43,12.95,987
+Ardoukoba,Fissure vent,42.47,11.58,298
+Dama Ali,Shield volcano,41.63,11.28,1068
+Yangudi,Complex volcano,41.042,10.58,1383
+Hertali,Fissure vent,40.33,9.78,900
+Liado Hayk,Maar,40.28,9.57,878
+Beru,Volcanic field,39.75,8.95,1100
+Unnamed,Pyroclastic cone,39.63,8.7,1300
+Unnamed,Fissure vent,38.95,8.62,1800
+Melkassa,Pyroclastic cone,39.35,8.43,1765
+Unnamed,Fissure vent,39.062,8.013,1886
+East Ziway,Fissure vent,38.902,7.874,1889
+Bilate River Field,Maar,38.1,7.07,1700
+Tepi,Shield volcano,35.43,7.42,2728
+Hobicha Caldera,Caldera,37.83,6.78,1800
+Northern Lake Abaya Volcanic Field,Volcanic field,37.97,6.76,1594
+East Chamo Basin,Cinder cone,37.713,5.708,1150
+Lake Turkana North Island,Tuff cone,36.046,4.063,490
+Marsabit,Shield volcano,37.97,2.32,1707
+Emuruangogolak,Shield volcano,36.33,1.5,1285
+Silali,Shield volcano,36.23,1.15,1528
+Paka,Shield volcano,36.18,0.92,1697
+Korosi,Shield volcano,36.12,0.77,1446
+Ol Kokwe,Shield volcano,36.075,0.62,1130
+Nyambeni Hills,Shield volcano,37.87,0.23,750
+Elmenteita Badlands,Pyroclastic cone,36.249,-0.546,2126
+Igwisi Hills,Tuff cone,31.933,-4.889,1146
+Unnamed,Pyroclastic cone,33.57,-8.63,0
+SW Usangu Basin,Lava dome,33.8,-8.75,2179
+Ngozi,Caldera,33.552,-9.004,2614
+Izumbwe-Mpoli,Pyroclastic cone,33.4,-8.93,1568
+Rungwe,Stratovolcano,33.668,-9.135,2953
+Fort Portal Volcanic Field,Tuff cone,30.25,0.7,1615
+Ndali-Kasenda Volcanic Field,Tuff cone,30.25,0.45,1300
+Katwe-Kikorongo,Tuff cone,29.92,-0.08,1067
+Bunyaruguru,Explosion crater,30.08,-0.2,1554
+Katunga,Tuff cone,30.191,-0.471,1707
+Mugogo,Cone,29.48,-1.369,2338
+Sao Tome,Shield volcano,6.72,0.32,2024
+San Carlos,Shield volcano,8.52,3.35,2260
+San Joaquin,Shield volcano,8.63,3.35,2009
+Basile Pico,Shield volcano,8.762,3.588,2999
+Tombel Graben,Cinder cones,9.717,4.758,500
+Todra Volcanic Field,Volcanic field,8.5,17.68,1780
+Tin Zaouatene Volcanic Field,Volcanic field,2.83,19.83,700
+In Ezzane Volc Field,Volcanic field,10.833,23,0
+Tahalra Volcanic Field,Pyroclastic cones,5,22.67,1467
+Atakor Volcanic Field,Scoria cones,5.83,23.33,2918
+Manzaz Volcanic Field,Scoria cones,5.83,23.92,1672
+Wau-en-Namus,Caldera,17.55,25.05,547
+Toh Tarso,Volcanic field,16.33,21.33,2000
+Koussi Emi,Stratovolcano,18.53,19.8,3415
+Ash Shaam Harrat,Volcanic field,37.583,32.333,1100
+Kishb Harrat,Volcanic field,41.38,22.8,1475
+Birk Harrat al,Volcanic field,41.63,18.37,587
+Sahand,Stratovolcano,46.43,37.75,3707
+Sabalan,Stratovolcano,47.835,38.268,4784
+Grille La,Shield volcano,43.33,-11.47,1064
+Mayotte,Shield,45.17,-12.83,660
+Ambre-Bobaomby,Volcanic field,49.15,-12.6,1475
+Nosy-Be,Cinder cone,48.48,-13.32,214
+Ankaizina Field,Cinder cone,48.67,-14.3,2878
+Itasy Volcanic Field,Scoria cone,46.7,-19.033,1800
+Vakinankaratra,Cinder cone,46.942,-19.85,2644
+Amsterdam Island,Stratovolcano,77.52,-37.83,881
+St. Paul,Stratovolcano,77.53,-38.72,268
+McDonald Islands,Complex volcano,72.6,-53.03,263
+Whangarei,Cinder cone,174.27,-35.75,397
+Tuhua/Mayor Island,Shield volcano,176.25,-37.28,355
+Maroa,Caldera,176.08,-38.42,897
+Clark,Submarine volcano,177.839,-36.446,-860
+Tangaroa,Submarine volcano,178.028,-36.321,-600
+Rumble II West,Submarine volcano,178.527,-35.353,-1200
+Wright,Submarine volcanoes,-179.18,-31.85,-900
+Havre Seamount,Submarine,-179.033,-31.08,-897
+Macauley,Caldera,-178.475,-30.21,238
+Giggenbach,Submarine volcano,-178.712,-30.036,-65
+Kermadec Arc at 24.8°S,Submarine volcano,-177.02,-24.8,-385
+Tofua Arc at 21.1°S,Submarine volcano,-175.75,-21.15,-65
+Kao,Stratovolcano,-175.016,-19.668,1009
+Tofua Arc at 18.3°S,Submarine volcano,-174.365,-18.325,-40
+Tafahi,Submarine volcano,-173.72,-15.85,546
+Curacoa,Submarine volcano,-173.67,-15.62,-33
+Dugong,Submarine,-175.725,-15.431,-1170
+Lobster,Submarine,-176.283,-15.333,-1500
+Niuatahi,Caldera,-174.003,-15.379,-1270
+Ta'u,Shield volcano,-169.454,-14.23,931
+Malumalu,Stratovolcano,-169.787,-14.601,-145
+Blup Blup,Stratovolcano,144.605,-3.507,402
+Kadovar,Stratovolcano,144.588,-3.608,365
+Boisa,Stratovolcano,144.963,-3.994,240
+Hankow Reef,Unknown,146.717,-4.883,-5
+Unnamed,Submarine volcano,148.57,-5.2,0
+Mundua,Complex volcano,149.339,-4.624,171
+Lolo,Stratovolcano,150.509,-5.466,796
+Unnamed,Submarine volcano,150.85,-4.75,0
+Crater Mountain,Stratovolcano,145.08,-6.58,3233
+Yelia,Stratovolcano,145.858,-7.05,3384
+Koranga,Explosion crater,146.708,-7.33,1500
+Madilogo,Pyroclastic cone,147.57,-9.2,850
+Hydrographers Range,Stratovolcano,148.37,-9,1915
+Managlase Plateau,Volcanic field,148.33,-9.08,1342
+Sessagara,Unknown,149.151,-9.549,493
+Goodenough,Volcanic field,150.246,-9.358,220
+Billy Mitchell,Pyroclastic shield,155.225,-6.09,1544
+Takuan Group,Volcanic complex,155.608,-6.442,2210
+Kana Keoki,Submarine volcano,157.03,-8.75,-700
+Coleman Seamount,Submarine volcano,157.16,-8.841,-717
+New Georgia at 8.9°S,Submarine volcanoes,158.03,-8.92,-240
+Gallego,Volcanic field,159.73,-9.35,1000
+Motlav,Stratovolcano,167.67,-13.67,411
+Mere Lava,Stratovolcano,168.05,-14.45,1028
+Nguna-Emau,Stratovolcano,168.353,-17.452,589
+Gemini-Oscostar,Submarine volcano,170.13,-20.957,-33
+McBride Volcanic Province,Volcanic field,144.567,-18.367,1020
+Narcondum,Stratovolcano,94.28,13.43,710
+Imun,Unknown,98.93,2.15,1505
+Lubukraya,Stratovolcano,99.209,1.478,1862
+Malintang,Stratovolcano,99.67,0.47,1988
+Sarik-Gajah,Pyroclastic cone,100.189,0.074,737
+Hutapanjang,Stratovolcano,101.6,-2.33,2021
+Hutapanjang,Stratovolcano,101.6,-2.333,2021
+Pendan,Unknown,102.02,-2.82,0
+Patah,Unknown,103.306,-4.257,2836
+Ranau,Caldera,103.925,-4.871,1854
+Malabar,Stratovolcano,107.65,-7.13,2343
+Tampomas,Stratovolcano,107.961,-6.764,1690
+Telomoyo,Stratovolcano,110.4,-7.362,1864
+Muria,Stratovolcano,110.88,-6.62,1625
+Kawi-Butak,Stratovolcano,112.45,-7.92,2651
+Penanggungan,Stratovolcano,112.62,-7.616,1631
+Malang Plain,Maar,112.68,-8.02,680
+Lurus,Complex volcano,113.58,-7.7,539
+Baluran,Stratovolcano,114.37,-7.85,1247
+Buyan-Bratan,Caldera,115.133,-8.283,2244
+Ranakah,Lava dome,120.53,-8.637,2288
+Tarakan,Pyroclastic cone,127.825,1.832,317
+Jailolo,Stratovolcano,127.439,1.08,993
+Hiri,Stratovolcano,127.32,0.9,630
+Kie Matubu,Stratovolcano,127.403,0.662,1713
+Mare,Unknown,127.4,0.57,308
+Moti,Stratovolcano,127.411,0.454,927
+Tigalalu,Unknown,127.42,0.07,422
+Amasing,Stratovolcano,127.496,-0.525,1006
+Bibinoi,Stratovolcano,127.725,-0.761,932
+Melebingoy,Stratovolcano,124.892,6.113,1824
+Leonard Range,Stratovolcano,126.047,7.382,1080
+Kalatungan,Stratovolcano,124.8,7.95,2824
+Malindang,Stratovolcano,123.63,8.22,2404
+Balatocan,Compound volcano,124.92,8.8,2450
+Masaraga,Stratovolcano,123.598,13.31,1294
+Iriga,Stratovolcano,123.451,13.458,1138
+Isarog,Stratovolcano,123.38,13.658,1966
+Malindig,Stratovolcano,122.018,13.24,1157
+Mariveles,Stratovolcano,120.482,14.527,1388
+Natib,Stratovolcano,120.4,14.72,1253
+Pinatubo,Stratovolcano,120.35,15.13,1486
+Arayat,Stratovolcano,120.742,15.2,1026
+Amorong,Unknown,120.805,15.828,376
+Santo Tomas,Stratovolcano,120.55,16.33,2260
+Patoc,Stratovolcano,120.98,17.147,1865
+Ambalatungan Group,Compound volcano,121.1,17.32,2329
+Hainan Volcanic Field,Pyroclastic cones,110.229,19.905,196
+Unnamed,Submarine volcano,132.25,19.17,-10
+Kueishantao,Stratovolcano,121.953,24.841,361
+Tatun Volcanic Group,Stratovolcano,121.553,25.178,1120
+Yokoatejima,Stratovolcano,128.997,28.797,495
+Akusekijima,Stratovolcanoes,129.594,29.465,555
+Kuchino-shima,Stratovolcano,129.93,29.97,627
+Kuchinoshima,Stratovolcanoes,129.926,29.968,628
+Yonemaru-Sumiyoshiike,Maar,130.592,31.771,40
+Fukue,Shield volcanoes,128.849,32.657,315
+Abu,Shield volcano,131.517,34.483,641
+Sanbesan,Caldera,132.622,35.141,1126
+Oki-Dogo,Shield volcano,133.334,36.176,151
+Yokodake,Stratovolcano,138.32,36.087,2480
+Akandanayama,Stratovolcano,137.573,36.2,2109
+Washiba-Kumonotaira,Shield volcano,137.594,36.408,2924
+Shiga,Shield volcano,138.519,36.688,2041
+Harunasan,Stratovolcano,138.851,36.477,1449
+Hiuchigatake,Stratovolcano,139.285,36.955,2356
+Nantaisan,Stratovolcano,139.491,36.765,2486
+Omanago Group,Lava dome,139.476,36.807,2341
+Takaharayama,Stratovolcano,139.777,36.9,1795
+Numazawa,Shield volcano,139.566,37.444,835
+Hijiori,Caldera,140.162,38.599,552
+Megata,Maar,139.73,39.95,160
+Towada,Caldera,140.88,40.51,1011
+Toshima,Stratovolcano,139.279,34.52,508
+Mikurajima,Submarine volcano,139.602,33.874,851
+Kurose Hole,Submarine volcano,139.68,33.4,-114
+Kita-Bayonnaise,Submarine volcano,139.85,32.1,-360
+Sofugan,Submarine volcano,140.342,29.794,99
+Suiyo Seamount,Submarine volcano,140.633,28.575,-991
+Mokuyo Seamount,Submarine volcano,140.572,28.327,-933
+Doyo Seamount,Submarine volcano,140.8,27.68,-590
+Nishinoshima,Caldera,140.874,27.247,160
+Kaikata Seamount,Submarine volcano,140.929,26.667,-165
+Unnamed,Submarine volcano?,144.483,26.133,-3200
+Kita-Fukutokutai,Submarine volcano,141.417,24.417,-73
+Minami-Hiyoshi,Submarine volcano,141.935,23.5,-107
+Nikko,Submarine volcano,142.326,23.078,-392
+Fukujin,Submarine volcano,143.47,21.93,-217
+Kasuga 1,Submarine volcano,143.71,21.765,-598
+Kasuga 2,Submarine volcano,143.637,21.6,-274
+NW Eifuku,Submarine volcano,144.043,21.485,-1535
+Daikoku,Submarine volcano,144.194,21.324,-323
+Unnamed,Submarine volcano?,142.9,21,0
+Unnamed,Submarine volcano?,143.2,20.3,0
+Ahyi,Submarine volcano,145.03,20.42,-55
+Supply Reef,Submarine volcano,145.1,20.13,-8
+Maug Islands,Stratovolcano,145.22,20.02,227
+Zealandia Bank,Stratovolcano,145.85,16.88,0
+Sarigan,Stratovolcano,145.78,16.708,494
+South Sarigan Seamount,Submarine,145.78,16.58,-184
+East Diamante,Submarine volcano,145.67,15.93,-127
+Ruby,Submarine volcano,145.572,15.605,-174
+NW Rota-1,Submarine volcano,144.775,14.601,-455
+Mariana Back-Arc Segment at 15.5°N,Submarine,144.506,15.406,-4100
+Esan,Stratovolcano,141.166,41.805,617
+Niseko,Stratovolcano,140.659,42.875,1308
+Yoteizan,Stratovolcano,140.812,42.827,1898
+Kuttara,Stratovolcano,141.16,42.491,549
+Rishirizan,Stratovolcano,141.242,45.179,1721
+Maruyama,Lava dome,143.031,43.418,1692
+Shikaribetsu Group,Lava dome,143.08,43.28,1430
+Mashu,Caldera,144.561,43.572,857
+Rausudake,Stratovolcano,145.122,44.076,1660
+Tenchozan,Crater rows,145.086,44.044,1046
+Ruruidake [Smirnov],Stratovolcano,146.139,44.454,1481
+Moekeshiwan [Lvinaya Past],Stratovolcano,146.994,44.608,528
+Unnamed,Submarine volcano,147.019,45.022,-195
+Odamoisan [Tebenkov],Stratovolcano,147.918,45.028,1208
+Rucharuyama [Golets-Tornyi Group],Pyroclastic cone,148.35,45.25,442
+Ivao Group,Cinder cone,149.676,45.759,1426
+Rudakov,Stratovolcano,149.819,45.874,532
+Tri Sestry,Stratovolcano,149.92,45.93,998
+Milna,Somma volcano,151.786,46.815,1504
+Uratman,Somma volcano,152.25,47.12,678
+Srednii,Submarine volcano,152.893,47.586,36
+Shirinki,Stratovolcano,154.98,50.2,693
+Lomonosov Group,Cinder cone,155.43,50.25,1681
+Mashkovtsev,Stratovolcano,156.72,51.1,503
+Yavinsky,Cinder cone,156.629,51.533,646
+Diky Greben,Lava dome,156.978,51.452,1040
+Kurile Lake,Caldera,157.12,51.45,81
+Kell,Stratovolcano,157.35,51.65,900
+Belenkaya,Stratovolcano,157.27,51.75,892
+Ozernoy,Shield volcano,157.38,51.88,562
+Olkoviy-Ozernoy Volcanic Field,Volcanic field,157.53,52.02,681
+Khodutka,Stratovolcano,157.711,52.062,2039
+Piratkovsky,Stratovolcano,157.849,52.113,1322
+Ostanets,Shield volcano,157.322,52.146,719
+Otdelniy,Shield volcano,157.435,52.221,814
+Golaya,Shield volcano,157.787,52.263,858
+Asacha,Pyroclastic cone,157.827,52.355,1910
+Visokiy,Shield volcano,157.933,52.435,1227
+Unnamed,Cinder cone,157.02,52.57,610
+Tolmachev Dol,Cinder cone,157.58,52.63,1021
+Vilyuchinsky,Stratovolcano,158.28,52.7,2173
+Barkhatnaya Sopka,Lava dome,158.24,52.802,874
+Unnamed,Shield volcano,158.52,52.92,450
+Unnamed,Shield volcano,158.3,52.88,700
+Bolshe-Bannaya,Lava dome,157.78,52.9,1200
+Veer,Stratovolcano,158.448,53.753,520
+Kostakan,Stratovolcano,158.052,53.833,1150
+Bakening,Stratovolcano,158.07,53.905,2278
+Zavaritsky,Cinder cones,158.385,53.905,1547
+Akademia Nauk,Stratovolcanoes,159.45,53.98,1180
+Schmidt,Shield volcano,160.63,54.92,2020
+Vysoky,Stratovolcano,160.765,55.064,2129
+Unnamed,Cinder cone,161.75,55.92,0
+Udina,Stratovolcano,160.527,55.758,2886
+Zimina,Stratovolcano,160.603,55.862,3057
+Kamen,Stratovolcano,160.593,56.02,4585
+Ushkovsky,Compound volcano,160.509,56.113,3943
+Piip,Submarine volcano,167.33,55.42,-300
+Khangar,Stratovolcano,157.407,54.761,1967
+Cherpuk Group,Pyroclastic cones,157.47,55.55,1868
+Shisheika,Lava dome,161.09,57.153,355
+Terpuk,Shield volcano,159.83,57.2,765
+Kinenin,Maar,160.97,57.35,583
+Bliznetsy,Lava cone,161.37,57.35,265
+Spokoiny,Stratovolcano,160.82,58.13,2171
+Khoid Naiman Nuur,Unknown,101.798,46.646,2532
+Arxan-Chaihe,Cinder cones,120.8,47.45,1677
+Moffett,Stratovolcano,-176.747,51.944,1196
+Korovin,Stratovolcano(es),-174.166,52.381,1518
+Tana,Stratovolcanoes,-169.77,52.83,1170
+Dutton,Stratovolcano,-162.276,55.183,1465
+Stepovak Bay 2,Cinder cone,-160.041,55.913,1323
+Stepovak Bay 3,Cinder cone,-160.002,55.929,1555
+Stepovak Bay 4,Stratovolcano,-159.954,55.954,1557
+Stepovak Bay Group,Volcanic field,-160.017,55.917,1633
+Ukinrek Maars,Maar,-156.52,57.834,91
+Alaska Peninsula Arc at 155.4°W,Lava dome,-155.411,57.87,402
+St. Paul Island,Shield,-170.213,57.167,203
+Buzzard Creek,Tuff rings,-148.433,64.062,830
+Gordon,Cinder cone,-143.08,62.13,2755
+Tuya Volcanic Field,Volcanic field,-130.58,59.37,2123
+Cayley Volcanic Field,Volcanic field,-123.28,50.12,2375
+Red Hill-Quemado,Volcanic field,-108.83,34.25,2300
+West Valley Segment,Submarine,-128.64,48.78,-2550
+Cobb Segment,Submarine volcano,-129.33,46.88,-2100
+CoAxial Segment,Submarine,-129.58,46.52,-2400
+Axial Seamount,Submarine volcano,-130,45.95,-1410
+North Gorda Ridge Segment,Submarine volcano,-126.78,42.67,-3000
+Jackson Segment,Submarine,-127.05,42.15,-3100
+East Blanco Depression,Submarine,-129.879,44.267,-3000
+Adams Seamount,Submarine,-129.27,-25.37,-39
+Northern EPR at 17°N,Submarine,-105.32,16.55,-2700
+Northern EPR at 16°N,Submarine volcano,-105.43,15.83,-2300
+Pinacate,Cinder cone,-113.5,31.85,1183
+San Quintin Volcanic Field,Cinder cone,-115.996,30.468,260
+San Luis Isla,Tuff cone,-114.408,29.973,183
+Jaraguay Volcanic Field,Cinder cone,-114.5,29.33,960
+Coronado,Stratovolcano,-113.513,29.08,440
+Guadalupe,Shield volcano,-118.28,29.07,1100
+San Borja Volcanic Field,Cinder cone,-113.75,28.5,1360
+Unnamed,Submarine volcano,-115,28,0
+Tortuga Isla,Shield volcano,-111.881,27.438,224
+Comondu-La Purisima,Volcanic field,-111.92,26,780
+Socorro,Shield volcano,-110.95,18.78,1050
+Durango Volcanic Field,Cinder cone,-104.45,24.15,2075
+Isabel Isla,Stratovolcano,-105.886,21.848,95
+Sanganguey,Stratovolcano,-104.73,21.45,2340
+Mascota Volcanic Field,Shield volcano,-104.817,20.567,2525
+Zitacuaro-Valle de Bravo,Stratovolcano,-100.25,19.4,3500
+Jocotitlan,Stratovolcano,-99.758,19.73,3911
+Papayo,Lava dome,-98.7,19.308,3600
+Iztaccihuatl,Stratovolcano,-98.642,19.179,5230
+Malinche La,Stratovolcano,-98.032,19.231,4461
+Serdan-Oriental Volcanic Field,Tuff cone,-97.47,19.27,3485
+Humeros Los,Caldera,-97.45,19.68,3150
+Atlixcos Los,Shield volcano,-96.527,19.81,775
+Naolinco Volcanic Field,Pyroclastic cone,-96.75,19.67,2000
+Cofre de Perote,Shield volcano,-97.15,19.492,4282
+Gloria La,Volcanic field,-97.25,19.33,3500
+Cumbres Las,Stratovolcano,-97.27,19.15,3940
+Cuilapa-Barbarena,Volcanic field,-90.4,14.33,1454
+Jumaytepeque,Volcanic field,-90.271,14.34,1802
+Tahual,Stratovolcano,-89.9,14.43,1716
+San Diego,Volcanic field,-89.48,14.27,781
+Singuil Cerro,Cinder cone,-89.631,14.054,926
+Coatepeque Caldera,Caldera,-89.55,13.87,746
+Cinotepeque Cerro,Volcanic field,-89.25,14.02,665
+Guazapa,Stratovolcano,-89.12,13.9,1438
+Apastepeque Field,Volcanic field,-88.77,13.72,700
+Taburete,Stratovolcano,-88.532,13.435,1172
+Usulutan,Stratovolcano,-88.471,13.419,1449
+Tigre El,Stratovolcano,-88.43,13.47,1640
+Aramuaca Laguna,Maar,-88.105,13.428,181
+Apoyeque,Pyroclastic shield,-86.342,12.242,518
+Nejapa-Miraflores,Fissure vent,-86.32,12.12,360
+Granada,Fissure vent,-85.979,11.9,250
+Zapatera,Shield volcano,-85.82,11.73,629
+Esteli,Fissure vent,-86.4,13.17,899
+Ciguatepe Cerro El,Stratovolcano,-86.142,12.53,603
+Lajas Las,Shield volcano,-85.73,12.3,926
+Tenorio,Stratovolcano,-85.015,10.673,1916
+Arenal,Stratovolcano,-84.703,10.463,1670
+Platanar,Stratovolcano,-84.366,10.3,2267
+Romeral,Stratovolcano,-75.363,5.203,3769
+Bravo Cerro,Stratovolcano,-75.293,5.091,3985
+Santa Isabel,Shield volcano,-75.365,4.818,4944
+Sotara,Stratovolcano,-76.592,2.108,4400
+Petacas,Lava dome,-76.78,1.57,3280
+Soche,Stratovolcano,-77.58,0.552,3955
+Chachimbiro,Caldera,-78.287,0.468,4106
+Cuicocha,Stratovolcano,-78.364,0.308,3246
+Imbabura,Compound volcano,-78.183,0.258,4609
+Mojanda,Stratovolcanoes,-78.27,0.13,4263
+Cayambe,Compound volcano,-77.986,0.029,5790
+Pululahua,Caldera,-78.49,0.046,3360
+Atacazo,Stratovolcano,-78.617,-0.353,4463
+Chacana,Caldera,-78.25,-0.375,4643
+Aliso,Stratovolcano,-78,-0.53,4267
+Iliniza,Stratovolcano,-78.716,-0.662,5162
+Chimborazo,Stratovolcano,-78.817,-1.469,6261
+Licto,Scoria cone,-78.614,-1.786,3322
+Altar,Stratovolcano,-78.42,-1.67,5321
+Ecuador,Shield volcano,-91.546,-0.02,790
+Genovesa,Shield volcano,-89.958,0.32,64
+Santa Cruz,Shield volcano,-90.33,-0.62,864
+Auquihuato Cerro,Stratovolcano,-73.18,-15.07,5001
+Sara Sara,Cinder cone,-73.45,-15.33,5522
+Coropuna,Stratovolcano,-72.65,-15.52,6377
+Andahua-Orcopampa,Lava dome,-72.33,-15.42,4713
+Huambo,Stratovolcano,-72.08,-15.78,4554
+Sabancaya,Stratovolcanoes,-71.857,-15.787,5960
+Chachani Nevado,Stratovolcano,-71.53,-16.191,5626
+Nicholson Cerro,Cinder cone,-71.754,-16.261,2525
+Ticsani,Stratovolcano,-70.598,-16.759,5382
+Taapaca,Lava dome,-69.5,-18.1,5860
+Parinacota,Stratovolcano,-69.142,-18.166,6336
+Tambo Quemado,Maar,-68.75,-18.62,4215
+Tata Sabaya,Unknown,-68.53,-19.13,5430
+Jayu Khota Laguna,Maars,-67.432,-19.463,3650
+Jatun Mundo Quri Warani,Lava domes,-66.48,-19.78,5438
+Pampa Luxsar,Volcanic field,-68.2,-20.85,5543
+Yumia Cerro,Cone,-67.5,-21.5,4050
+Sairecabur,Stratovolcano,-67.891,-22.719,5961
+Licancabur,Stratovolcano,-67.88,-22.83,5916
+Guayaques,Lava dome,-67.566,-22.895,5598
+Purico Complex,Pyroclastic shield,-67.75,-23,5703
+Colachi,Stratovolcano,-67.645,-23.236,5631
+Acamarachi,Stratovolcano,-67.618,-23.292,6023
+Overo Cerro,Maar,-67.67,-23.52,4555
+Chiliques,Stratovolcano,-67.7,-23.58,5778
+Cordon de Puntas Negras,Stratovolcano,-67.534,-23.743,5852
+Miniques,Stratovolcano,-67.77,-23.82,5910
+Tujle Cerro,Stratovolcano,-67.95,-23.83,3550
+Caichinque,Maar,-67.74,-23.949,4458
+Tilocalar,Stratovolcano,-68.13,-23.97,3109
+Negrillar El,Pyroclastic cone,-68.25,-24.18,3500
+Pular,Stratovolcano,-68.054,-24.188,6233
+Socompa,Stratovolcano,-68.246,-24.396,6031
+Negrillar La,Pyroclastic cone,-68.59,-24.319,4220
+Corrida de Cori Volcanic Field,Stratovolcano,-68.367,-25.083,5451
+Cordon del Azufre,Complex volcano,-68.521,-25.336,5481
+Bayo Gorbea Cerro,Complex volcano,-68.588,-25.414,5413
+Nevada Sierra,Stratovolcano,-68.58,-26.48,6173
+Falso Azufre,Scoria cone,-68.37,-26.8,5906
+Incahuasi Nevado de,Complex volcano,-68.296,-27.033,6638
+Solo El,Complex volcano,-68.713,-27.105,6205
+Central Andean Arc at 25.1°S,Pyroclastic cone,-68.266,-25.078,4652
+Rapa Nui,Shield volcanoes,-109.356,-27.114,501
+Maipo,Caldera,-69.832,-34.164,5323
+Palomo,Stratovolcano,-70.295,-34.608,4860
+Atuel Caldera del,Caldera,-69.921,-34.592,5189
+Risco Plateado,Stratovolcano,-69.981,-34.917,4999
+Infiernillo,Lava dome,-69.9,-35.123,3007
+Calabozos,Caldera,-70.496,-35.558,3508
+Maule Laguna del,Stratovolcano,-70.492,-36.058,2162
+San Pedro-Pellado,Stratovolcano,-70.849,-35.989,3621
+Longavi Nevado de,Stratovolcano,-71.164,-36.196,3175
+Blancas Lomas,Stratovolcano,-71.009,-36.286,2268
+Resago Volcan,Cinder cone,-70.903,-36.461,1890
+Payun Matru,Shield volcano,-69.241,-36.422,3715
+Domuyo,Stratovolcano,-70.432,-36.638,4702
+Tromen,Stratovolcano,-70.03,-37.142,3978
+Tromen Volcanic Plateau,Pyroclastic cone,-70.033,-37.144,4114
+Puesto Cortaderas,Pyroclastic cone,-69.617,-37.567,970
+Trolon,Lava domes,-70.906,-37.738,2360
+Callaqui,Stratovolcano,-71.45,-37.92,3099
+Mariñaqui Laguna,Stratovolcano,-71.167,-38.255,2108
+Tolhuaca,Stratovolcano,-71.645,-38.31,2739
+Tralihue,Cinder cone,-70.898,-38.509,2448
+Blanca Laguna,Volcanic field,-70.37,-39.02,1700
+Sollipulli,Caldera,-71.52,-38.97,2282
+Caburgua-Huelemolle,Cinder cone,-71.75,-39.25,1652
+Quetrupillan,Caldera,-71.722,-39.496,2360
+Lanin,Stratovolcano,-71.502,-39.637,3776
+Huanquihue Group,Pyroclastic cone,-71.58,-39.887,2189
+Pantojo Cerro,Stratovolcano,-71.95,-40.77,1897
+Antillanca Volcanic Complex,Stratovolcano,-72.15,-40.783,1979
+Tronador,Stratovolcano,-71.885,-41.157,3478
+Cayutue-La Vigueria,Pyroclastic cones,-72.27,-41.3,506
+Cayute-La Vigueria,Pyroclastic cone,-72.27,-41.25,506
+Yate,Stratovolcano,-72.396,-41.755,2187
+Hornopiren,Stratovolcano,-72.431,-41.874,1572
+Apagado,Cinder cone,-72.58,-41.88,1210
+Crater Basalt Volcanic Field,Cinder cones,-70.194,-42.018,1344
+Chaiten,Caldera,-72.651,-42.835,1122
+Corcovado,Stratovolcanoes,-72.794,-43.189,1826
+Palena Volcanic Group,Stratovolcano,-72.83,-43.42,2991
+Melimoyu,Cinder cone,-72.88,-44.08,2400
+Puyuhuapi,Stratovolcano,-72.53,-44.3,524
+Mentolat,Cinder cone,-73.08,-44.7,1603
+Cay,Stratovolcano,-72.984,-45.059,2090
+Maca,Stratovolcano,-73.17,-45.1,2960
+Hudson Cerro,Stratovolcano,-72.97,-45.9,1905
+Río Murta,Pyroclastic cones,-72.667,-46.167,0
+Arenales,Stratovolcano,-73.483,-47.2,3437
+Viedma Volcan,Subglacial volcano,-73.28,-49.358,1300
+Aguilera,Stratovolcano,-73.75,-50.33,2546
+Reclus,Stratovolcano,-73.58,-50.964,1403
+Meullin,Volcanic field,-73.05,-45.22,1080
+Watt Morne,Stratovolcanoes,-61.305,15.307,1224
+Eldey,Submarine,-23,63.733,70
+Fagradalsfjall,Fissure vent,-22.258,63.895,250
+Hromundartindur,Stratovolcano,-21.333,64.083,550
+Thordarhyrna,Stratovolcano,-17.617,64.267,1650
+Heidarspordar,Fissure vent,-16.817,65.583,490
+Snaefell,Stratovolcano,-15.56,64.798,1833
+Flores,Stratovolcano,-31.216,39.462,914
+Corvo,Stratovolcano,-31.111,39.699,718
+Picos Fissural Volcanic System,Pyroclastic cone,-25.67,37.78,350
+Trindade,Stratovolcano,-29.331,-20.514,600
+Walvis Ridge at 33°S,Submarine,-5.22,-32.958,-1200
+Nightingale Island,Stratovolcano,-12.48,-37.42,365
+Young Island,Stratovolcano,162.47,-66.42,1340
+Sturge Island,Stratovolcano,164.83,-67.4,1167
+Pleiades The,Stratovolcano,165.5,-72.67,3040
+Unnamed,Scoria cone,164.58,-73.45,2987
+Melbourne,Stratovolcano,164.7,-74.35,2732
+McMurdo Province at 76.8°S,Submarine volcano,163,-76.83,-500
+Morning,Shield volcano,163.53,-78.5,2723
+Royal Society Range,Cinder cone,163.33,-78.25,3000
+Berlin,Shield volcano,-136,-76.05,3478
+Andrus,Shield volcano,-132.33,-75.8,2978
+Waesche,Shield volcano,-126.88,-77.17,3292
+Siple,Shield volcano,-126.67,-73.43,3110
+Toney Mountain,Shield volcano,-115.83,-75.8,3595
+Takahe,Shield volcano,-112.08,-76.28,3460
+Hudson Mountains,Stratovolcano,-99.42,-74.33,749
+Peter I Island,Shield volcano,-90.58,-68.85,1640
+Penguin Island,Stratovolcano,-57.93,-62.1,180
+Paulet,Cinder cone,-55.78,-63.579,353
+Montagu Island,Shield volcano,-26.374,-58.445,1370
+Mount Haddington Volcanic Field,Shield,-57.75,-64.15,1544
+Melville,Stratovolcano,-57.67,-62.02,549

@@ -2,7 +2,7 @@
 
 Only the Python standard library is necessary. Run it from the project folder:
     python tools/fetch_data.py            (all data)
-    python tools/fetch_data.py planets    (one part: planets moons small stars atoms textures maps)
+    python tools/fetch_data.py planets    (one part: planets moons small stars atoms textures maps tectonics)
 
 The part "maps" downloads 1.6 GB and needs the program "maptool". Thus build the project first.
 
@@ -16,10 +16,15 @@ Sources
     NASA PDS             heights of the Moon (LRO LOLA) and Mars (MGS MOLA) (public domain)
     USGS Astrogeology    heights of Mercury and Venus, maps of the large moons (public domain)
     NOAA ETOPO1          heights of the Earth and its sea floor (public domain)
+    Mueller et al. 2022  plate shapes and plate motion of the last 1000 million years (CC BY 4.0),
+                         from the GPlates server; the GPlates Web Service gives the plate borders
+    Bird 2003 (PB2002)   plates, borders and speeds of today (digital version of H. Ahlenius, ODC-By)
+    USGS                 earthquakes since 1900 with a magnitude of 6.5 or more (public domain)
+    NOAA NCEI            volcanoes that were active in the last 12 000 years (public domain)
     NASA/JPL/SSI/LPI     maps of the moons of Saturn, Triton, Pluto and Charon (public domain)
 """
-import concurrent.futures, csv, json, math, os, shutil, struct, subprocess, sys, tempfile, time
-import urllib.parse, urllib.request
+import concurrent.futures, csv, io, json, math, os, re, shutil, struct, subprocess, sys, tempfile, time
+import urllib.parse, urllib.request, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
@@ -290,6 +295,9 @@ def maps():
         part = path[:-4] + ".part" + path[-4:]  # An interrupted run cannot leave a bad file.
         if name.startswith("h_"):
             command = [tool, "height", part, *size, opt[0], raw, opt[1]]
+            if name == "h_earth.png":  # a small copy with 0.5 degree for the plate tectonics model
+                small = os.path.join(DATA, "earth_height.bin")
+                subprocess.run([*command[:2], small, "720", "360", *command[5:]], check=True, stdout=subprocess.DEVNULL)
         else:
             command = [tool, "colour", part, *size, raw, *opt]
         subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
@@ -302,10 +310,168 @@ def maps():
         list(pool.map(one, MAPS))
 
 
+PLATES = "https://repo.gplates.org/webdav/pmm/muller2022/"
+GWS = "https://gws.gplates.org/"
+BIRD = "https://raw.githubusercontent.com/fraxen/tectonicplates/master/GeoJSON/PB2002_"
+BORDER_TYPES = {"MidOceanRidge": 1, "ContinentalRift": 1, "SubductionZone": 2, "OrogenicBelt": 3, "Suture": 3,
+                "Transform": 4, "Fault": 4}
+# Places for the unit test. The GPlates service gives their positions in the past.
+PLACES = [("Edinburgh", -3.19, 55.95), ("New York", -74.0, 40.7), ("Mumbai", 72.9, 19.1), ("Sydney", 151.2, -33.9),
+          ("Cape Town", 18.4, -33.9), ("Rio de Janeiro", -43.2, -22.9), ("Moscow", 37.6, 55.8), ("Beijing", 116.4, 39.9),
+          ("South Pole", 0.0, -89.9), ("Cairo", 31.2, 30.0)]
+
+
+def line_bytes(points):
+    """Store a line on the sphere as 16-bit numbers in units of 0.01 degree (about 1 km)."""
+    out = [struct.pack("<H", len(points))]
+    for lon, lat in points:
+        lon = (lon + 180) % 360 - 180
+        out.append(struct.pack("<hh", round(lon*100), round(lat*100)))
+    return b"".join(out)
+
+
+def plate_history():
+    """Shapes and rotations of the plates in the last 1000 million years."""
+    def unzip(name):
+        z = zipfile.ZipFile(io.BytesIO(get(PLATES + name + ".zip")))
+        return z.read(z.namelist()[-1]).decode("utf8", "replace")
+
+    # One rotation in each line: moving plate, age, latitude and longitude of the pole, angle, fixed plate.
+    with open(os.path.join(DATA, "plate_rotations.csv"), "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow("plate age lat lon angle fixed".split())
+        for line in unzip("Rotations").splitlines():
+            c = line.split("!")[0].split()
+            if len(c) >= 6 and c[0] not in ("999", "0"):
+                w.writerow([int(c[0]), *(f"{float(v):g}" for v in c[1:5]), int(c[5])])
+    shapes, n = [], 0
+    for x in unzip("StaticPolygons").split("<gml:featureMember>")[1:]:
+        kind = 0 if re.search(r"<gpml:(\w+)", x).group(1) == "Basin" else 1  # 0 sea floor, 1 continent
+        plate = int(re.search(r"reconstructionPlateId>.*?<gpml:value>(\d+)", x, re.S).group(1))
+        ages = re.findall(r"<gml:timePosition[^>]*>([^<]*)<", x.split("<gml:validTime>")[1])
+        start = 9999 if "Past" in ages[0] else float(ages[0])
+        for ring in re.findall(r"<gml:exterior>.*?<gml:posList[^>]*>([^<]*)<", x, re.S):
+            v = [float(a) for a in ring.split()]
+            pts = [(v[i + 1], v[i]) for i in range(0, len(v) - 2, 2)]  # GPML stores the latitude first
+            if len(pts) > 2:
+                shapes.append(struct.pack("<IBxh", plate, kind, min(round(start*4), 32000)) + line_bytes(pts))
+                n += len(pts)
+    with open(os.path.join(DATA, "plate_shapes.bin"), "wb") as f:
+        f.write(struct.pack("<4sI", b"QCPS", len(shapes)) + b"".join(shapes))
+    print("plate shapes", len(shapes), "points", n, flush=True)
+
+
+def plate_borders():
+    """Borders between the plates for each 5 million years, with their type."""
+    def one(age):
+        raw = json.loads(get(f"{GWS}topology/plate_boundaries?time={age}&model=MULLER2022"))
+        out = []
+        for q in raw["features"]:
+            g, kind = q["geometry"], BORDER_TYPES.get(q["properties"].get("type"), 0)
+            # The teeth of a subduction zone point to the plate that stays on top: 1 = left side, 2 = right.
+            side = {"Left": 1, "Right": 2}.get(q["properties"].get("polarity"), 0)
+            for part in g["coordinates"] if g["type"] == "MultiLineString" else [g["coordinates"]]:
+                pts = [part[0]] + [b for a, b in zip(part, part[1:]) if a != b]
+                if len(pts) > 1:
+                    out.append(struct.pack("<BB", kind, side) + line_bytes(pts))
+        print("plate borders", age, flush=True)
+        return struct.pack("<HH", age, len(out)) + b"".join(out)
+
+    ages = range(0, 1001, 5)
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+        parts = list(pool.map(one, ages))
+    with open(os.path.join(DATA, "plate_borders.bin"), "wb") as f:
+        f.write(struct.pack("<4sI", b"QCPB", len(parts)) + b"".join(parts))
+    with open(os.path.join(DATA, "plates_check.csv"), "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow("place lon lat age oldlon oldlat".split())
+        points = ",".join(f"{lon},{lat}" for _, lon, lat in PLACES)
+        for age in (20, 50, 100, 150, 250, 400, 600, 900):
+            q = json.loads(get(f"{GWS}reconstruct/reconstruct_points/?points={points}&time={age}&model=MULLER2022"))
+            for (name, lon, lat), old in zip(PLACES, q["coordinates"]):
+                if old and abs(old[0]) <= 360 and abs(old[1]) <= 90:
+                    w.writerow([name, lon, lat, age, *old])
+
+
+def plates_now():
+    """Plates of today: shapes, poles (relative to the Pacific plate) and measured borders."""
+    poles = {}
+    for line in get("http://peterbird.name/oldFTP/PB2002/PB2002_poles.dat.txt").decode("latin1").splitlines():
+        c = line.split()
+        if len(c) >= 4 and len(c[0]) == 2:
+            try:
+                poles[c[0]] = [float(v) for v in c[1:4]]
+            except ValueError:
+                continue
+    poles["PA"] = [90.0, 0.0, 0.0]
+    shapes, names = [], {}
+    for q in json.loads(get(BIRD + "plates.json"))["features"]:
+        code, g = q["properties"]["Code"], q["geometry"]
+        names[code] = q["properties"]["PlateName"]
+        for part in g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]:
+            shapes.append((code, part[0][:-1]))
+    codes = sorted(names)
+    with open(os.path.join(DATA, "plates_now.csv"), "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow("code name lat lon rate".split())  # rate in degrees per million years
+        for c in codes:
+            w.writerow([c, names[c], *poles[c]])
+    with open(os.path.join(DATA, "plates_now.bin"), "wb") as f:
+        f.write(struct.pack("<4sI", b"QCPN", len(shapes)))
+        for c, pts in shapes:
+            f.write(struct.pack("<H", codes.index(c)) + line_bytes(pts))
+    # OSR ridge, OTF transform, SUB subduction, CRB rift, CTF continental transform, CCB collision, OCB closing sea
+    with open(os.path.join(DATA, "plate_steps.csv"), "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow("lon1 lat1 lon2 lat2 plates type speed azimuth height age".split())
+        for q in json.loads(get(BIRD + "steps.json"))["features"]:
+            p = q["properties"]
+            w.writerow([p["STARTLONG"], p["STARTLAT"], p["FINALLONG"], p["FINALLAT"], p["PLATEBOUND"], p["STEPCLASS"],
+                        p["VELOCITYLE"], p["VELOCITYAZ"], int(p["ELEVATION"]), int(p["SEAFLOORAG"])])
+    print("plates of today", len(codes), flush=True)
+
+
+def quakes():
+    """Large earthquakes and volcanoes. They mark the plate borders."""
+    text = get("https://earthquake.usgs.gov/fdsnws/event/1/query?format=csv&starttime=1900-01-01"
+               "&minmagnitude=6.5&orderby=time-asc").decode()
+    with open(os.path.join(DATA, "earthquakes.csv"), "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow("jd lon lat depth mag".split())
+        for r in csv.DictReader(io.StringIO(text)):
+            y, m, d = int(r["time"][:4]), int(r["time"][5:7]), int(r["time"][8:10])
+            hour = int(r["time"][11:13]) + int(r["time"][14:16])/60
+            a = (14 - m)//12  # calendar date to Julian date (Fliegel and Van Flandern)
+            jdn = d + (153*(m + 12*a - 3) + 2)//5 + 365*(y + 4800 - a) + (y + 4800 - a)//4 - (y + 4800 - a)//100 \
+                + (y + 4800 - a)//400 - 32045
+            w.writerow([f"{jdn - .5 + hour/24:.3f}", f"{float(r['longitude']):.2f}", f"{float(r['latitude']):.2f}",
+                        round(float(r["depth"] or 0)), r["mag"]])
+    api, items, page, pages = "https://www.ngdc.noaa.gov/hazel/hazard-service/api/v1/volcanolocs?page=", [], 1, 1
+    while page <= pages:  # the server gives 200 volcanoes for each page
+        q = json.loads(get(api + str(page)))
+        items += q["items"]
+        page, pages = page + 1, q["totalPages"]
+    with open(os.path.join(DATA, "volcanoes.csv"), "w", newline="", encoding="utf8") as f:
+        w = csv.writer(f)
+        w.writerow("name type lon lat height".split())
+        for r in items:
+            if r.get("latitude") is not None and r.get("longitude") is not None:
+                w.writerow([r["name"].replace(",", ""), r.get("morphology") or "", r["longitude"], r["latitude"],
+                            r.get("elevation") or 0])
+    print("volcanoes", len(items), flush=True)
+
+
+def tectonics():
+    plate_history()
+    plates_now()
+    quakes()
+    plate_borders()
+
+
 if __name__ == "__main__":
     os.makedirs(TEX, exist_ok=True)
     os.makedirs(DATA, exist_ok=True)
     parts = {"planets": planets, "moons": moons, "small": small, "stars": stars, "atoms": atoms, "textures": textures,
-             "maps": maps}
+             "maps": maps, "tectonics": tectonics}
     for part in (sys.argv[1:] or parts):
         parts[part]()

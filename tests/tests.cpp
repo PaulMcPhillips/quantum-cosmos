@@ -7,6 +7,8 @@
 #include "../src/core/life.h"
 #include "../src/core/solar.h"
 #include "../src/core/tdse.h"
+#include "../src/core/tectonics.h"
+#include <algorithm>
 #include <thread>
 #include <chrono>
 #include <cstdio>
@@ -554,6 +556,223 @@ static void accretion() {
     check("Bodies merge", a.s.p.size() < 360, double(a.s.p.size()));
 }
 
+// Plate tectonics, part 1: the measured plates of today and the published motion of the past.
+static void plates() {
+    CubeGrid g(48);
+    double sum = 0, large = 0, small = 9;
+    int own = 0, pairs = 0;
+    for (int c = 0; c < g.cells; ++c) {
+        sum += g.area[c];
+        large = std::max(large, double(g.area[c]));
+        small = std::min(small, double(g.area[c]));
+        own += g.at(g.centre[c]) == c;
+        for (int d : g.next[c]) pairs += std::count(g.next[d].begin(), g.next[d].end(), c) == 1;
+    }
+    near("Grid on the sphere: total area", sum, 4 * k::pi, 1e-5);
+    check("  largest cell / smallest cell", large / small < 1.45, large / small);
+    check("  each cell finds itself, and neighbours know each other", own == g.cells && pairs == 4 * g.cells);
+
+    PlatesNow now;
+    bool ok = now.load(dataDir());
+    check("Load the plates of today", ok, double(now.plates.size()));
+    // Each border step of the PB2002 file has a measured speed and direction.
+    std::vector<double> error, angle;
+    for (auto &s : now.steps) {
+        int a = -1, b = -1;
+        for (size_t i = 0; i < now.plates.size(); ++i) {
+            if (now.plates[i].code == s.plates.substr(0, 2)) a = int(i);
+            if (now.plates[i].code == s.plates.substr(3, 2)) b = int(i);
+        }
+        if (a < 0 || b < 0 || s.speed < 5) continue;
+        dvec3 p = glm::normalize(dvec3(s.a) + dvec3(s.b)), v = now.velocity(a, p) - now.velocity(b, p);
+        error.push_back(std::abs(glm::length(v) - s.speed));
+        dvec3 east = glm::normalize(glm::cross(dvec3(0, 0, 1), p)), north = glm::cross(p, east);
+        double turn =
+            std::remainder(std::atan2(glm::dot(v, east), glm::dot(v, north)) * 180 / k::pi - s.azimuth, 360);
+        angle.push_back(std::abs(turn));
+    }
+    std::sort(error.begin(), error.end());
+    std::sort(angle.begin(), angle.end());
+    check("Speed at the borders against PB2002: median error (mm/year)", error[error.size() / 2] < .2,
+          error[error.size() / 2]);
+    check("  error of 95 % of the borders (mm/year)", error[error.size() * 95 / 100] < 1.5,
+          error[error.size() * 95 / 100]);
+    check("  direction: median error (degrees)", angle[angle.size() / 2] < 1, angle[angle.size() / 2]);
+    dvec3 net(0);
+    double cover = 0;
+    for (int c = 0; c < g.cells; ++c) {
+        int p = now.plateAt(g.centre[c]);
+        if (p < 0) continue;
+        cover += g.area[c];
+        net += glm::cross(dvec3(g.centre[c]), glm::cross(now.plates[p].spin, dvec3(g.centre[c]))) *
+               double(g.area[c]);
+    }
+    check("The plates cover the complete Earth", cover / (4 * k::pi) > .999, cover / (4 * k::pi));
+    check("All plates together do not turn (degrees/Ma)", glm::length(net) * 180 / k::pi < .02,
+          glm::length(net) * 180 / k::pi);
+    for (auto &p : now.plates)
+        if (p.code == "PA") // NNR-MORVEL56 (Argus and others, 2011) gives 0.651 degrees per million years
+            near("Speed of the Pacific plate (degrees/Ma)", glm::length(p.spin) * 180 / k::pi, .651, .05);
+
+    PlateHistory past;
+    ok = past.load(dataDir());
+    check("Load the plates of the last 1000 million years", ok, double(past.shapes.size()));
+    // The GPlates service calculated the old positions of ten cities with the same model.
+    double worst = 0;
+    int count = 0;
+    for (auto &r : readCsv(dataDir() + "/plates_check.csv")) {
+        dvec3 today = onGlobe(std::stod(r[1]), std::stod(r[2])),
+              old = onGlobe(std::stod(r[4]), std::stod(r[5]));
+        int i = past.shapeAt(today, 0);
+        if (i < 0) continue;
+        dvec3 p = past.rotation(past.shapes[i].plate, std::stod(r[3])) * today;
+        worst = std::max(worst, std::acos(std::min(1., glm::dot(p, old))) * 6371);
+        ++count;
+    }
+    check("Old positions of cities against GPlates: worst error (km)", worst < 5 && count > 60, worst);
+    // India moved very fast to Asia. Papers give 150 to 200 mm per year for the time 65 million years ago.
+    int india = past.index(501), asia = past.index(301);
+    auto place = [&](double age) {
+        return glm::inverse(past.rotation(asia, age)) * (past.rotation(india, age) * onGlobe(78, 20));
+    };
+    double fast = 0;
+    for (double t = 40; t < 80; t += 5)
+        fast = std::max(fast, std::acos(glm::dot(place(t), place(t + 5))) * 6371 / 5);
+    check("India moved to Asia with up to 150-200 mm/year", fast > 130 && fast < 210, fast);
+    CubeGrid coarse(20);
+    double land[3] = {}, all[3] = {};
+    const double ages[3] = {0, 100, 250};
+    for (int k_ = 0; k_ < 3; ++k_)
+        for (int c = 0; c < coarse.cells; ++c)
+            if (int i = past.shapeAt(coarse.centre[c], ages[k_]); i >= 0) {
+                all[k_] += coarse.area[c] / (4 * k::pi);
+                land[k_] += past.shapes[i].land * coarse.area[c] / (4 * k::pi);
+            }
+    check("The shapes cover the Earth of today", all[0] > .995, all[0]);
+    // Today the edges of the continents are long and thin. In the past they were not yet stretched, thus the
+    // shapes overlap a little.
+    near("Continents keep their area for 100 million years", land[1], land[0], .12);
+    near("  and for 250 million years", land[2], land[0], .20);
+    check("Most sea floor of 250 million years ago does not exist now", all[2] - land[2] < .02,
+          all[2] - land[2]);
+    // Cut all outlines into triangles. The triangles must have the area of the outline.
+    double error2 = 0, total2 = 0;
+    for (size_t i = 0; i < past.shapes.size(); i += 5) {
+        auto &ring = past.shapes[i].ring;
+        double outline = 0, parts = 0;
+        dvec3 c = past.shapes[i].centre;
+        auto solid = [](dvec3 a, dvec3 b, dvec3 d) { // solid angle of a triangle (Van Oosterom and Strackee)
+            return 2 * std::atan2(glm::dot(a, glm::cross(b, d)),
+                                  1 + glm::dot(a, b) + glm::dot(b, d) + glm::dot(d, a));
+        };
+        for (size_t j = 0; j < ring.size(); ++j) outline += solid(c, ring[j], ring[(j + 1) % ring.size()]);
+        auto t = triangulate(ring);
+        for (size_t j = 0; j + 2 < t.size(); j += 3)
+            parts += std::abs(solid(ring[t[j]], ring[t[j + 1]], ring[t[j + 2]]));
+        error2 += std::abs(parts - std::abs(outline));
+        total2 += std::abs(outline);
+    }
+    check("Triangles have the area of the outlines (relative error)", error2 / total2 < .002,
+          error2 / total2);
+}
+
+// Plate tectonics, part 2: the force model.
+static void drift() {
+    near("Depth of new sea floor (m)", oceanDepth(0), 2600, 1e-9);
+    near("Depth of sea floor with an age of 150 Ma (m)", oceanDepth(150), 5613, .01);
+    near("Crust thickness of a plain with 800 m (km)", landHeight(landThickness(800)), 800, 1e-6);
+    check("Tibet: a height of 5 km needs a crust of 65-75 km",
+          landThickness(5000) > 65 && landThickness(5000) < 75, landThickness(5000));
+    // Heat flow (W/m2), temperature of surface and mantle, mantle depth, gravity, water. Only the Earth has a
+    // thin and wet shell that can break into plates.
+    auto earth = plateBudget(.087, 288, 1600, 2890, 9.81, 1),
+         venus = plateBudget(.031, 737, 1700, 2900, 8.87, 0),
+         mars = plateBudget(.019, 210, 1500, 1700, 3.71, .1),
+         moon = plateBudget(.012, 250, 1350, 1200, 1.62, 0),
+         mercury = plateBudget(.025, 440, 1650, 400, 3.7, 0);
+    check("Earth: slab pull is stronger than the friction", earth.ratio > 1, earth.ratio);
+    check("Venus, Mars, Moon and Mercury: one solid shell",
+          std::max({venus.ratio, mars.ratio, moon.ratio, mercury.ratio}) < 1,
+          std::max({venus.ratio, mars.ratio, moon.ratio, mercury.ratio}));
+
+    PlatesNow now;
+    PlateHistory past;
+    EarthHeights heights;
+    if (!now.load(dataDir()) || !past.load(dataDir()) || !heights.load(dataDir())) {
+        check("Load the data", false);
+        return;
+    }
+    auto g = std::make_shared<CubeGrid>(64);
+    EarthStart s = earthToday(*g, now, past, heights);
+    PlateWorld::Settings set;
+    set.earth = true;
+    PlateWorld w(g, set, s.cells, s.spins, 1, s.slabs);
+    // Compare the calculated motion with the measured motion for all plates with more than 2 million km2.
+    dvec3 net(0);
+    double both = 0, a2 = 0, b2 = 0;
+    for (int c = 0; c < g->cells; ++c) {
+        dvec3 p = g->centre[c];
+        net += glm::cross(p, glm::cross(w.spin[w.crust[w.top[c]].plate], p)) * double(g->area[c]) * 3. /
+               (8 * k::pi);
+    }
+    for (int c = 0; c < g->cells; ++c) {
+        int k_ = w.crust[w.top[c]].plate;
+        if (now.plates[k_].area < .004) continue;
+        dvec3 p = g->centre[c], v = glm::cross(w.spin[k_] - net, p) * 6371., m = now.velocity(k_, p);
+        both += glm::dot(v, m) * g->area[c];
+        a2 += glm::dot(v, v) * g->area[c];
+        b2 += glm::dot(m, m) * g->area[c];
+    }
+    check("Forces against measured plate motion: correlation", both / std::sqrt(a2 * b2) > .93,
+          both / std::sqrt(a2 * b2));
+    near("  mean speed (mm/year)", std::sqrt(a2 / 12.566), std::sqrt(b2 / 12.566), .15);
+    // 100 million years into the future.
+    double v0 = w.landVolume(), made = 0, lost = 0, slow = 1e9, quick = 0;
+    int n = 0, few = 99;
+    for (; w.time < 100; ++n) {
+        w.step(.5);
+        made += w.created;
+        lost += w.consumed;
+        double v = 0;
+        if (n % 20 == 0) {
+            for (int c = 0; c < g->cells; ++c)
+                if (w.top[c] >= 0)
+                    v += glm::length(glm::cross(w.spin[w.crust[w.top[c]].plate], dvec3(g->centre[c]))) *
+                         6371 * g->area[c] / 12.566;
+            slow = std::min(slow, v);
+            quick = std::max(quick, v);
+            few = std::min(few, w.plates());
+        }
+    }
+    near("100 Ma later: volume of the continents", w.landVolume() + 0., v0, 2e-3);
+    check("  new sea floor in km2 per year (Earth: 3.4)", made / n > 1.7 && made / n < 5, made / n);
+    near("  sea floor in trenches / new sea floor", lost / made, 1, .15);
+    check("  mean speed of the plates stays between 20 and 90 mm/year", slow > 20 && quick < 90, quick);
+    check("  smallest number of plates", few >= 5, few);
+    double age = 0, sea = 0, top = 0;
+    int empty = 0;
+    for (int c = 0; c < g->cells; ++c) {
+        if (w.top[c] < 0) {
+            ++empty;
+            continue;
+        }
+        auto &q = w.crust[w.top[c]];
+        top = std::max(top, w.heightOf(q));
+        if (!w.isLand(q)) age += (w.time - q.born) * g->area[c], sea += g->area[c];
+    }
+    check("  no gaps in the crust", empty == 0, empty);
+    check("  mean age of the sea floor in Ma (Earth: 64)", age / sea > 40 && age / sea < 100, age / sea);
+    check("  highest area in m (Tibet: 5000)", top > 2500 && top < 7000, top);
+    // The same seed gives the same future, and another seed gives another future.
+    auto run = [&](uint64_t seed) {
+        PlateWorld q(g, set, s.cells, s.spins, seed, s.slabs);
+        while (q.time < 60) q.step(1);
+        return q.frame().id;
+    };
+    auto first = run(5);
+    check("Same seed: same future. Other seed: other future", first == run(5) && first != run(6));
+}
+
 // Runs the group with the given name, or all groups.
 int main(int argc, char **argv) {
     std::pair<const char *, void (*)()> g[] = {{"orbits", orbits},       {"relativity", relativity},
@@ -564,7 +783,8 @@ int main(int argc, char **argv) {
                                                {"galaxy", galaxy},       {"chemistry", chemistry},
                                                {"reactions", reactions}, {"soup", soup},
                                                {"life", life},           {"lipids", lipids},
-                                               {"accretion", accretion}};
+                                               {"accretion", accretion}, {"plates", plates},
+                                               {"drift", drift}};
     for (auto &[n, f] : g)
         if (argc < 2 || !strcmp(argv[1], n)) {
             printf("--- %s\n", n);
