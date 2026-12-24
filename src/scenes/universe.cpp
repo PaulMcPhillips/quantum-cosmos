@@ -26,8 +26,9 @@ public:
     // Buffers on the GPU: asteroids and the sample stars of the galaxy model.
     Mesh astM{48, {{4, 0}, {4, 16}, {4, 32}}, 0}, galM{48, {{4, 0}, {4, 16}, {4, 32}}, 0};
     GLuint vao = 0;
-    // Bodies 0 to 13 come from the JPL file. The objects of the user start at number 14.
+    // The first `known` bodies come from the JPL file. The objects of the user are after them.
     std::vector<Body> bodies;
+    int known = 0;
     std::vector<CustomBody> custom;
     std::vector<Moon> moons;
     std::vector<SmallBody> asteroids, comets;
@@ -52,6 +53,7 @@ public:
     Focus focus;
     // The difference between the old and the new target. It becomes smaller, thus the camera glides.
     dvec3 shift{0};
+    double glide = 5; // how fast it becomes smaller, 1/s
     double starBright = 1, galBright = 1, arms = 1, sizeBoost = 1, fillLight = 0;
     bool showClouds = true;
     LightMeter eye;
@@ -82,7 +84,7 @@ public:
     // Loads all data, starts the N-body threads and makes the GPU buffers.
     void start() override {
         std::string d = findPath("data");
-        bodies = loadPlanets(d);
+        bodies = loadPlanets(d, true);
         moons = loadMoons(d, bodies);
         asteroids = loadAsteroids(d);
         comets = loadComets(d);
@@ -95,6 +97,7 @@ public:
                       {"Venus", 324858, {1.08e8, 0, 0}, {0, 35, 0}, 6052},
                       {"Earth", 398600, {1.496e8, 0, 0}, {0, 29.8, 0}, 6378}};
         }
+        known = int(bodies.size());
         custom.clear();
         grav = {};
         sunMass = 1;
@@ -140,7 +143,7 @@ public:
         custom.clear();
         grav = {};
         sunMass = 1;
-        bodies = loadPlanets(findPath("data"));
+        bodies = loadPlanets(findPath("data"), true);
         jd = k::epoch;
         gyr = 0;
         restartEphemeris(true);
@@ -161,8 +164,8 @@ public:
                 if (i < int(old.size()) && eph.mergedInto(i, t) >= 0) {
                     int into = eph.mergedInto(i, t);
                     bodies[into].gm += bodies[i].gm;
-                    if (i >= 14) custom.erase(custom.begin() + (i - 14));
-                    if (i >= 14)
+                    if (i >= known) custom.erase(custom.begin() + (i - known));
+                    if (i >= known)
                         bodies.erase(bodies.begin() + i);
                     else
                         bodies[i].gm = 1e-9, bodies[i].r += dvec3(1e9, 0, 0);
@@ -435,6 +438,8 @@ public:
                        : f.kind == KStar  ? .5 * k::pc_km
                                           : r * 4.2;
         if (jump) cam.setDist(cam.wantDist);
+        // Each flight needs about two seconds, to the Moon and also back from a different star.
+        glide = std::clamp(std::log(glm::length(shift) / (.01 * cam.wantDist) + 1) / 2, 5., 25.);
         if (f.kind == KMoon || f.kind == KAsteroid || (f.kind == KBody && f.index)) {
             dvec3 s = R[0] - position(f);
             cam.yaw = std::atan2(s.y, s.x) + 1.05; // shows the day side and a part of the night side
@@ -519,7 +524,7 @@ public:
         }
         turnCamera();
         late = !eph.sample((jd - k::epoch) * k::day, R, V);
-        shift *= std::exp(-dt * 5);
+        shift *= std::exp(-dt * glide);
         if (glm::length(shift) < cam.dist * 1e-5) shift = dvec3(0);
         cam.target = position(focus) + shift;
         moonPos.resize(moons.size());
@@ -581,7 +586,8 @@ public:
             if (int(i) != moon && moons[i].parent == parent) add(pp + moonPos[i], moons[i].radius);
         if (moon >= 0) add(pp, bodies[bodyIndex(parent)].radius);
         if (nm == "Earth" && bodies.size() > 4) add(R[4], 1737.4);
-        if (nm == "Moon") {
+        // The Earth can put its shadow on the Moon and on Apophis, and it reflects light to them.
+        if (nm == "Moon" || (nm == "Apophis" && glm::distance(pos, R[3]) < 2e6)) {
             add(R[3], 6420);
             pp = R[3];
             parent = "Earth";
@@ -737,9 +743,12 @@ public:
             r.blend(0);
             if (app.ov.labels && !deep) tag(v, R[0], "Sun", IM_COL32(255, 225, 150, 255));
         }
+        if (app.ov.labels && focus.kind == KStar)
+            app.label(v, position(focus), focusName(focus), IM_COL32(220, 230, 245, 240));
         if (app.ov.labels && (starNames || (fromSun > .3 && zoom < .4))) {
             int c = 0;
             for (auto &n : names) {
+                if (focus.kind == KStar && n.index == focus.index) continue; // it has a name already
                 auto &s = sky.stars[n.index];
                 double d = glm::distance(dvec3(s.pos), eyePc),
                        m = s.absMag + 5 * std::log10(std::max(d, 1e-6)) - 5;
@@ -791,7 +800,7 @@ public:
             const BodyInfo *b = infoFor(nm);
             float px = v.pixels(rad, o.d);
             const CustomBody *cb =
-                !m && o.i >= 14 && o.i - 14 < int(custom.size()) ? &custom[o.i - 14] : nullptr;
+                !m && o.i >= known && o.i - known < int(custom.size()) ? &custom[o.i - known] : nullptr;
             bool star = nm == "Sun" ||
                         (cb && (cb->luminosity > 1e23 || cb->kind.find("star") != std::string::npos)),
                  hole = cb && cb->kind == "Black hole";
@@ -825,7 +834,7 @@ public:
             if (clock == Geology) continue;
             bool show = !m ? true : v.pixels(glm::length(moonPos[o.i]), o.d) > 40;
             if (nm == "Moon") show = v.pixels(384400, o.d) > 30;
-            if (!m && o.i >= 11 && o.i <= 13) show = cam.dist < 8 * k::au_km;
+            if (!m && o.i >= 11 && o.i < known) show = cam.dist < 8 * k::au_km;
             if (!m && o.i > 0 && o.i < 5 && cam.dist > 60 * k::au_km) show = false;
             if (show && px < 260 && (m || (o.i && o.i != (focus.kind == KBody ? focus.index : 0))))
                 tag(v, p, nm,
@@ -875,7 +884,11 @@ public:
             }
             auto *b = infoFor(bodies[i].name);
             vec3 c = b ? glm::normalize(b->colour + .15f) * 1.1f : vec3(1, .7f, .3f);
-            float a = i >= 11 && i <= 13 ? .28f : .75f;
+            float a = i >= 11 && int(i) < known ? .28f : .75f;
+            if (bodies[i].name == "Apophis" && glm::distance(R[i], R[3]) < 3e6 && cam.dist < 1e7) {
+                flyby(v, int(i), vec4(c, .9f));
+                continue;
+            }
             double sz = glm::length(R[i] - R[0]);
             if (v.pixels(sz, glm::distance(R[0], v.eye)) < 6) continue;
             double own = glm::distance(R[i], v.eye);
@@ -911,6 +924,24 @@ public:
             dvec3 w, h = smallBodyPosition(asteroids[focus.index], jd, &w);
             orbitLine(app, v, R[0], bodies[0].gm, h * k::au_km, w * (k::au_km / 86400), {.9f, .75f, .5f, .8f},
                       1.5f);
+        }
+    }
+
+    // The path of a body that passes the Earth. The gravity of the Earth bends it, thus an ellipse around the
+    // Sun is not correct here. The line shows the calculated places in the 12 hours before and after the
+    // present time, as an observer on the Earth sees them.
+    void flyby(const View &v, int body, vec4 colour) {
+        std::vector<dvec3> r, w;
+        vec3 last;
+        const int half = 144;
+        for (int s = -half; s <= half; ++s) {
+            // One place for each 5 minutes. The calculation can still be on its way to this date.
+            if (!eph.sample((jd - k::epoch + s / 288.) * k::day, r, w)) return;
+            const vec3 x = v.rel(R[3] + r[body] - r[3]);
+            vec4 c = colour;
+            c.a *= (s > 0 ? .4f : 1.f) * (1 - std::abs(s) / float(half)); // the future is weaker
+            if (s > -half) app.r.line(last, x, c, c, 1.8f);
+            last = x;
         }
     }
 
@@ -1205,7 +1236,7 @@ public:
                                   : (number(cd / k::pc_km * 3.26156, 4) + " light years").c_str());
         ui::title(app, "Go to");
         ImGui::SetNextItemWidth(-1);
-        if (ImGui::InputTextWithHint("##find", "Find: planet, moon, star, asteroid...", search, 64,
+        if (ImGui::InputTextWithHint("##Find", "Find: planet, moon, star, asteroid...", search, 64,
                                      ImGuiInputTextFlags_EnterReturnsTrue))
             focusByName(search);
         int c = 0;
@@ -1214,13 +1245,13 @@ public:
             if (c++ % 4) ImGui::SameLine();
             if (ImGui::Button(n, {68, 0})) focusByName(n);
         }
-        if (ImGui::BeginCombo("##moons", "Moons")) {
+        if (ImGui::BeginCombo("##Moons", "Moons")) {
             for (size_t i = 0; i < moons.size(); ++i)
                 if (ImGui::Selectable((moons[i].name + " (" + moons[i].parent + ")").c_str()))
                     setFocus({KMoon, int(i)});
             ImGui::EndCombo();
         }
-        if (ImGui::BeginCombo("##comets", "Comets")) {
+        if (ImGui::BeginCombo("##Comets", "Comets")) {
             for (size_t i = 0; i < comets.size(); ++i)
                 if (ImGui::Selectable(comets[i].name.c_str())) setFocus({KComet, int(i)});
             ImGui::EndCombo();
@@ -1248,19 +1279,22 @@ public:
         if (clock == Calendar) {
             ui::title(app, "Date");
             ImGui::SetNextItemWidth(130);
-            ImGui::InputText("##d", dateText, 32);
+            ImGui::InputText("##Date", dateText, 32);
             ImGui::SameLine();
             if (ImGui::Button("Go to date")) {
                 int y, m, d;
                 if (sscanf(dateText, "%d-%d-%d", &y, &m, &d) == 3) seek(julianDate(y, m, d + .4167));
             }
-            if (ImGui::BeginCombo("##ev", "Special events")) {
+            if (ImGui::BeginCombo("##Special events", "Special events")) {
+                // The name, the date in Universal Time, the object in the centre and its distance in km. Some
+                // events start with a running clock.
                 struct {
                     const char *n;
                     int y, m;
                     double d;
                     const char *f;
                     double dist;
+                    bool run = false;
                 } ev[] = {{"Solar eclipse, 2 August 2027", 2027, 8, 2.4215, "Earth", 26000},
                           {"Solar eclipse, 12 August 2026", 2026, 8, 12.74, "Earth", 26000},
                           {"Halley's comet, 1986", 1986, 2, 20, "1P/Halley", 6e7},
@@ -1268,12 +1302,13 @@ public:
                           {"Comet Hale-Bopp, 1997", 1997, 4, 1, "C/1995 O1", 1e8},
                           {"Planets on one side, 10 March 1982", 1982, 3, 10, "Sun", 1.2e10},
                           {"Apollo 11 on the Moon, 1969", 1969, 7, 20.845, "Moon", 9000},
-                          {"Apophis near miss, 13 April 2029", 2029, 4, 13.9, "Earth", 120000}};
+                          {"Apophis near miss, 13 April 2029", 2029, 4, 13.78, "Earth", 150000, true}};
 
                 for (auto &e : ev)
                     if (ImGui::Selectable(e.n)) {
                         jd = julianDate(e.y, e.m, e.d);
-                        playing = false;
+                        playing = e.run;
+                        if (e.run) rate = .015;
                         focusByName(e.f);
                         cam.wantDist = e.dist;
                         dvec3 s = R[0] - position(focus);
@@ -1291,15 +1326,11 @@ public:
             ch = true;
         }
         if (ImGui::Checkbox("General relativity", &grav.relativity)) ch = true;
-        if (ch) {
-            double g = bodies[0].gm;
-            restartEphemeris();
-            (void)g;
-        }
+        if (ch) restartEphemeris();
         if (!custom.empty())
             for (size_t i = 0; i < custom.size(); ++i) {
                 ImGui::PushID(int(i));
-                if (ImGui::Button(custom[i].name.c_str())) setFocus({KBody, int(14 + i)});
+                if (ImGui::Button(custom[i].name.c_str())) setFocus({KBody, int(known + i)});
                 ImGui::SameLine();
                 if (ImGui::Button("Remove")) {
                     setFocus({KBody, 0});
@@ -1309,7 +1340,7 @@ public:
                         bodies[j].r = R[j];
                         bodies[j].v = V[j];
                     }
-                    bodies.erase(bodies.begin() + 14 + i);
+                    bodies.erase(bodies.begin() + known + i);
                     custom.erase(custom.begin() + i);
                     restartEphemeris2();
                     ImGui::PopID();
@@ -1330,7 +1361,7 @@ public:
         ui::slide("Light on the night side", &fillLight, 0, .3, "%.2f");
         ImGui::Checkbox("Clouds and haze", &showClouds);
         ImGui::SetItemTooltip("Switch it off to see the ground of Venus and Titan (radar and infrared maps)");
-        ImGui::Checkbox("Milky Way", &showGalaxy);
+        ImGui::Checkbox("Glow of the Milky Way", &showGalaxy);
         ui::slide("Milky Way brightness", &galBright, .1, 5, "%.2f", true);
         ui::slide("Spiral arms", &arms, 0, 1, "%.2f");
         if (deep) {

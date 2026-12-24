@@ -41,6 +41,7 @@ const SurfaceMap *surfaceMap(const std::string &name) {
         {"Deimos", "", "", .068f, .5f, vec3(1), 0},
         {"Pallas", "", "", .155f, .5f, vec3(1), 0},
         {"Vesta", "", "", .423f, .5f, vec3(1), 0},
+        {"Apophis", "", "", .3f, .5f, vec3(1), 0},
     };
     for (auto &m : t)
         if (name == m.name) return &m;
@@ -76,9 +77,11 @@ void realLook(PlanetLook &p, TextureCache &files, const std::string &name, doubl
         p.airDensity = .3f;
     }
     if (!clouds && (name == "Venus" || name == "Titan")) { // the radar and infrared view
-        p.haze = p.airDensity = 0;
-        if (name == "Venus" && close) {
-            p.day = files.get("8k_venus_surface.jpg");
+        // The files load in the background. The clouds stay until the map of the ground is ready.
+        const GLuint ground = name == "Titan" ? p.day : close ? files.get("8k_venus_surface.jpg") : 0;
+        if (ground || !close) p.haze = p.airDensity = 0;
+        if (name == "Venus" && ground) {
+            p.day = ground;
             p.heightMap = files.get("h_venus.png");
             p.relief = float(3 / (radius * 1000));
             p.light = 1;

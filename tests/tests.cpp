@@ -103,8 +103,8 @@ static void relativity() { // Sun and Mercury only: the ellipse must turn by 42.
 }
 
 static void ephemeris() { // Compare with JPL DE441 at dates from 1950 to 2100
-    auto bodies = loadPlanets(dataDir());
-    check("Bodies loaded", bodies.size() == 14, double(bodies.size()));
+    auto bodies = loadPlanets(dataDir(), true);
+    check("Bodies loaded", bodies.size() == 15, double(bodies.size()));
     Ephemeris e;
     auto t0 = std::chrono::steady_clock::now();
     double lo = (2433282.0 - k::epoch) * k::day, hi = (2488070.0 - k::epoch) * k::day;
@@ -130,6 +130,17 @@ static void ephemeris() { // Compare with JPL DE441 at dates from 1950 to 2100
         double lim = n == "Moon" ? 60000 : n == "Pallas" || n == "Ceres" || n == "Vesta" ? 60000 : 5000;
         check(b, d < lim, d);
     }
+    // The near miss of the asteroid Apophis. JPL Horizons gives 38011.3 km from the centre of the Earth on
+    // 13 April 2029 at 21:46:13 (Julian date 2462240.407092).
+    double nearest = 1e12, when = 0;
+    std::vector<dvec3> p, v;
+    for (double jd = 2462240.2; jd < 2462240.6; jd += 1 / 8640.) {
+        e.sample((jd - k::epoch) * k::day, p, v);
+        if (double d = glm::distance(p[14], p[3]); d < nearest) nearest = d, when = jd;
+    }
+    near("Apophis on 13 April 2029: nearest distance to the Earth, km", nearest, 38011.3, .003);
+    check("  difference in time, seconds", std::abs(when - 2462240.407092) * k::day < 60,
+          (when - 2462240.407092) * k::day);
 }
 
 // Moons, comets and the rotation of the Earth.

@@ -74,9 +74,13 @@ PLANETS = [
     ("Uranus", "7", 5794556.4), ("Neptune", "8", 6836527.10058),
     ("Pluto", "9", 975.5), ("Ceres", "1;", 62.62890),
     ("Pallas", "2;", 13.665878), ("Vesta", "4;", 17.288245),
+    ("Apophis", "99942;", 4.07e-9),  # 340 m wide. It passes the Earth on 13 April 2029.
 ]
 # Extra dates. The unit tests compare the simulation with JPL at these dates.
 CHECK = [2433282.5, 2444239.5, 2451545.0, 2458849.5, 2462502.5, 2469807.5, 2488069.5]
+# Each near miss of a planet makes a small error in the orbit of Apophis much larger. Thus its dates are
+# between two near misses.
+CHECK_APOPHIS = [2461041.5, 2461771.5, 2462137.5]
 
 
 def planets():
@@ -86,7 +90,8 @@ def planets():
         w.writerow("name gm x y z vx vy vz".split())
         c.writerow("name jd x y z".split())
         for name, ident, gm in PLANETS:
-            for r in horizons(ident, "500@0", sorted(CHECK + [EPOCH])):
+            check = CHECK_APOPHIS if name == "Apophis" else CHECK
+            for r in horizons(ident, "500@0", sorted(check + [EPOCH])):
                 if r[0] == EPOCH:
                     w.writerow([name, gm, *r[1:]])
                 else:

@@ -22,7 +22,9 @@ const BodyInfo *infoFor(const std::string &name);
 dmat3 bodyRotation(const BodyInfo &b, double jd);
 dvec3 equatorialToEcliptic(dvec3 v);
 
-std::vector<Body> loadPlanets(const std::string &folder); // Sun, planets, Moon, Pluto, large asteroids
+// The Sun, planets, Moon, Pluto and the large asteroids. The small asteroid Apophis is the last one, and it
+// is only in the list if the caller asks for it.
+std::vector<Body> loadPlanets(const std::string &folder, bool apophis = false);
 
 struct Moon {
     std::string name, parent;

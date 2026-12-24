@@ -246,6 +246,28 @@ const std::vector<BodyInfo> &bodyInfo() {
          1617.3329428, 0,       0,          0,
          170,          .42,     "",         {.62, .58, .52},
          {0, 0, 0},    0,       0,          "The brightest asteroid. The Dawn spacecraft visited it."},
+        // Radius: Brozovic and others (2018). It turns slowly and also tumbles.
+        {"Apophis",
+         "Sun",
+         "Asteroid",
+         .17,
+         .2,
+         90,
+         -60,
+         0,
+         -282.7,
+         0,
+         0,
+         0,
+         280,
+         .3,
+         "",
+         {.56, .50, .43},
+         {0, 0, 0},
+         0,
+         0,
+         "On 13 April 2029 it passes the Earth nearer than the geostationary satellites. This changes its "
+         "orbit. Thus its position after 2029 is not accurate."},
         {"Phobos",  "Mars", "Moon", 11.08,
          .15,       0,      0,      0,
          0,         0,      0,      0,
@@ -403,9 +425,10 @@ static double N(const std::string &s) {
 }
 
 // Reads the start states from NASA JPL Horizons (km, km/s, ecliptic J2000).
-std::vector<Body> loadPlanets(const std::string &f) {
+std::vector<Body> loadPlanets(const std::string &f, bool apophis) {
     std::vector<Body> v;
     for (auto &r : readCsv(f + "/planets.csv")) {
+        if (r[0] == "Apophis" && !apophis) continue;
         Body b;
         b.name = r[0];
         b.gm = N(r[1]);
