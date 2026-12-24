@@ -9,7 +9,9 @@ static vec3 unit(vec3 v) {
 }
 
 // Any direction at a right angle to n
-static vec3 beside(vec3 n) { return unit(glm::cross(n, std::abs(n.z) < .8f ? vec3(0, 0, 1) : vec3(1, 0, 0))); }
+static vec3 beside(vec3 n) {
+    return unit(glm::cross(n, std::abs(n.z) < .8f ? vec3(0, 0, 1) : vec3(1, 0, 0)));
+}
 
 void Tissue::ball(int n, uint64_t seed) {
     s = {};
@@ -56,7 +58,8 @@ void Tissue::sheet(int n, uint64_t seed) {
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) { // a pattern of hexagons, as in a honeycomb
             Cell c;
-            c.pos = vec3((x + .5f * (y & 1) - w * .5f) * rest, (y - h * .5f) * rest * .866f, float(g.normal()) * .05f);
+            c.pos = vec3((x + .5f * (y & 1) - w * .5f) * rest, (y - h * .5f) * rest * .866f,
+                         float(g.normal()) * .05f);
             c.p = vec3(0, 0, 1);
             c.q = vec3(0, 1, 0);
             c.id = s.ids++;
@@ -114,7 +117,8 @@ void Tissue::neighbours() {
                                 const int j = order[k];
                                 if (j == i) continue;
                                 const vec3 d = s.cell[j].pos - s.cell[i].pos;
-                                const float m = (s.cell[i].size + s.cell[j].size) * .5f, r = glm::length(d) / m;
+                                const float m = (s.cell[i].size + s.cell[j].size) * .5f,
+                                            r = glm::length(d) / m;
                                 if (r < 3.4f) near_.push_back({r, j});
                             }
                         }
@@ -183,17 +187,22 @@ void Tissue::step(int count) {
                             force[i] += u * (glue * pull / beta - push);
                             continue;
                         }
-                        const float l1 = (x.side + y.side) * .5f, l2 = (x.order + y.order) * .5f, l3 = (x.along + y.along) * .5f;
-                        const float pu = glm::dot(c.p, u), ou = glm::dot(o.p, u), qu = glm::dot(c.q, u), wu = glm::dot(o.q, u);
+                        const float l1 = (x.side + y.side) * .5f, l2 = (x.order + y.order) * .5f,
+                                    l3 = (x.along + y.along) * .5f;
+                        const float pu = glm::dot(c.p, u), ou = glm::dot(o.p, u), qu = glm::dot(c.q, u),
+                                    wu = glm::dot(o.q, u);
                         const vec3 nj = glm::cross(o.p, o.q);
                         // If the outer sides point in opposite directions, the second arrow has no meaning.
-                        const float S1 = glm::dot(c.p, o.p) - pu * ou, S2 = glm::dot(ni, nj), S3 = glm::dot(c.q, o.q) - qu * wu;
-                        // A narrow outer side: the energy is low when the arrow p leans to the neighbour. A sheet of
-                        // these cells bends, and its outer side becomes the inner side of the fold.
+                        const float S1 = glm::dot(c.p, o.p) - pu * ou, S2 = glm::dot(ni, nj),
+                                    S3 = glm::dot(c.q, o.q) - qu * wu;
+                        // A narrow outer side: the energy is low when the arrow p leans to the neighbour. A
+                        // sheet of these cells bends, and its outer side becomes the inner side of the fold.
                         const float lean = x.bend * pu - y.bend * ou;
                         const float S = (l1 * S1 + l2 * S2 + l3 * S3 + lean) * glue;
-                        // V = exp(-r) - S exp(-r / beta). The force is the change of V with the place of cell i.
-                        const vec3 g = x.bend * c.p - y.bend * o.p - l1 * (o.p * pu + c.p * ou) - l3 * (o.q * qu + c.q * wu);
+                        // V = exp(-r) - S exp(-r / beta). The force is the change of V with the place of cell
+                        // i.
+                        const vec3 g = x.bend * c.p - y.bend * o.p - l1 * (o.p * pu + c.p * ou) -
+                                       l3 * (o.q * qu + c.q * wu);
                         force[i] += u * (S * pull / beta - push) - (g - u * glm::dot(u, g)) * (pull / r);
                         turnP[i] += (l1 * (o.p - u * ou) + l2 * glm::cross(c.q, nj) + x.bend * u) * pull;
                         turnQ[i] += (l3 * (o.q - u * wu) + l2 * glm::cross(nj, c.p)) * pull;
@@ -213,14 +222,18 @@ void Tissue::step(int count) {
                     if (pressure > 0 && c.kind == 0) f += c.p * pressure;
                     if (squeeze > 0 && std::abs(c.pos.x) > 12) f.x -= std::copysign(squeeze, c.pos.x);
                     if (skin > 0) {
-                        const float l = std::max(.01f, glm::length(c.pos)), gap = skin - l - (stuck ? 0 : c.size);
+                        const float l = std::max(.01f, glm::length(c.pos)),
+                                    gap = skin - l - (stuck ? 0 : c.size);
                         if (stuck || gap < 0) f += c.pos / l * (gap * .25f);
                     }
                     const float l = glm::length(f);
                     if (l > 1.5f) f *= 1.5f / l;
-                    c.pos += f * (h * c.size) + vec3(float(g.normal()), float(g.normal()), float(g.normal())) * (w * .4f);
-                    c.p = unit(c.p + turnP[i] * h + vec3(float(g.normal()), float(g.normal()), float(g.normal())) * w);
-                    vec3 q = c.q + turnQ[i] * h + vec3(float(g.normal()), float(g.normal()), float(g.normal())) * w;
+                    c.pos += f * (h * c.size) +
+                             vec3(float(g.normal()), float(g.normal()), float(g.normal())) * (w * .4f);
+                    c.p = unit(c.p + turnP[i] * h +
+                               vec3(float(g.normal()), float(g.normal()), float(g.normal())) * w);
+                    vec3 q = c.q + turnQ[i] * h +
+                             vec3(float(g.normal()), float(g.normal()), float(g.normal())) * w;
                     c.q = unit(q - c.p * glm::dot(q, c.p));
                     if (kind[c.kind].growing && c.size < 1) c.size = std::min(1.f, c.size + h * .012f);
                     if (c.kind == 3) c.size -= h * .008f; // a dead cell becomes small. Its neighbours eat it
@@ -229,6 +242,7 @@ void Tissue::step(int count) {
             256);
         s.time += dt;
         ++s.steps;
+        const size_t was = s.cell.size();
         for (size_t i = 0, all = s.cell.size(); i < all && int(s.cell.size()) < most; ++i)
             if (kind[s.cell[i].kind].divide > 0 && s.time >= s.cell[i].next) split(i);
         for (size_t i = s.cell.size(); i-- > 0;)
@@ -236,6 +250,9 @@ void Tissue::step(int count) {
                 s.cell[i] = s.cell.back();
                 s.cell.pop_back();
             }
+        // New cells and dead cells change the numbers of all cells. The lists of neighbours must follow at
+        // once, because the picture uses them after this function.
+        if (s.cell.size() != was) neighbours();
         if (s.steps % 32 == 0) // the picture follows the tissue
             for (auto &c : s.cell) c.pos -= mid;
     }
@@ -250,7 +267,8 @@ void Tissue::split(size_t i) {
         d = c.age == 0 ? vec3(1, 0, 0) : c.age == 1 ? vec3(0, 1, 0) : vec3(0, 0, 1);
     else {
         const float t = float(g.uniform() * 6.283);
-        d = kind[c.kind].plain ? vec3(g.direction()) : unit(c.q * std::cos(t) + glm::cross(c.p, c.q) * std::sin(t));
+        d = kind[c.kind].plain ? vec3(g.direction())
+                               : unit(c.q * std::cos(t) + glm::cross(c.p, c.q) * std::sin(t));
     }
     Cell o = c;
     // Without growth, each daughter has half of the volume.
@@ -267,7 +285,7 @@ void Tissue::split(size_t i) {
     c.next = float(s.time + k.divide * (.92 + .16 * g.uniform()));
     o.next = float(s.time + k.divide * (.92 + .16 * g.uniform()));
     if (c.age <= 3) o.family = c.family | 1 << (3 - c.age); // the families of the first 8 cells
-    s.cell.push_back(o); // the reference c is not valid after this line
+    s.cell.push_back(o);                                    // the reference c is not valid after this line
 }
 
 void Tissue::remove(size_t i) {

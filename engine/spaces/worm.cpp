@@ -4,17 +4,27 @@
 namespace qc {
 const std::vector<WormSpace::Preset> &WormSpace::presets() {
     static const std::vector<Preset> p{
-        {"From one cell to a worm", "Each cell of this embryo follows its measured path. Researchers found every cell of "
-                                    "the worm C. elegans in a microscope. It is the only animal with a complete family "
-                                    "tree: 1332 cells, and the plan is the same in every embryo.", 0},
-        {"The first divisions", "The egg divides into unequal halves. Already the first two cells are different: AB "
-                                "builds the skin and most nerves, P1 builds the gut, the muscles and the germ cells.", 0},
-        {"The kinds of cells appear", "After about four hours, the cells stop dividing. Each one now has its work: skin, "
-                                      "muscle, nerve, gut, throat. The colours show these kinds.", 150},
-        {"Cells that must die", "131 cells of the worm die in a planned way. Their death is part of the plan, not an "
-                                "error. This discovery won the Nobel Prize in 2002.", 180},
-        {"The worm takes its shape", "The ball of cells becomes long and thin. The body coils three times in the egg. "
-                                     "After 14 hours, the young worm hatches.", 330}};
+        {"From one cell to a worm",
+         "Each cell of this embryo follows its measured path. Researchers found every cell of "
+         "the worm C. elegans in a microscope. It is the only animal with a complete family "
+         "tree: 1332 cells, and the plan is the same in every embryo.",
+         0},
+        {"The first divisions",
+         "The egg divides into unequal halves. Already the first two cells are different: AB "
+         "builds the skin and most nerves, P1 builds the gut, the muscles and the germ cells.",
+         0},
+        {"The kinds of cells appear",
+         "After about four hours, the cells stop dividing. Each one now has its work: skin, "
+         "muscle, nerve, gut, throat. The colours show these kinds.",
+         150},
+        {"Cells that must die",
+         "131 cells of the worm die in a planned way. Their death is part of the plan, not an "
+         "error. This discovery won the Nobel Prize in 2002.",
+         180},
+        {"The worm takes its shape",
+         "The ball of cells becomes long and thin. The body coils three times in the egg. "
+         "After 14 hours, the young worm hatches.",
+         330}};
     return p;
 }
 
@@ -43,6 +53,7 @@ void WormSpace::start() {
     cam.pitch = .22;
     cam.setDist(preset == 4 ? 190 : 120);
     shown = -1;
+    autoDist = -1;
     makeBody();
 }
 
@@ -76,7 +87,9 @@ double WormSpace::bodyLength(double minute) const {
 }
 
 // The body keeps its volume: V = pi r^2 L. Thus it becomes thin while it becomes long.
-float WormSpace::bodyRadius(double minute) const { return float(std::sqrt(eggVolume / (k::pi * bodyLength(minute)))); }
+float WormSpace::bodyRadius(double minute) const {
+    return float(std::sqrt(eggVolume / (k::pi * bodyLength(minute))));
+}
 
 // The middle line of the body. In the egg it is a coil with up to three turns. Outside, it is a wave that
 // moves from the head to the tail, and the worm goes forward.
@@ -86,8 +99,8 @@ dvec3 WormSpace::axis(double along, double minute, vec3 *forward) const {
     dvec3 p;
     double dx = 1, dy = 0, dz = 0;
     if (minute < hatch) {
-        // A coil inside the egg. The body must stay in the shell, thus the radius of the coil is the free space
-        // between the shell and the body. The number of turns follows from the length of the body.
+        // A coil inside the egg. The body must stay in the shell, thus the radius of the coil is the free
+        // space between the shell and the body. The number of turns follows from the length of the body.
         const double R = std::max(2.5, 12.2 - bodyRadius(minute));
         const double turns = std::sqrt(std::max(0., L * L - 40 * 40)) / (2 * k::pi * R);
         const double a = (u - .5) * turns * 2 * k::pi;
@@ -150,6 +163,17 @@ void WormSpace::select(int cell) {
 void WormSpace::update(double dt) {
     if (playing) clock = std::min(end_, clock + rate * dt);
     if (clock < measured) embryo.living(clock, live);
+    // The young worm becomes six times as long as the egg. The camera goes back with it, but only while the
+    // user does not move it: `autoDist` holds the last value that this function set.
+    if (clock > measured) {
+        // The young worm crawls away from the shell of the egg. The camera stays at the middle of its body.
+        if (clock > hatch) cam.target = axis(.5, clock);
+        const double need = std::max(34., bodyLength(clock) * 1.15);
+        if (autoDist < 0 || std::abs(cam.wantDist - autoDist) < autoDist * .01) {
+            cam.wantDist = std::clamp(std::max(cam.wantDist, need), cam.minDist, cam.maxDist);
+            autoDist = cam.wantDist;
+        }
+    }
     changesUntil(clock);
 }
 
@@ -171,7 +195,8 @@ void WormSpace::draw(const View &v) {
     r.contrast = 1.14f;
     r.vignette = .45f;
     if (!embryo.ready()) {
-        engine.label(v, dvec3(0), "The data of the worm is missing: python tools/fetch_data.py worm", ink(255, 160, 140));
+        engine.label(v, dvec3(0), "The data of the worm is missing: python tools/fetch_data.py worm",
+                     ink(255, 160, 140));
         return;
     }
     const bool model = clock >= measured;
@@ -182,18 +207,22 @@ void WormSpace::draw(const View &v) {
     const int n = model ? int(body.size()) : int(live.size());
     bodies.resize(n);
     // The cells fill the egg: their radius comes from the volume of the egg and their number.
-    const float R = model ? bodyRadius(clock) * .40f : std::max(1.6f, 13.5f / std::cbrt(float(std::max(1, n))) * 2.1f);
+    const float R =
+        model ? bodyRadius(clock) * .40f : std::max(1.6f, 13.5f / std::cbrt(float(std::max(1, n))) * 2.1f);
     for (int i = 0; i < n; ++i) {
         const int c = model ? bodyOf[i] : live[i];
         const auto &cell = embryo.cell[c];
         const vec3 p = model ? late(i, clock) : embryo.place(c, clock);
         vec3 colour = Embryo::kindColour(cell.kind);
         if (colours == 1) {
-            static const vec3 fam[] = {{.06f, .20f, .58f}, {.60f, .14f, .06f}, {.06f, .40f, .20f}, {.66f, .42f, .05f},
-                                       {.34f, .14f, .56f}, {.05f, .42f, .50f}, {.60f, .14f, .36f}, {.36f, .46f, .10f}};
+            static const vec3 fam[] = {{.06f, .20f, .58f}, {.60f, .14f, .06f}, {.06f, .40f, .20f},
+                                       {.66f, .42f, .05f}, {.34f, .14f, .56f}, {.05f, .42f, .50f},
+                                       {.60f, .14f, .36f}, {.36f, .46f, .10f}};
             colour = fam[cell.family & 7];
         }
-        if (colours == 2) colour = glm::mix(vec3(.70f, .40f, .06f), vec3(.06f, .22f, .56f), std::min(1.f, float(cell.tree.size()) / 11));
+        if (colours == 2)
+            colour = glm::mix(vec3(.70f, .40f, .06f), vec3(.06f, .22f, .56f),
+                              std::min(1.f, float(cell.tree.size()) / 11));
         if (colours == 3) { // the selected cell and all cells that come from it
             bool mine = false;
             for (int k = c; k >= 0; k = embryo.cell[k].mother)
@@ -220,11 +249,12 @@ void WormSpace::draw(const View &v) {
         b.glow = c == selected ? .9f : 0;
         b.flat_ = model ? .35f : 0;
     }
-    // Which cells can touch? A simple grid is not necessary for 600 cells: each cell tests all others that are
-    // near enough. The list of walls then keeps only the nearest ones.
+    // Which cells can touch? A simple grid is not necessary for 600 cells: each cell tests all others that
+    // are near enough. The list of walls then keeps only the nearest ones.
     Cells::makeWalls(bodies, walls, [&](int i, auto f) {
         for (int j = 0; j < n; ++j)
-            if (j != i && glm::distance(bodies[i].pos, bodies[j].pos) < bodies[i].radius + bodies[j].radius) f(j);
+            if (j != i && glm::distance(bodies[i].pos, bodies[j].pos) < bodies[i].radius + bodies[j].radius)
+                f(j);
     });
     CellsLook look;
     const vec3 side = glm::normalize(-v.fwd + v.right * .5f + v.up * .3f);
@@ -239,9 +269,12 @@ void WormSpace::draw(const View &v) {
         for (int i = 0; i <= rings; ++i) {
             const double a = i * 2 * k::pi / rings, b = (i + 1) * 2 * k::pi / rings;
             for (int k = 0; k < 2; ++k) { // two circles: one around x, one around z
-                const dvec3 p = k ? dvec3(26 * std::cos(a), 12.6 * std::sin(a), 0) : dvec3(26 * std::cos(a), 0, 12.6 * std::sin(a));
-                const dvec3 q = k ? dvec3(26 * std::cos(b), 12.6 * std::sin(b), 0) : dvec3(26 * std::cos(b), 0, 12.6 * std::sin(b));
-                r.line(v.rel(p), v.rel(q), {.45f, .62f, .80f, .30f * fade}, {.45f, .62f, .80f, .30f * fade}, 1.6f);
+                const dvec3 p = k ? dvec3(26 * std::cos(a), 12.6 * std::sin(a), 0)
+                                  : dvec3(26 * std::cos(a), 0, 12.6 * std::sin(a));
+                const dvec3 q = k ? dvec3(26 * std::cos(b), 12.6 * std::sin(b), 0)
+                                  : dvec3(26 * std::cos(b), 0, 12.6 * std::sin(b));
+                r.line(v.rel(p), v.rel(q), {.45f, .62f, .80f, .30f * fade}, {.45f, .62f, .80f, .30f * fade},
+                       1.6f);
             }
         }
     }
@@ -308,9 +341,11 @@ bool WormSpace::cancel() {
 
 void WormSpace::describe(Properties &p) {
     p.group("Picture");
-    p.choice("colours", "Colours", colours,
-             {"Kinds of tissue", "The 8 families", "Number of divisions", "The selected cell and its children"});
-    p.number("cut", "Cut", cut, {.least = -.9, .most = 1, .help = "1: closed. 0: open to the middle", .format = "%.2f"});
+    p.choice(
+        "colours", "Colours", colours,
+        {"Kinds of tissue", "The 8 families", "Number of divisions", "The selected cell and its children"});
+    p.number("cut", "Cut", cut,
+             {.least = -.9, .most = 1, .help = "1: closed. 0: open to the middle", .format = "%.2f"});
     p.toggle("shell", "Shell of the egg", shell);
     p.toggle("tracks", "Paths of the cells", tracks);
     p.toggle("follow", "The camera follows the cell", follow);
@@ -318,7 +353,8 @@ void WormSpace::describe(Properties &p) {
     p.fact("stage", "Step", [this] { return stage(); });
     p.measure("cells", "Cells that live", [this] { return double(living()); }, {.format = "%.0f"});
     p.measure("dead", "Cells that died", [this] { return double(dead()); }, {.format = "%.0f"});
-    p.measure("all", "Cells in the family tree", [this] { return double(embryo.cell.size()); }, {.format = "%.0f"});
+    p.measure("all", "Cells in the family tree", [this] { return double(embryo.cell.size()); },
+              {.format = "%.0f"});
     p.measure("length", "Length of the body", [this] { return clock < measured ? 52. : bodyLength(clock); },
               {.unit = "\u00b5m", .format = "%.0f"});
     p.measure("width", "Width of the body", [this] { return clock < measured ? 25. : 2 * bodyRadius(clock); },
@@ -332,12 +368,14 @@ void WormSpace::describe(Properties &p) {
     p.fact("kind", "Kind", [this] {
         return selected < 0 ? std::string("-") : std::string(Embryo::kindName(embryo.cell[selected].kind));
     });
-    p.fact("work", "Work in the worm", [this] { return selected < 0 ? std::string("-") : embryo.cell[selected].text; });
+    p.fact("work", "Work in the worm",
+           [this] { return selected < 0 ? std::string("-") : embryo.cell[selected].text; });
     p.fact("family", "Divisions from the egg", [this] {
         if (selected < 0) return std::string("-");
         int n = 0;
         for (int k = selected; embryo.cell[k].mother >= 0; k = embryo.cell[k].mother) ++n;
-        return std::to_string(n + 1) + ", " + std::to_string(embryo.cell[selected].child.size()) + " daughters";
+        return std::to_string(n + 1) + ", " + std::to_string(embryo.cell[selected].child.size()) +
+               " daughters";
     });
     p.action("mother", "Go to the mother cell", [this] {
         if (selected >= 0 && embryo.cell[selected].mother >= 0) select(embryo.cell[selected].mother);

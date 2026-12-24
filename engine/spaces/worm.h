@@ -102,6 +102,7 @@ private:
     std::unique_ptr<Cells> painter;
     std::vector<CellBody> bodies;
     std::vector<vec4> walls;
-    double shown = -1; // the minute of the list `live`
+    double shown = -1;    // the minute of the list `live`
+    double autoDist = -1; // the camera distance that the scene set itself, or -1
 };
 } // namespace qc
