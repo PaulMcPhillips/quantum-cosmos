@@ -559,11 +559,19 @@ static void life() {
     Membrane m;
     m.reset(1, 512);
     m.step(4000);
-    near("Membrane temperature, epsilon/k", m.temperature(), m.kT, .06);
+    // The heat moves the lipids all the time, thus the values at one moment change from run to run. The mean
+    // of eight moments is much more reliable.
+    double heat = 0, order = 0;
+    for (int i = 0; i < 8; ++i) {
+        m.step(250);
+        heat += m.temperature() / 8;
+        order += m.order() / 8;
+    }
+    near("Membrane temperature, epsilon/k", heat, m.kT, .06);
     int big;
     m.clusters(&big);
     check("The flat membrane stays together", big > 480, big);
-    check("The lipids stay parallel", m.order() > .5, m.order());
+    check("The lipids stay parallel", order > .5, order);
     m.reset(3, 900); // two vesicles
     m.step(1200);
     m.clusters(&big);
