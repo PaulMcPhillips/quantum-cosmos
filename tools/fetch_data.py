@@ -2,7 +2,9 @@
 
 Only the Python standard library is necessary. Run it from the project folder:
     python tools/fetch_data.py            (all data)
-    python tools/fetch_data.py planets    (one part: planets moons small stars atoms textures)
+    python tools/fetch_data.py planets    (one part: planets moons small stars atoms textures maps)
+
+The part "maps" downloads 1.6 GB and needs the program "maptool". Thus build the project first.
 
 Sources
     JPL Horizons         positions and velocities of the Sun, planets and moons (DE441)
@@ -11,8 +13,13 @@ Sources
     PubChem              periodic table
     IAEA AME2020         measured masses of all known nuclei
     Solar System Scope   planet textures (CC BY 4.0)
+    NASA PDS             heights of the Moon (LRO LOLA) and Mars (MGS MOLA) (public domain)
+    USGS Astrogeology    heights of Mercury and Venus, maps of the large moons (public domain)
+    NOAA ETOPO1          heights of the Earth and its sea floor (public domain)
+    NASA/JPL/SSI/LPI     maps of the moons of Saturn, Triton, Pluto and Charon (public domain)
 """
-import csv, json, math, os, struct, sys, time, urllib.parse, urllib.request
+import concurrent.futures, csv, json, math, os, shutil, struct, subprocess, sys, tempfile, time
+import urllib.parse, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
@@ -208,7 +215,8 @@ def atoms():
 
 
 TEXTURES = ["8k_sun", "8k_mercury", "4k_venus_atmosphere", "8k_earth_daymap", "8k_earth_nightmap", "8k_earth_clouds",
-            "8k_moon", "8k_mars", "8k_jupiter", "8k_saturn", "2k_uranus", "2k_neptune", "4k_ceres_fictional", "8k_saturn_ring_alpha"]
+            "8k_moon", "8k_mars", "8k_jupiter", "8k_saturn", "2k_uranus", "2k_neptune", "4k_ceres_fictional", "8k_saturn_ring_alpha",
+            "8k_venus_surface"]
 
 
 def textures():
@@ -228,9 +236,76 @@ def textures():
         one(name)
 
 
+PDS = "https://pds-geosciences.wustl.edu/"
+USGS = "https://planetarymaps.usgs.gov/mosaic/"
+JPL = "https://d2pn8kiwq2w21t.cloudfront.net/original_images/jpegPIA"
+ETOPO = ("https://coastwatch.pfeg.noaa.gov/erddap/griddap/etopo180.nc?altitude"
+         "%5B(-90.0):4:(90.0)%5D%5B(-180.0):4:(180.0)%5D")
+# file, width, address, options for maptool (see the start of tools/maptool.cpp)
+MAPS = [
+    ("h_moon.png", 5760, PDS + "lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/lola_gdr/cylindrical/img/ldem_16.img", "le .5"),
+    ("h_mars.png", 5760, PDS + "mgs/mgs-m-mola-5-megdr-l3-v1/mgsl_300x/meg016/megt90n000eb.img", "be 1"),
+    ("h_venus.png", 4096, USGS + "Venus_Magellan_Topography_Global_4641m_v02.tif", "tif 1"),
+    ("h_mercury.png", 5760, USGS + "Mercury_Messenger_USGS_DEM_Global_665m_v2.tif", "tif .5"),
+    ("h_earth.png", 5400, ETOPO, "nc 1"),
+    ("m_io.jpg", 4096, USGS + "Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.tif", "sat=.8 gain=1.25"),
+    ("m_europa.jpg", 4096, USGS + "Europa_Voyager_GalileoSSI_global_mosaic_500m.tif",
+     "shift=.5 fill=1 gain=1.12 gamma=1.25 ramp=.34,.22,.14,.82,.75,.67,.97,.97,.96"),
+    ("m_ganymede.jpg", 4096, USGS + "Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.tif",
+     "shift=.5 fill=1 sat=.75 gain=1.2"),
+    ("m_callisto.jpg", 4096, USGS + "Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif",
+     "shift=.5 fill=1 gain=1.7 gamma=.9 ramp=.10,.08,.06,.46,.40,.33,.95,.92,.86"),
+    ("m_titan.jpg", 2048, USGS + "Titan_ISS_P19658_Mosaic_Global_4km.tif", "shift=.5 fill=1 ramp=.30,.18,.08,.95,.70,.35"),
+    ("m_phobos.jpg", 4096, USGS + "Phobos_Viking_Mosaic_40ppd_DLRcontrol.tif", "ramp=.08,.07,.06,.72,.66,.60"),
+    ("m_mimas.jpg", 4096, JPL + "18437.jpg", "shift=.5 sat=.12"),
+    ("m_enceladus.jpg", 4096, JPL + "18435.jpg", "shift=.5 sat=.35 gain=1.35"),
+    ("m_tethys.jpg", 4096, JPL + "18439.jpg", "shift=.5 sat=.12 gain=1.2"),
+    ("m_dione.jpg", 4096, JPL + "18434.jpg", "shift=.5 sat=.12 gain=1.15"),
+    ("m_rhea.jpg", 4096, JPL + "18438.jpg", "shift=.5 sat=.12 gain=1.15"),
+    ("m_iapetus.jpg", 4096, JPL + "18436.jpg", "shift=.5 sat=.5 gain=1.1"),
+    ("m_triton.jpg", 4096, JPL + "18668.jpg", "fill=1 ramp=.26,.21,.19,.70,.61,.57,.96,.93,.91"),
+    ("m_pluto.jpg", 4096, JPL + "19858.jpg", "shift=.5 fill=1 ramp=.26,.16,.11,.64,.51,.40,.88,.79,.68,.97,.94,.89"),
+    ("m_charon.jpg", 4096, JPL + "19866.jpg", "fill=1 ramp=.20,.16,.14,.60,.57,.55,.88,.87,.86"),
+]
+
+
+def maps():
+    """Get the original maps of NASA, USGS and NOAA, and convert them with maptool."""
+    folders = [os.path.join(ROOT, "build"), os.path.join(tempfile.gettempdir(), "QuantumCosmos-build")]
+    tool = os.environ.get("MAPTOOL") or shutil.which("maptool", path=os.pathsep.join(folders))
+    if not tool:
+        raise SystemExit("maptool is not available. Build the project first (build.ps1).")
+
+    def one(entry):
+        name, width, url, options = entry
+        path = os.path.join(TEX, name)
+        if os.path.exists(path):
+            return
+        raw = os.path.join(RAW, name + ".original")
+        data = get(url)
+        with open(raw, "wb") as f:
+            f.write(data)
+        opt = options.split()
+        size = [str(width), str(width // 2)]
+        part = path[:-4] + ".part" + path[-4:]  # An interrupted run cannot leave a bad file.
+        if name.startswith("h_"):
+            command = [tool, "height", part, *size, opt[0], raw, opt[1]]
+        else:
+            command = [tool, "colour", part, *size, raw, *opt]
+        subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
+        os.replace(part, path)
+        os.remove(raw)  # The original files are large, and the game does not need them.
+        print("map", name, flush=True)
+
+    os.makedirs(RAW, exist_ok=True)
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+        list(pool.map(one, MAPS))
+
+
 if __name__ == "__main__":
     os.makedirs(TEX, exist_ok=True)
     os.makedirs(DATA, exist_ok=True)
-    parts = {"planets": planets, "moons": moons, "small": small, "stars": stars, "atoms": atoms, "textures": textures}
+    parts = {"planets": planets, "moons": moons, "small": small, "stars": stars, "atoms": atoms, "textures": textures,
+             "maps": maps}
     for part in (sys.argv[1:] or parts):
         parts[part]()

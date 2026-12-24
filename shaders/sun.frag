@@ -24,11 +24,11 @@ void main() {
         float mu = max(dot(n, -d), 0.); // limb darkening, solar values for red, green, blue
         vec3 limb = 1. - vec3(.52, .64, .78) * (1. - mu) - vec3(.08, .06, .02) * (1. - mu) * (1. - mu);
         float gr = fbm(p * 28. + T * 2., 4), gr2 = noise(p * 90. + T * 5.), spot = 1.;
-        vec3 s = tint;
+        vec3 s = pow(tint, vec3(uTemp < 7500. ? 2.6 : 1.5)); // a strong filter makes the colour of the star visible
         if (uHasTex == 1) {
             vec3 m =
                 texture(uTex, vec2(atan(p.y, p.x) / (2. * PI) + .5, .5 - asin(clamp(p.z, -1., 1.)) / PI)).rgb;
-            s *= .35 + 1.5 * m.r + m.g;
+            s *= (1.1 + 3. * m.g) * mix(vec3(1), vec3(1.05, .88, .62), .55); // hot and cool areas
         } else if (uTemp < 7500.) { /* only stars with convection at the surface have spots */
             spot = smoothstep(.72, .62, fbm(p * 4. + uSeed, 5));
         }

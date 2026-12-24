@@ -40,7 +40,11 @@ if(APP)
   target_link_libraries(QuantumCosmos PRIVATE qc_core glfw)
 endif()
 
-# 3. The unit tests. "ctest -j 6" runs the groups in parallel.
+# 3. A tool that converts public map files into textures. "tools/fetch_data.py maps" uses it.
+add_executable(maptool tools/maptool.cpp)
+target_include_directories(maptool PRIVATE third_party)
+
+# 4. The unit tests. "ctest -j 6" runs the groups in parallel.
 enable_testing()
 add_executable(qc_tests tests/tests.cpp)
 target_link_libraries(qc_tests PRIVATE qc_core)

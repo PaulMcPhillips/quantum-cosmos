@@ -1,0 +1,54 @@
+// The appearance of planets and moons. All scenes use this file, thus a planet looks the same everywhere.
+#pragma once
+#include "../gfx/render.h"
+
+namespace qc {
+// All numbers that the planet shader needs for one body. Lengths are in units of the planet radius.
+struct PlanetLook {
+    vec3 centre{0, 0, -5};     // position relative to the camera
+    vec3 sun{1, 0, 0};         // direction to the star
+    float sunAngle = .0047f;   // angular radius of the star in radians. It gives soft shadows.
+    mat3 rot{1};               // from the axes of the body to the axes of the scene
+    float flat = 0;            // flattening at the poles
+    float unit = 1;            // radius in scene units
+    float seed = 0;            // selects the random shapes of a surface without a map
+    vec3 colour{.5f}, tint{1}; // tint corrects the colours of the map
+    float kind = 0;            // 0 rock or ice, 1 planet with seas, 2 gas giant
+    bool craters = false;
+    float light = 1; // real brightness of the surface / brightness of the map
+    float fill = 0;  // light from all directions, for users who want to see the night side
+    // Atmosphere: colour that it scatters, scale height, density (1 = Earth), ozone, amount of clouds
+    vec3 airColour{.175f, .409f, 1};
+    float airHeight = 0, airDensity = 0, ozone = 0, clouds = 1, cloudShift = 0;
+    float haze = 0;             // 1 = a layer of haze with the colour `colour` hides the ground
+    float heat = 0;             // temperature of a molten surface in kelvin
+    vec3 shineDir{0}, shine{0}; // light from a near planet
+    vec4 shadow[6];             // other bodies that can hide the star: position and radius
+    int shadows = 0;
+    float ringIn = 0, ringOut = 0;
+    GLuint day = 0, night = 0, cloudMap = 0, ringMap = 0, heightMap = 0; // textures, 0 = none
+    float relief = 0; // planet radii for each metre of height
+    bool earth = false;
+};
+
+// Data of a real planet or moon that only the renderer needs.
+struct SurfaceMap {
+    const char *name, *day, *height; // file names in assets/textures
+    float albedo;                    // part of the sunlight that the body reflects (geometric albedo)
+    float mapMean;                   // mean brightness of the map. albedo / mapMean gives PlanetLook::light.
+    vec3 tint;                       // correction of the colours
+    float relief;                    // 1 = real height of the mountains, 2 = two times too high
+};
+
+const SurfaceMap *surfaceMap(const std::string &name); // nullptr when the body has no entry
+
+// Holds the GPU program. Each scene that draws planets has one painter.
+class PlanetPainter {
+public:
+    void draw(Renderer &r, const PlanetLook &p);
+
+private:
+    Shader s{"planet.vert", "planet.frag"};
+    GLuint vao = 0;
+};
+} // namespace qc

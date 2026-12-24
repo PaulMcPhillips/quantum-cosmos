@@ -172,8 +172,9 @@ bool View::project(dvec3 p, vec2 &s) const {
 struct TextureCache::Item {
     std::string file;
     bool srgb;
-    unsigned char *data = nullptr;
+    void *data = nullptr;
     int w = 0, h = 0;
+    bool wide = false; // a grey file with 16 bits for each pixel: a height map
     std::atomic<int> state{0};
     GLuint tex = 0;
     std::thread th;
@@ -191,7 +192,11 @@ GLuint TextureCache::get(const std::string &f, bool srgb) {
     it->th = std::thread([it] {
         int c;
         std::string p = findPath("assets/textures/" + it->file);
-        it->data = stbi_load(p.c_str(), &it->w, &it->h, &c, 4);
+        it->wide = stbi_is_16_bit(p.c_str());
+        if (it->wide)
+            it->data = stbi_load_16(p.c_str(), &it->w, &it->h, &c, 1);
+        else
+            it->data = stbi_load(p.c_str(), &it->w, &it->h, &c, 4);
         it->state = it->data ? 1 : 3;
     });
     return 0;
@@ -209,13 +214,16 @@ void TextureCache::pump() { // The OpenGL calls must be on the main thread. Do o
         glCreateTextures(GL_TEXTURE_2D, 1, &i->tex);
         int lv = 1;
         while ((std::max(i->w, i->h) >> lv) > 0) ++lv;
-        glTextureStorage2D(i->tex, lv, i->srgb ? GL_SRGB8_ALPHA8 : GL_RGBA8, i->w, i->h);
-        glTextureSubImage2D(i->tex, 0, 0, 0, i->w, i->h, GL_RGBA, GL_UNSIGNED_BYTE, i->data);
+        glTextureStorage2D(i->tex, lv, i->wide ? GL_R16 : i->srgb ? GL_SRGB8_ALPHA8 : GL_RGBA8, i->w, i->h);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 2); // the rows of a 16-bit map can have any even length
+        glTextureSubImage2D(i->tex, 0, 0, 0, i->w, i->h, i->wide ? GL_RED : GL_RGBA,
+                            i->wide ? GL_UNSIGNED_SHORT : GL_UNSIGNED_BYTE, i->data);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
         glGenerateTextureMipmap(i->tex);
         glTextureParameteri(i->tex, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
         glTextureParameteri(i->tex, GL_TEXTURE_WRAP_S, GL_REPEAT);
         glTextureParameteri(i->tex, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glTextureParameterf(i->tex, GL_TEXTURE_MAX_ANISOTROPY, 8);
+        glTextureParameterf(i->tex, GL_TEXTURE_MAX_ANISOTROPY, 16);
         stbi_image_free(i->data);
         i->data = nullptr;
         i->state = 2;
@@ -480,6 +488,8 @@ void Renderer::finish(int ow, int oh, GLuint target) {
     tone.set("uBloom", mips.empty() ? 0.f : bloom);
     tone.set("uAo", ao);
     tone.set("uVignette", vignette);
+    tone.set("uContrast", contrast);
+    tone.set("uSaturation", saturation);
     glBindTextureUnit(0, sceneTex);
     glBindTextureUnit(1, mips.empty() ? sceneTex : mips[0].tex);
     glBindTextureUnit(2, aoTex);

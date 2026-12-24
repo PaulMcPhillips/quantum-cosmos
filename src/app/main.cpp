@@ -95,6 +95,30 @@ static bool toggle(const char *n, bool *v, ImVec4 col, const char *tip) {
     return r;
 }
 
+// The scenes in the order of enum SceneId: the text on the button and the name for the option --scene.
+struct SceneName {
+    const char *button, *option;
+};
+
+static const SceneName sceneNames[] = {{"Nucleus", "nucleus"},
+                                       {"Atom", "atom"},
+                                       {"Wave", "wave"},
+                                       {"Molecules", "molecules"},
+                                       {"Life", "life"},
+                                       {"Forge", "forge"},
+                                       {"Planet formation", "formation"},
+                                       {"Universe", "universe"},
+                                       {"Black hole", "blackhole"},
+                                       {"Galaxies", "galaxies"}};
+static_assert(std::size(sceneNames) == SceneCount);
+
+// Changes "universe" or "7" to the number of the scene.
+static int sceneNumber(const std::string &text) {
+    for (int i = 0; i < SceneCount; ++i)
+        if (text == sceneNames[i].option) return i;
+    return std::clamp(atoi(text.c_str()), 0, int(SceneCount) - 1);
+}
+
 // Reads the options, opens the window and runs the main loop until the user closes the window.
 int main(int argc, char **argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
@@ -103,7 +127,7 @@ int main(int argc, char **argv) {
         std::string a = argv[i];
         auto next = [&] { return i + 1 < argc ? argv[++i] : ""; };
         if (a == "--scene")
-            o.scene = std::clamp(atoi(next()), 0, int(SceneCount) - 1);
+            o.scene = sceneNumber(next());
         else if (a == "--frames")
             o.frames = atoi(next());
         else if (a == "--shot")
@@ -135,7 +159,8 @@ int main(int argc, char **argv) {
         else if (a == "--size")
             sscanf(next(), "%dx%d", &o.w, &o.h);
         else {
-            printf("Options: --scene 0..%d  --focus NAME  --time T  --dist D  --yaw A  --pitch A  --rate R  "
+            printf("Options: --scene NAME or 0..%d  --focus NAME  --time T  --dist D  --yaw A  --pitch A  "
+                   "--rate R  "
                    "--overlay rgm  --simulate SECONDS  --frames N  --shot FILE.png  --size WxH  --no-ui  "
                    "--preset N  --tour (opens all scenes, for a test)  --wheel V (turns the wheel, for a "
                    "test)\n",
@@ -197,7 +222,7 @@ int main(int argc, char **argv) {
         int cur = o.scene;
         float fade = 1;
         bool ui = !o.noUi, help = false;
-        double exposure = 1;
+        double exposure = 1, contrast = 1, saturation = 1;
         for (char c : o.overlay) {
             if (c == 'r') app.ov.radiation = true;
             if (c == 'g') app.ov.gravity = true;
@@ -368,9 +393,12 @@ int main(int argc, char **argv) {
             }
             ren.textures.pump();
             ren.vignette = .25f;
+            ren.contrast = ren.saturation = 1;
             ren.begin(v, s.background());
             s.draw(v);
             ren.exposure *= float(exposure);
+            ren.contrast *= float(contrast);
+            ren.saturation *= float(saturation);
             ren.finish(ww, wh, hidden ? shotFbo : 0);
             if (ui) {
                 float W = float(ww), H = float(wh), pad = 10 * sx;
@@ -381,13 +409,10 @@ int main(int argc, char **argv) {
                 ImGui::SetNextWindowSize({W - 2 * pad, 0});
                 ImGui::Begin("top", nullptr, fl | ImGuiWindowFlags_AlwaysAutoResize);
                 for (int i = 0; i < SceneCount; ++i) {
-                    static const char *n[] = {
-                        "Nucleus",          "Atom",     "Wave",       "Molecules", "Life", "Forge",
-                        "Planet formation", "Universe", "Black hole", "Galaxies"};
                     if (i) ImGui::SameLine(0, 4 * sx);
                     bool on = i == cur;
                     if (on) ImGui::PushStyleColor(ImGuiCol_Button, {.2f, .45f, .85f, 1});
-                    if (ImGui::Button(n[i])) app.go(i);
+                    if (ImGui::Button(sceneNames[i].button)) app.go(i);
                     if (on) ImGui::PopStyleColor();
                 }
                 float need = 340 * sx;
@@ -448,6 +473,8 @@ int main(int argc, char **argv) {
                 s.panel();
                 ui::title(app, "Image");
                 ui::slide("Exposure", &exposure, .1, 5, "%.2f", true);
+                ui::slide("Contrast", &contrast, .6, 1.8, "%.2f");
+                ui::slide("Colour strength", &saturation, 0, 2, "%.2f");
                 float q = ren.renderScale;
                 ImGui::TextDisabled("Resolution scale");
                 ImGui::SetNextItemWidth(-1);

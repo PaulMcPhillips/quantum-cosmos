@@ -1,6 +1,7 @@
 // The universe scene: planets, moons, asteroids, comets, 109 000 real stars and the Milky Way.
 // All positions are double precision, in kilometres, relative to the centre of mass of the solar system.
 #include "scene.h"
+#include "planet.h"
 #include "../core/solar.h"
 #include <algorithm>
 
@@ -21,10 +22,10 @@ class UniverseScene : public Scene {
     };
 
 public:
-    Shader planet{"planet.vert", "planet.frag"}, sun{"planet.vert", "sun.frag"},
-        starS{"stars.vert", "stars.frag"}, astS{"asteroids.vert", "stars.frag"},
-        galS{"galaxy.vert", "stars.frag"}, galV{"full.vert", "galaxyvol.frag"},
-        blit{"full.vert", "blit.frag"};
+    PlanetPainter planet;
+    Shader sun{"planet.vert", "sun.frag"}, starS{"stars.vert", "stars.frag"},
+        astS{"asteroids.vert", "stars.frag"}, galS{"galaxy.vert", "stars.frag"},
+        galV{"full.vert", "galaxyvol.frag"}, blit{"full.vert", "blit.frag"};
     // Buffers on the GPU: real stars, asteroids and the sample stars of the galaxy model.
     Mesh starM{sizeof(Star), {{3, 0}, {3, 12}, {2, 24}}, 0}, astM{48, {{4, 0}, {4, 16}, {4, 32}}, 0},
         galM{48, {{4, 0}, {4, 16}, {4, 32}}, 0};
@@ -51,7 +52,11 @@ public:
     Focus focus;
     // The difference between the old and the new target. It becomes smaller, thus the camera glides.
     dvec3 shift{0};
-    double starBright = 1, galBright = 1, arms = 1, sizeBoost = 1;
+    double starBright = 1, galBright = 1, arms = 1, sizeBoost = 1, fillLight = 0;
+    bool showClouds = true;
+    // Light meter of the camera: exposure, and how much the bright planets hide the stars (0 to 1)
+    double eyeExposure = 1, eyeDark = 0, meterTime = 0;
+    bool metered = false;
     char search[64] = "";
     char dateText[32] = "2027-08-02";
     mat3 toWorld;
@@ -390,7 +395,7 @@ public:
         if (jump) cam.setDist(cam.wantDist);
         if (f.kind == KMoon || f.kind == KAsteroid || (f.kind == KBody && f.index)) {
             dvec3 s = R[0] - position(f);
-            cam.yaw = std::atan2(s.y, s.x) + .75;
+            cam.yaw = std::atan2(s.y, s.x) + 1.05; // shows the day side and a part of the night side
         }
         if (f.kind == KGalaxy) {
             cam.yaw = 2.75;
@@ -506,17 +511,24 @@ public:
                   const CustomBody *cb) {
         double dist = glm::distance(pos, v.eye);
         if (dist > rad * 2200) return;
-        bool ring = nm == "Saturn";
+        auto &r = app.r;
+        PlanetLook p;
         dvec3 toSun = R[0] - pos;
-        float sunAng = float(695700 / glm::length(toSun));
-        mat3 rot = rotationOf(b, moon);
-        vec4 sh[6];
-        int n = 0;
-        auto add = [&](dvec3 p, double r) {
-            dvec3 d = p - pos;
-            if (n < 6 && glm::dot(d, toSun) > 0 &&
-                glm::length(glm::cross(glm::normalize(toSun), d)) < rad * 2 + r * 2 + glm::length(d) * sunAng)
-                sh[n++] = vec4(glm::transpose(rot) * vec3(d / rad), r / rad);
+        p.centre = vec3((pos - v.eye) / rad);
+        p.sun = vec3(glm::normalize(toSun));
+        p.sunAngle = float(695700 / glm::length(toSun));
+        p.rot = rotationOf(b, moon);
+        p.flat = b ? float(b->flattening) : 0.f;
+        p.unit = float(rad);
+        p.seed = float(hash64(std::hash<std::string>{}(nm)) % 97);
+        p.fill = float(fillLight);
+        // Bodies between this body and the Sun make eclipses. Keep a maximum of six.
+        auto add = [&](dvec3 q, double radius) {
+            dvec3 d = q - pos;
+            if (p.shadows < 6 && glm::dot(d, toSun) > 0 &&
+                glm::length(glm::cross(glm::normalize(toSun), d)) <
+                    rad * 2 + radius * 2 + glm::length(d) * p.sunAngle)
+                p.shadow[p.shadows++] = vec4(glm::transpose(p.rot) * vec3(d / rad), radius / rad);
         };
         std::string parent = moon >= 0 ? moons[moon].parent : nm;
         dvec3 pp = moon >= 0 ? pos - moonPos[moon] : pos;
@@ -524,61 +536,122 @@ public:
             if (int(i) != moon && moons[i].parent == parent) add(pp + moonPos[i], moons[i].radius);
         if (moon >= 0) add(pp, bodies[bodyIndex(parent)].radius);
         if (nm == "Earth" && bodies.size() > 4) add(R[4], 1737.4);
-        if (nm == "Moon") add(R[3], 6420);
-        auto &r = app.r;
-        auto &s = planet;
-        GLuint tex = b && b->texture[0] ? r.textures.get(b->texture) : 0;
-        s.use();
-        s.set("uCentre", vec3((pos - v.eye) / rad));
-        s.set("uSun", vec3(glm::normalize(toSun)));
-        s.set("uSunAngle", sunAng);
-        s.set("uRot", rot);
-        s.set("uFlat", b ? float(b->flattening) : 0.f);
-        s.set("uUnit", float(rad));
-        s.set("uSeed", float(hash64(std::hash<std::string>{}(nm)) % 97));
-        s.set("uShadowCount", n);
-        if (n) s.set("uShadow", sh, n);
-        s.set("uColour", b    ? b->colour
-                         : cb ? (cb->kind.find("giant") != std::string::npos ? vec3(.75f, .62f, .48f)
-                                                                             : vec3(.45f, .4f, .36f))
-                              : vec3(.5f));
-        s.set("uAirColour", b ? b->airColour : vec3(.175f, .409f, 1));
-        s.set("uAirHeight", b ? float(b->airHeight / rad) : .0013f);
-        s.set("uAirDensity", float(b ? b->airDensity : cb && cb->massKg > 2e24 ? .8 : 0.));
-        s.set("uTexWidth", tex ? 8192.f : 4096.f);
-        s.set("uLight", nm == "Moon" || nm == "Mercury" ? .55f
-                        : nm == "Mars"                  ? .62f
-                        : nm == "Earth"                 ? 1.15f
-                                                        : .85f);
-        s.set("uAmbient", .0025f);
-        s.set("uKind", cb ? (cb->kind.find("giant") != std::string::npos ? 2.f
-                             : cb->massKg > 2e24                         ? 1.f
-                                                                         : 0.f)
-                          : 0.f);
-        s.set("uHasTex", tex ? 1 : 0);
-        bool earth = nm == "Earth", gas = b && b->radius > 20000;
-        s.set("uCraters",
-              !earth && !gas && nm != "Venus" && nm != "Titan" && nm != "Io" && nm != "Europa" ? 1 : 0);
-        GLuint night = 0, cl = 0, rt = 0;
-        if (earth) {
-            night = r.textures.get("8k_earth_nightmap.jpg");
-            cl = r.textures.get("8k_earth_clouds.jpg", false);
+        if (nm == "Moon") {
+            add(R[3], 6420);
+            pp = R[3];
+            parent = "Earth";
         }
-        if (ring) rt = r.textures.get("8k_saturn_ring_alpha.png");
-        s.set("uEarth", earth && night && cl ? 1 : 0);
-        s.set("uCloudShift", float(std::fmod((jd - k::epoch) * .02, 6.283)));
-        s.set("uRing", ring && rt ? vec4(74500 / rad, 140220 / rad, 1, 0) : vec4(0));
-        s.set("uOuter", ring                     ? 2.34f
-                        : b && b->airDensity > 0 ? float(1 + b->airHeight * 9 / rad) * 1.002f
-                                                 : 1.01f);
-        glBindTextureUnit(0, tex);
-        glBindTextureUnit(1, night);
-        glBindTextureUnit(2, cl);
-        glBindTextureUnit(3, rt);
-        r.blend(1);
-        glBindVertexArray(vao);
-        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-        r.blend(0);
+        // A large planet reflects light to its moons. The night side of Io is not black: Jupiter covers a
+        // large part of its sky. Light = albedo x phase x (radius / distance)^2, for a ball with a matt
+        // surface (Lambert).
+        if (parent != nm) {
+            dvec3 d = pp - pos;
+            double far_ = glm::length(d), rp = bodies[bodyIndex(parent)].radius,
+                   a = std::acos(std::clamp(glm::dot(-d / far_, glm::normalize(R[0] - pp)), -1., 1.)),
+                   phase = (std::sin(a) + (k::pi - a) * std::cos(a)) / k::pi;
+            auto *pm = surfaceMap(parent);
+            auto *pi = infoFor(parent);
+            p.shineDir = vec3(d / far_);
+            if (pm && pi)
+                p.shine = pi->colour / std::max(pi->colour.x, pi->colour.z) *
+                          float(pm->albedo * phase * rp * rp / (far_ * far_));
+        }
+        // The maps. A body with a size of a few pixels does not need them.
+        const SurfaceMap *m = surfaceMap(nm);
+        bool near_ = v.pixels(rad, dist) > 4, gas = b && b->radius > 20000, earth = nm == "Earth";
+        double real = b ? b->radius : moon >= 0 ? moons[moon].radius : rad;
+        p.colour = b ? b->colour : vec3(.5f, .485f, .46f);
+        if (m) {
+            p.light = m->albedo / m->mapMean;
+            p.tint = m->tint;
+            p.relief = float(m->relief / (real * 1000));
+            if (near_) {
+                p.day = r.textures.get(m->day);
+                p.heightMap = r.textures.get(m->height);
+            }
+        }
+        if (b) {
+            p.airColour = b->airColour;
+            p.airHeight = float(b->airHeight / b->radius);
+            p.airDensity = float(b->airDensity);
+        }
+        p.craters = !earth && !gas && nm != "Venus" && nm != "Titan" && nm != "Io" && nm != "Europa";
+        if (nm == "Titan") { // thick orange haze up to 200 km, and a thin blue layer above it
+            p.colour = {.62f, .36f, .10f};
+            p.haze = .93f;
+            p.airColour = {.35f, .45f, 1};
+            p.airHeight = 22 / 2574.7f;
+            p.airDensity = .3f;
+        }
+        if (!showClouds && (nm == "Venus" || nm == "Titan")) { // the radar and infrared view
+            p.haze = p.airDensity = 0;
+            if (nm == "Venus" && near_) {
+                p.day = r.textures.get("8k_venus_surface.jpg");
+                p.heightMap = r.textures.get("h_venus.png");
+                p.relief = float(3 / (real * 1000));
+                p.light = 1;
+            }
+        }
+        if (earth && near_) {
+            p.earth = true;
+            p.ozone = 1;
+            p.night = r.textures.get("8k_earth_nightmap.jpg");
+            p.cloudMap = r.textures.get("8k_earth_clouds.jpg", false);
+            p.clouds = showClouds ? 1.f : 0.f;
+            p.cloudShift = float(std::fmod((jd - k::epoch) * .02 / (2 * k::pi), 1.));
+        }
+        if (nm == "Saturn" && near_) {
+            p.ringMap = r.textures.get("8k_saturn_ring_alpha.png");
+            p.ringIn = float(74500 / real);
+            p.ringOut = float(140220 / real);
+        }
+        if (cb) { // an object that the user made
+            bool giant = cb->kind.find("giant") != std::string::npos;
+            p.colour = giant ? vec3(.75f, .62f, .48f) : vec3(.45f, .4f, .36f);
+            p.kind = giant ? 2.f : cb->massKg > 2e24 ? 1.f : 0.f;
+            p.airHeight = .0013f;
+            p.airDensity = cb->massKg > 2e24 ? .8f : 0.f;
+        }
+        planet.draw(r, p);
+    }
+
+    // The camera adapts to the light, as a real camera or an eye does. Next to a sunlit planet the exposure
+    // is short, thus the faint stars and the Milky Way almost disappear and space is black. A dark body,
+    // for example the Moon, needs a longer exposure than white Enceladus.
+    void meter(const View &v) {
+        double sum = 0, weight = 0, lit = 0;
+        auto look = [&](const std::string &nm, dvec3 p, double rad) {
+            dvec3 d = p - v.eye;
+            double dist = glm::length(d), size = v.pixels(rad, dist) / (v.h * .5);
+            if (size < .004) return;
+            // Is a part of the body in the picture?
+            double off = std::acos(std::clamp(glm::dot(d / dist, dvec3(v.fwd)), -1., 1.)),
+                   half = std::atan(v.tanHalf * std::hypot(1., double(v.aspect())));
+            if (off - std::asin(std::min(1., rad / dist)) > half) return;
+            double day = .5 + .5 * glm::dot(-d / dist, glm::normalize(R[0] - p)); // lit part of the disc
+            auto *m = surfaceMap(nm);
+            double w = std::min(size * size, 1.) * (.1 + day);
+            sum += w * std::log(m ? m->albedo : .3);
+            weight += w;
+            lit += std::min(size * size, 1.) * day;
+        };
+        for (size_t i = 1; i < bodies.size(); ++i) look(bodies[i].name, bodyPos(int(i)), bodies[i].radius);
+        for (size_t i = 0; i < moons.size(); ++i)
+            look(moons[i].name, bodyPos(bodyIndex(moons[i].parent)) + moonPos[i], moons[i].radius);
+        // The Sun fills the picture: use a dark filter, as each Sun telescope does.
+        dvec3 d0 = R[0] - v.eye;
+        double sunSize = v.pixels(695700, glm::length(d0)) / (v.h * .5), sunIn = 0;
+        if (glm::dot(d0, dvec3(v.fwd)) > 0) sunIn = std::clamp((sunSize - .04) / .3, 0., 1.);
+        double part = std::clamp(weight / .02, 0., 1.);
+        double wantE = weight > 0 ? 1 + (std::pow(.31 / std::exp(sum / weight), .62) - 1) * part : 1,
+               wantA = std::clamp(lit / .08, 0., 1.);
+        wantE = glm::mix(wantE, .8, sunIn);
+        wantA = std::max(wantA, sunIn);
+        double k_ = metered ? 1 - std::exp(-(app.wall - meterTime) / .45) : 1; // the eye needs some time
+        meterTime = app.wall;
+        metered = true;
+        eyeExposure += (wantE - eyeExposure) * k_;
+        eyeDark += (wantA - eyeDark) * k_;
     }
 
     // Draws the present Kepler ellipse of a body. The points are close together near the body,
@@ -608,9 +681,11 @@ public:
     void draw(const View &v) override {
         auto &r = app.r;
         r.ao = 0;
-        r.exposure = 1.05f;
-        r.bloom = .10f;
+        meter(v);
+        r.exposure = float(1.12 * eyeExposure);
+        r.bloom = float(glm::mix(.06, .012, eyeDark)); // little glow: space has no air that scatters light
         r.vignette = .2f;
+        r.contrast = float(glm::mix(1.06, 1.2, eyeDark));
         dvec3 eyePc = (v.eye - R[0]) / k::pc_km;
         double fromSun = glm::length(eyePc);
         dvec3 eyeG = sunG + dvec3(glm::transpose(toWorld) * vec3(eyePc / 1000.));
@@ -639,7 +714,7 @@ public:
             galV.set("uGyr", float(gyr));
             galV.set("uPattern", float(gal.patternSpeed * kmskpc_to_radGyr));
             galV.set("uArm", float(arms));
-            galV.set("uBright", float(galBright * glm::mix(.06, .3, double(zoom))));
+            galV.set("uBright", float(galBright * glm::mix(.035 * (1 - .95 * eyeDark), .3, double(zoom))));
             r.fullscreen();
             glBindFramebuffer(GL_FRAMEBUFFER, r.framebuffer());
             glViewport(0, 0, r.w, r.h);
@@ -654,7 +729,7 @@ public:
             starS.use();
             starS.set("uEye", vec3(eyePc));
             starS.set("uYears", float((jd - k::J2000) / 365.25));
-            starS.set("uBright", float(16 * starBright));
+            starS.set("uBright", float(16 * starBright * (1 - .6 * eyeDark) / eyeExposure));
             starS.set("uFade", 1 - zoom);
             starM.draw(GL_POINTS);
         }
@@ -864,7 +939,8 @@ public:
     void paths(const View &v) {
         if (!app.ov.paths) return;
         float near_ = float(std::clamp(cam.dist / 3e7, .12,
-                                       1.)); /* near a planet, the paths of the other planets are weaker */
+                                       1.) *
+                            (1 - .8 * eyeDark)); // near a bright planet, the paths of the others are weaker
         double sun = bodies[0].gm * grav.gScale;
         for (size_t i = 1; i < bodies.size(); ++i) {
             if (bodies[i].name == "Moon") {
@@ -893,7 +969,7 @@ public:
                 dvec3 q = s == 0 || s == 96 ? z : moons[i].position(jd - s / 96. * 2 * k::pi / n);
                 vec3 x = v.rel(bodyPos(p) + q);
                 if (s) {
-                    vec4 c(.5f, .58f, .7f, .32f * (1 - s / 110.f));
+                    vec4 c(.5f, .58f, .7f, float(.32 * (1 - .55 * eyeDark)) * (1 - s / 110.f));
                     app.r.line(last, x, c, c, 1.3f);
                 }
                 last = x;
@@ -1370,6 +1446,9 @@ public:
         ImGui::Checkbox("Star names", &starNames);
         ui::slide("Star brightness", &starBright, .05, 10, "%.2f", true);
         ui::slide("Size of planets (1 = real)", &sizeBoost, 1, 1500, "%.0f", true);
+        ui::slide("Light on the night side", &fillLight, 0, .3, "%.2f");
+        ImGui::Checkbox("Clouds and haze", &showClouds);
+        ImGui::SetItemTooltip("Switch it off to see the ground of Venus and Titan (radar and infrared maps)");
         ImGui::Checkbox("Milky Way", &showGalaxy);
         ui::slide("Milky Way brightness", &galBright, .1, 5, "%.2f", true);
         ui::slide("Spiral arms", &arms, 0, 1, "%.2f");

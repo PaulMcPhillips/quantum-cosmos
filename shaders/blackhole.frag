@@ -5,7 +5,7 @@
 in vec2 vUv;
 out vec4 o;
 uniform vec3 uEye;
-uniform float uTime, uDiscIn, uDiscOut, uTemp, uDiscOn, uJet, uLensing, uDoppler, uGridOn;
+uniform float uTime, uDiscIn, uDiscOut, uTemp, uDiscOn, uJet, uLensing, uDoppler, uGridOn, uSky; // uSky = brightness of the stars
 uniform vec4 uBody[6];
 uniform vec4 uBodyCol[6];
 uniform int uBodies;
@@ -26,8 +26,9 @@ vec3 sky(vec3 d) { // stars and a galaxy band
     float b = dot(d, n), f = fbm(d * 4., 5), f2 = fbm(d * 11. + 4., 4);
     vec3 band = mix(vec3(.55, .62, .9), vec3(1., .78, .55),
                     smoothstep(.2, 1., dot(d, normalize(cross(n, vec3(0, 0, 1))))));
-    return c + band * exp(-b * b * 26.) * (.05 + .5 * f * f) *
+    c += band * exp(-b * b * 26.) * (.05 + .5 * f * f) *
                    (1. - .85 * smoothstep(.42, .7, f2) * exp(-b * b * 130.)) * .3;
+    return c * uSky;
 }
 
 vec4 disc(vec3 p, vec3 v, float h2) {

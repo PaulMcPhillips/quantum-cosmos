@@ -1,6 +1,7 @@
 // Scenes for the formation of planets, the Forge (make an object from elements), black holes and galaxy
 // collisions.
 #include "scene.h"
+#include "planet.h"
 #include "../core/life.h"
 #include "../core/orbit.h"
 #include <glm/gtc/type_ptr.hpp>
@@ -303,8 +304,8 @@ ScenePtr makeFormation(App &a) { return std::make_unique<FormationScene>(a); }
 // Makes one object from elements. composeObject() in core/cosmic.cpp decides what it becomes.
 class ForgeScene : public Scene {
 public:
-    Shader planet{"planet.vert", "planet.frag"}, sun{"planet.vert", "sun.frag"},
-        hole{"full.vert", "blackhole.frag"};
+    PlanetPainter planet;
+    Shader sun{"planet.vert", "sun.frag"}, hole{"full.vert", "blackhole.frag"};
     // Mass (power of ten, kg), age in millions of years and mass fractions of the elements in per cent.
     double logM = std::log10(k::Mearth), age = 100;
     std::map<std::string, double> mix{{"H", 0},   {"He", 0},  {"C", .5}, {"O", 30},
@@ -346,15 +347,44 @@ public:
 
     double rateMax() const override { return 1000; }
 
-    int wanted = -1;
+    // The objects of the "Start from" buttons: name, mass, elements, age in millions of years.
+    struct Preset {
+        const char *name;
+        double mass;
+        std::map<std::string, double> mix;
+        double age;
+    };
 
-    // Starts one of the four experiments.
-    void choose(int i) override { wanted = i; }
+    static const std::vector<Preset> &presets() {
+        // The elements in per cent: in the Sun, in the Earth, and in a planet with much water.
+        static const std::map<std::string, double> solar{{"H", 71},  {"He", 27}, {"C", .3}, {"O", .8},
+                                                         {"Fe", .2}, {"Si", .1}, {"Mg", .1}},
+            earth{{"C", .1}, {"O", 30}, {"Mg", 15}, {"Si", 16}, {"Fe", 34}, {"H", .03}},
+            wet{{"C", .1}, {"O", 50}, {"Mg", 11}, {"Si", 12}, {"Fe", 22}, {"H", 3}};
+        static const std::vector<Preset> t{{"Asteroid", 1e16, earth, 100},
+                                           {"Earth", k::Mearth, earth, 4600},
+                                           {"Water world", 2 * k::Mearth, wet, 4600},
+                                           {"Jupiter", k::Mjup, solar, 4600},
+                                           {"Sun", k::Msun, solar, 4600},
+                                           {"Old Sun", k::Msun, solar, 12500},
+                                           {"White dwarf", k::Msun, solar, 13900},
+                                           {"Blue giant", 20 * k::Msun, solar, 2},
+                                           {"Neutron star", 15 * k::Msun, solar, 100},
+                                           {"Black hole", 40 * k::Msun, solar, 100}};
+        return t;
+    }
 
-    // Sets the mass and the elements from a button.
-    void preset(double m, std::map<std::string, double> x) {
+    // Starts from one of these objects.
+    void choose(int i) override {
+        auto &q = presets()[std::clamp(i, 0, int(presets().size()) - 1)];
+        preset(q.mass, q.mix);
+        age = q.age;
+    }
+
+    // Sets the mass and the elements.
+    void preset(double m, const std::map<std::string, double> &x) {
         logM = std::log10(m);
-        for (auto &[a, b] : mix) b = x.count(a) ? x[a] : 0;
+        for (auto &[a, b] : mix) b = x.count(a) ? x.at(a) : 0;
         dirty = true;
     }
 
@@ -420,53 +450,46 @@ public:
         hole.set("uDiscOn", bh ? .8f : 0.f);
         hole.set("uJet", 0.f);
         hole.set("uLensing", bh ? 1.f : 0.f);
+        hole.set("uSky", bh ? 1.f : star ? .35f : .10f); // near a bright object the stars look faint
         hole.set("uDoppler", 1.f);
         hole.set("uBodies", 0);
+        if (bh) r.exposure = .5f;
         if (bh)
             r.fullscreen();
         else { sky(v); }
         glEnable(GL_DEPTH_TEST);
         if (bh) return;
         if (star) {
+            r.exposure = .62f;
+            r.bloom = .05f;
+            r.contrast = 1.1f;
             drawStar(app, sun, v, {0, 0, 0}, 1, obj.temperature, 1.1f, mat3(1), 0);
             if (app.ov.magnetic) field(v);
             r.flush();
             return;
         }
-        planet.use();
-        planet.set("uCentre", vec3(-v.eye));
-        planet.set("uSun", glm::normalize(vec3(.8f, -.55f, .28f)));
-        mat3 rot(1);
+        PlanetLook p;
+        p.centre = vec3(-v.eye);
+        p.sun = glm::normalize(vec3(.8f, -.55f, .28f));
         float a = float(app.wall * .05);
-        rot[0] = {std::cos(a), std::sin(a), 0};
-        rot[1] = {-std::sin(a), std::cos(a), 0};
-        planet.set("uRot", rot);
-        planet.set("uFlat", obj.layers.gas > .5 ? .05f : .003f);
-        planet.set("uSunAngle", .0047f);
+        p.rot[0] = {std::cos(a), std::sin(a), 0};
+        p.rot[1] = {-std::sin(a), std::cos(a), 0};
+        p.flat = obj.layers.gas > .5 ? .05f : .003f;
         bool gas = obj.layers.gas > .02, ocean = obj.layers.water > .1, rocky = !gas && !ocean,
              air = gas || (obj.mass > 2e24);
-        vec3 col = gas ? (obj.layers.gas > .5 ? vec3(.8f, .66f, .5f) : vec3(.3f, .55f, .8f))
+        p.colour = gas ? (obj.layers.gas > .5 ? vec3(.8f, .66f, .5f) : vec3(.3f, .55f, .8f))
                        : vec3(.42f, .36f, .31f) + vec3(.25f, -.04f, -.1f) * float(obj.layers.iron);
-        planet.set("uColour", col);
-        planet.set("uAirColour", vec3(.175f, .409f, 1));
-        planet.set("uAirHeight", gas ? .004f : .0025f);
-        planet.set("uAirDensity", air ? (gas ? .4f : 1.f) : 0.f);
-        planet.set("uUnit", 1.f);
-        planet.set("uSeed", float(int(logM * 10) % 17) + 2.f);
-        planet.set("uTexWidth", 4096.f);
-        planet.set("uLight", 1.6f);
-        planet.set("uAmbient", .004f);
-        planet.set("uKind", gas ? 2.f : air && obj.layers.water > .0002 ? 1.f : air && rocky ? .8f : 0.f);
-        planet.set("uHasTex", 0);
-        planet.set("uEarth", 0);
-        planet.set("uCraters", air ? 0 : 1);
-        planet.set("uShadowCount", 0);
-        planet.set("uRing", vec4(0));
-        planet.set("uOuter", 1.06f);
-        r.blend(1);
-        glBindVertexArray(quadVao());
-        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-        r.blend(0);
+        p.airHeight = gas ? .0012f : .0016f;
+        p.airDensity = air ? (gas ? .4f : 1.f) : 0.f;
+        p.ozone = obj.layers.water > .0002 ? 1.f : 0.f;
+        p.seed = float(int(logM * 10) % 17) + 2.f;
+        p.light = gas ? .8f : air ? 1.f : .8f;
+        p.kind = gas ? 2.f : air && obj.layers.water > .0002 ? 1.f : air && rocky ? .8f : 0.f;
+        p.craters = !air;
+        r.exposure = 1.15f;
+        r.bloom = .02f;
+        r.contrast = 1.18f;
+        planet.draw(r, p);
         if (app.ov.magnetic && obj.layers.iron + obj.layers.gas > .1) field(v);
         r.flush();
     }
@@ -521,30 +544,10 @@ public:
         ui::row("Layers", "metal %.0f %%, rock %.0f %%", L.iron * 100, L.rock * 100);
         ui::row("", "water %.0f %%, gas %.0f %%", L.water * 100, L.gas * 100);
         ui::title(app, "Start from");
-        std::map<std::string, double> solar{{"H", 71},  {"He", 27}, {"C", .3}, {"O", .8},
-                                            {"Fe", .2}, {"Si", .1}, {"Mg", .1}},
-            earth{{"C", .1}, {"O", 30}, {"Mg", 15}, {"Si", 16}, {"Fe", 34}, {"H", .03}};
-
-        struct Q {
-            const char *n;
-            double m;
-            bool gas;
-            double age;
-        } qs[] = {{"Asteroid", 1e16, 0, 100},          {"Earth", k::Mearth, 0, 4600},
-                  {"Jupiter", k::Mjup, 1, 4600},       {"Sun", k::Msun, 1, 4600},
-                  {"Old Sun", k::Msun, 1, 12500},      {"White dwarf", k::Msun, 1, 13900},
-                  {"Blue giant", 20 * k::Msun, 1, 2},  {"Neutron star", 15 * k::Msun, 1, 100},
-                  {"Black hole", 40 * k::Msun, 1, 100}};
-
-        int c = 0;
-        for (auto &q : qs) {
-            if (c++ % 3) ImGui::SameLine();
-            if (ImGui::Button(q.n, {92, 0}) || wanted == c - 1) {
-                preset(q.m, q.gas ? solar : earth);
-                age = q.age;
-            }
+        for (int i = 0; i < int(presets().size()); ++i) {
+            if (i % 3) ImGui::SameLine();
+            if (ImGui::Button(presets()[i].name, {92, 0})) choose(i);
         }
-        wanted = -1;
         if (!prof.r.empty()) {
             ui::title(app, "Inside the object");
             static std::vector<float> d;
@@ -788,6 +791,7 @@ public:
         hole.set("uDiscOn", float(disc));
         hole.set("uJet", app.ov.magnetic ? 1.f : 0.f);
         hole.set("uLensing", float(lens));
+        hole.set("uSky", .8f);
         hole.set("uDoppler", float(dopp));
         vec4 b[6], c[6];
         int n = 0;

@@ -163,6 +163,8 @@ public:
     void flush();         // draws the four lists above and makes them empty
     void blend(int mode); // 0 off, 1 alpha (premultiplied), 2 additive
     float exposure = 1, bloom = .08f, ao = 0, aoRadius = 1, vignette = .25f;
+    // Contrast 1 = the normal film curve. Higher values make dark areas darker and bright areas brighter.
+    float contrast = 1, saturation = 1;
     bool fxaa = true;
     TextureCache textures;
     float renderScale = 1;
