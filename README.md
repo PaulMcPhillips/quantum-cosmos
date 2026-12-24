@@ -115,6 +115,10 @@ The option `--film` starts the tour at once, and `--stop N` starts it at stop N.
 The time slider at the bottom goes to any time of the simulation. When a time is not calculated yet, the
 program first calculates all steps up to it. To type an exact number, hold Ctrl and click on a slider.
 
+![The heliosphere](docs/heliosphere.jpg)
+*The bubble of the solar wind. Orange: the termination shock at 94.8 au. Blue: the heliopause at 121.4 au.
+The gas between the stars comes from the left and gives the bubble a nose and a tail.*
+
 No clock has an end. When the time comes near the end of the slider, the slider becomes longer and the
 simulation runs on. The solar system does this with a window of 400 years that moves forward: the program
 takes the state of the present date and calculates the next window, thus the date can pass the year 3000.
