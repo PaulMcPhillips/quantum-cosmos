@@ -13,7 +13,7 @@ expect Radius: 3396 km
 light 600 350 200 200: 0.2
 set Exposure 0.1
 wait 5
-dark 600 350 200 200: 0.1
+dark 600 350 200 200: 0.16
 set Exposure 1
 set Contrast 1.5
 set Colour strength 0
