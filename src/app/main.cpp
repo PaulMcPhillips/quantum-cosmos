@@ -93,6 +93,62 @@ static void style(App &app, float scale) { // dark theme with one accent colour
     s.ScaleAllSizes(scale);
 }
 
+// The monitor that shows the largest part of the window. GLFW has no function for this. The result is nullptr
+// when the PC has no monitor, for example during a remote session.
+static GLFWmonitor *monitorOf(GLFWwindow *win) {
+    int x, y, w, h, n = 0, most = 0;
+    glfwGetWindowPos(win, &x, &y);
+    glfwGetWindowSize(win, &w, &h);
+    GLFWmonitor **all = glfwGetMonitors(&n), *best = n ? all[0] : nullptr;
+    for (int i = 0; i < n; ++i) {
+        const GLFWvidmode *m = glfwGetVideoMode(all[i]);
+        if (!m) continue;
+        int left, top;
+        glfwGetMonitorPos(all[i], &left, &top);
+        // the size of the area that the window and the monitor have in common
+        int a = std::min(x + w, left + m->width) - std::max(x, left);
+        int b = std::min(y + h, top + m->height) - std::max(y, top);
+        if (a > 0 && b > 0 && a * b > most) most = a * b, best = all[i];
+    }
+    return best;
+}
+
+// Changes from the window to the full screen, or back. The window then gets its old place again.
+static void fullScreen(GLFWwindow *win) {
+    static int x = 100, y = 100, w = 1280, h = 720;
+    if (glfwGetWindowMonitor(win)) {
+        glfwSetWindowMonitor(win, nullptr, x, y, w, h, 0);
+        return;
+    }
+    GLFWmonitor *m = monitorOf(win);
+    const GLFWvidmode *mode = m ? glfwGetVideoMode(m) : nullptr;
+    if (!mode) return;
+    glfwGetWindowPos(win, &x, &y);
+    glfwGetWindowSize(win, &w, &h);
+    glfwSetWindowMonitor(win, m, 0, 0, mode->width, mode->height, mode->refreshRate);
+}
+
+// Shows two lines of text in an empty window. The program uses this while a new scene is not ready.
+static void waitPicture(GLFWwindow *win, const std::string &title, const char *text) {
+    int w, h;
+    glfwGetFramebufferSize(win, &w, &h);
+    if (w < 8 || h < 8) return; // the window is minimised
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
+    auto *d = ImGui::GetForegroundDrawList();
+    ImVec2 a = ImGui::CalcTextSize(title.c_str()), b = ImGui::CalcTextSize(text);
+    d->AddText({(w - a.x) / 2, h / 2.f - a.y * 1.3f}, IM_COL32(235, 240, 250, 255), title.c_str());
+    d->AddText({(w - b.x) / 2, h / 2.f + b.y * .3f}, IM_COL32(150, 165, 190, 255), text);
+    ImGui::Render();
+    const float black[4] = {0, 0, 0, 1};
+    glClearNamedFramebufferfv(0, GL_COLOR, 0, black);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, w, h);
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    glfwSwapBuffers(win);
+}
+
 // A button that stays on. It gets a colour while it is on.
 static bool toggle(const char *n, bool *v, ImVec4 col, const char *tip) {
     bool on = *v;
@@ -267,8 +323,16 @@ int main(int argc, char **argv) {
             if (c == 'P') app.ov.paths = false;
             if (c == 'L') app.ov.labels = false;
         }
+        // Goes to a scene. Do not call this between ImGui::NewFrame() and ImGui::Render().
         auto open = [&](int i) {
-            if (!scenes[i]) scenes[i] = make[i](app);
+            if (!scenes[i]) {
+                // The graphics driver translates the shaders of the scene for the graphics card. It keeps the
+                // result on the disk, thus only the first time is slow.
+                if (!hidden)
+                    waitPicture(win, std::string("The scene \"") + sceneNames[i].button + "\" starts",
+                                "The first time, the graphics driver needs some seconds.");
+                scenes[i] = make[i](app);
+            }
             auto &s = *scenes[i];
             if (!s.ready || app.forgeElement || (app.toForge && i == SceneForge)) {
                 s.start();
@@ -305,6 +369,7 @@ int main(int argc, char **argv) {
         dvec2 press{0, 0};
         bool drag = false; // the mouse turns the camera
         int held = -1;     // the scene that uses the left mouse button now, or -1
+        int arrive = 0;    // 1: the wheel zooms into the next scene, -1: it zooms out to the next scene
         // Saves the finished picture in a PNG file. Only the hidden mode uses this.
         auto save = [&](const std::string &file) {
             std::vector<unsigned char> px(size_t(o.w) * o.h * 3);
@@ -374,6 +439,13 @@ int main(int argc, char **argv) {
                 int r = app.request;
                 app.request = -1;
                 open(r);
+                if (arrive) { // the player came with the wheel: the camera continues its motion
+                    auto &c = scenes[r]->cam;
+                    c.setDist(arrive > 0 ? std::min(c.maxDist * .7, c.dist * 1.8)
+                                         : std::max(c.minDist * 1.5, c.dist * .5));
+                    if (r != SceneUniverse) c.wantDist = c.dist * (arrive > 0 ? .55 : 2);
+                    arrive = 0;
+                }
             }
             Scene &s = *scenes[cur];
             ImGuiIO &io = ImGui::GetIO();
@@ -428,13 +500,7 @@ int main(int argc, char **argv) {
                     if (wheelLimit > 5) {
                         int n = in ? s.zoomIn() : s.zoomOut();
                         wheelLimit = 0;
-                        if (n >= 0) {
-                            open(n);
-                            auto &c = scenes[n]->cam;
-                            c.setDist(in ? std::min(c.maxDist * .7, c.dist * 1.8)
-                                         : std::max(c.minDist * 1.5, c.dist * .5));
-                            if (n != SceneUniverse) c.wantDist = c.dist * (in ? .55 : 2);
-                        }
+                        if (n >= 0) app.go(n), arrive = in ? 1 : -1;
                     }
                 }
             }
@@ -468,20 +534,11 @@ int main(int argc, char **argv) {
                 if (ImGui::IsKeyPressed(ImGuiKey_F5)) Shader::reloadAll();
                 if (ImGui::IsKeyPressed(ImGuiKey_Period)) s.rate = std::min(s.rateMax(), s.rate * 2);
                 if (ImGui::IsKeyPressed(ImGuiKey_Comma)) s.rate = std::max(s.rateMin(), s.rate / 2);
-                if (ImGui::IsKeyPressed(ImGuiKey_F11)) {
-                    static int x, y, w, h;
-                    if (glfwGetWindowMonitor(win))
-                        glfwSetWindowMonitor(win, nullptr, x, y, w, h, 0);
-                    else {
-                        glfwGetWindowPos(win, &x, &y);
-                        glfwGetWindowSize(win, &w, &h);
-                        auto *m = glfwGetPrimaryMonitor();
-                        auto *md = glfwGetVideoMode(m);
-                        glfwSetWindowMonitor(win, m, 0, 0, md->width, md->height, md->refreshRate);
-                    }
-                }
-                if (ImGui::IsKeyPressed(ImGuiKey_Escape) && glfwGetWindowMonitor(win))
-                    glfwSetWindowMonitor(win, nullptr, 100, 100, 1600, 900, 0);
+                if (ImGui::IsKeyPressed(ImGuiKey_F11, false)) fullScreen(win);
+                // Esc first stops the tool of the scene. If there is no tool in use, it leaves the full
+                // screen.
+                if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !s.cancel() && glfwGetWindowMonitor(win))
+                    fullScreen(win);
             }
             ren.textures.pump();
             ren.vignette = .25f;

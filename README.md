@@ -33,6 +33,9 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Run
 The first build downloads the source code of GLFW, GLM and Dear ImGui into the build folder. It installs
 nothing. When the path of the project is long, the build folder is `%TEMP%\QuantumCosmos-build`.
 
+The first start of a scene can need up to 10 seconds, because the graphics driver must translate the shaders.
+It keeps the result, thus all later starts are fast.
+
 ### Maps of the planets
 
 Git does not contain the maps, because they need 220 MB. In a new clone, build the program first. Then get the
@@ -48,8 +51,9 @@ continents.
 
 ## Scenes
 
-The buttons at the top select the scene. The scenes are also connected: turn the wheel at the limit of the zoom
-to go to the next scale, and use the buttons that give an object to a different scene.
+The buttons at the top select the scene. The mouse wheel connects Nucleus, Atom, Molecules, Life and Universe:
+turn it at the limit of the zoom to go to the next scale. Some scenes also have a button that gives an object to
+a different scene.
 
 | Scene | Size | What you can do |
 |---|---|---|
@@ -76,7 +80,7 @@ to go to the next scale, and use the buttons that give an object to a different 
 | R, G, M | Show radiation, gravity, magnetic fields |
 | T | Show the borders and the motion of the plates |
 | P, L | Show paths, names |
-| H, F1, F11 | Hide the menu, help, full screen |
+| H, F1, F11 | Hide the menu, help, full screen on or off |
 
 The time slider at the bottom goes to any time of the simulation. When a time is not calculated yet, the
 program first calculates all steps up to it. To type an exact number, hold Ctrl and click on a slider.

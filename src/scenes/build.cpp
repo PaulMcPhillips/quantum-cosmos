@@ -176,6 +176,7 @@ public:
     void hover(const View &v, vec2 mouse, bool inside) override;
     void click(const View &v, vec2 mouse) override;
     void keys() override;
+    bool cancel() override;
 
     const char *keyHelp() const override {
         return "Left mouse button: launch an object. Pull it to give the object a speed\n"
@@ -742,7 +743,7 @@ void BuildScene::keys() {
     bool ctrl = ImGui::GetIO().KeyCtrl;
     if (ImGui::IsKeyPressed(ImGuiKey_N, false)) tool = !tool, aim = {};
     if (ImGui::IsKeyPressed(ImGuiKey_Enter, false) && aim.on) launch();
-    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) aim = {};
+
     if (ImGui::IsKeyPressed(ImGuiKey_C, false) && selected) setFocus(selected, false);
     if (ctrl && ImGui::IsKeyPressed(ImGuiKey_Z, false) && goal < 0) back = true;
     const auto *b = view.find(selected);
@@ -750,6 +751,13 @@ void BuildScene::keys() {
         uint32_t id = selected;
         act("Remove " + b->t->name, [id](Sandbox &w) { w.remove(id); });
     }
+}
+
+// Removes the arrow of the launch tool. The result is false when there is no arrow.
+bool BuildScene::cancel() {
+    bool was = aim.on;
+    aim = {};
+    return was;
 }
 
 // ------------------------------------------------------------------ The picture

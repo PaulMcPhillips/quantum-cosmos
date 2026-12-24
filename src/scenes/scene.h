@@ -140,6 +140,10 @@ public:
 
     virtual void keys() {} // more keys for this scene
 
+    // The key Esc: the scene stops its current tool. The result is false when no tool is in use. Then the
+    // program uses the key to leave the full screen.
+    virtual bool cancel() { return false; }
+
     virtual const char *keyHelp() const { return ""; }
 
     virtual int zoomIn() const { return -1; }
