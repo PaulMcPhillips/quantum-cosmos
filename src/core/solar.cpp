@@ -524,10 +524,26 @@ static void start(SmallBody &s) {
     s.t0 = s.tp;
 } // state at the perihelion
 
-// Position of an asteroid or comet on its two-body orbit around the Sun.
+// Position of an asteroid or comet on its two-body orbit around the Sun. For a comet with more than one
+// passage, the orbit of the nearest passage is valid. In the middle between two passages, far from the Sun,
+// the result moves slowly from the old orbit to the new one. Thus the comet does not jump.
 dvec3 smallBodyPosition(const SmallBody &b, double jd, dvec3 *vel) {
     dvec3 r, v;
-    propagate(muDay, b.r0, b.v0, jd - b.t0, r, v);
+    if (b.passages.size() < 2)
+        propagate(muDay, b.r0, b.v0, jd - b.t0, r, v);
+    else {
+        size_t i = 0; // passages i and i + 1 are before and after the date
+        while (i + 2 < b.passages.size() && jd > b.passages[i + 1].tp) ++i;
+        const SmallBody &p = b.passages[i], &q = b.passages[i + 1];
+        // w goes from 0 (orbit p) to 1 (orbit q). dw is its change for each day.
+        double width = (q.tp - p.tp) / 4, x = std::clamp((jd - (p.tp + q.tp) / 2) / width + .5, 0., 1.),
+               w = x * x * (3 - 2 * x), dw = 6 * x * (1 - x) / width;
+        dvec3 r2, v2;
+        propagate(muDay, p.r0, p.v0, jd - p.t0, r, v);
+        propagate(muDay, q.r0, q.v0, jd - q.t0, r2, v2);
+        v = glm::mix(v, v2, w) + (r2 - r) * dw; // the derivative of the line below
+        r = glm::mix(r, r2, w);
+    }
     if (vel) *vel = v;
     return r;
 }
@@ -557,7 +573,8 @@ std::vector<SmallBody> loadAsteroids(const std::string &f) {
     return v;
 }
 
-// Reads the comets. Their file gives the perihelion date directly.
+// Reads the comets. Their file gives the perihelion date directly. Lines with the same name are different
+// passages of one comet.
 std::vector<SmallBody> loadComets(const std::string &f) {
     std::vector<SmallBody> v;
     for (auto &r : readCsv(f + "/comets.csv")) {
@@ -576,7 +593,12 @@ std::vector<SmallBody> loadComets(const std::string &f) {
         s.cls = "comet";
         s.a = std::abs(s.e - 1) > 1e-9 ? s.q / (1 - s.e) : 1e9;
         start(s);
-        v.push_back(s);
+        if (!v.empty() && v.back().name == s.name) {
+            SmallBody &c = v.back(), first = c;
+            if (c.passages.empty()) c.passages.push_back(first);
+            c.passages.push_back(s);
+        } else
+            v.push_back(s);
     }
     return v;
 }

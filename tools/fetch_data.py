@@ -159,6 +159,26 @@ def moons():
             print("moon", name, "period", round(2*math.pi/n, 6), "days", flush=True)
 
 
+# The planets change the orbit of a comet between two passages near the Sun. For these comets, JPL Horizons gives
+# the orbit at each passage: start of the name, command for Horizons, dates (JD).
+PASSAGES = {
+    "1P/": ("DES=1P;CAP;NOFRAG", [2391598.5, 2418781.5, 2446471.0, 2474034.0, 2500573.5]),  # Halley, 1835 to 2134
+    "C/1995 O1": ("DES=C/1995 O1;", [2450539.5]),  # Hale-Bopp, 1997
+}
+
+
+def orbit_at(target, dates):
+    """Return [epoch, e, q, i, node, peri, tp] of a comet for each date. Units: au, degrees, JD."""
+    q = {"format": "text", "COMMAND": f"'{target}'", "OBJ_DATA": "'NO'", "EPHEM_TYPE": "'ELEMENTS'",
+         "CENTER": "'500@10'", "REF_PLANE": "'ECLIPTIC'", "OUT_UNITS": "'AU-D'", "CSV_FORMAT": "'YES'",
+         "TLIST": " ".join(f"'{d}'" for d in dates)}
+    text = get("https://ssd.jpl.nasa.gov/api/horizons.api?" + urllib.parse.urlencode(q)).decode()
+    if "$$SOE" not in text:
+        raise RuntimeError(f"Horizons gave no orbit for {target}: {text[-400:]}")
+    table = [line.split(",") for line in text.split("$$SOE")[1].split("$$EOE")[0].strip().splitlines()]
+    return [[f"{float(c[0]):.1f}"] + [f"{float(v):.12g}" for v in c[2:7]] + [f"{float(c[7]):.6f}"] for c in table]
+
+
 def small():
     """Asteroids (H < 13) and comets. Angles in degrees, distances in au, times in JD."""
     base = "https://ssd-api.jpl.nasa.gov/sbdb_query.api?full-prec=true&"
@@ -181,7 +201,13 @@ def small():
         w = csv.writer(f)
         w.writerow("name epoch e q i om w tp M1 K1".split())
         for r in keep:
-            w.writerow([r[0].strip(), *r[1:8], r[8] or 8, r[9] or 10])
+            name = r[0].strip()
+            orbits = [r[1:8]]
+            for start, (target, dates) in PASSAGES.items():
+                if name.startswith(start):
+                    orbits = orbit_at(target, dates)
+            for orbit in orbits:  # more than one line for a comet with more than one passage
+                w.writerow([name, *orbit, r[8] or 8, r[9] or 10])
     print("comets", len(keep), flush=True)
 
 

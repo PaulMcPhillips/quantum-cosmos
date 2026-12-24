@@ -853,6 +853,18 @@ public:
             r.spheres.push_back({v.rel(p), float(radius(focus)), {.4f, .37f, .34f, 1}});
             tag(v, p, focusName(focus), IM_COL32(230, 215, 190, 255));
         }
+        if (focus.kind == KBody && focus.index == 4 && jd >= landingDate && cam.dist < 15000)
+            tag(v, R[4] + landingPlace() * radius(focus), "Apollo 11", IM_COL32(255, 225, 150, 255));
+    }
+
+    // The lunar module of Apollo 11 landed on 20 July 1969 at 20:17 Universal Time, at the latitude 0.674 and
+    // the longitude 23.473 degrees. The result is the direction from the centre of the Moon.
+    static inline const double landingDate = julianDate(1969, 7, 20.845);
+
+    dvec3 landingPlace() const {
+        const double la = .674 * k::pi / 180, lo_ = 23.473 * k::pi / 180;
+        return bodyRotation(*infoFor("Moon"), jd) *
+               dvec3(std::cos(la) * std::cos(lo_), std::cos(la) * std::sin(lo_), std::sin(la));
     }
 
     // A comet: the nucleus, its name and its tails.
@@ -1211,8 +1223,14 @@ public:
             ui::row("From the Sun", "%.4f au", d / k::au_km);
             ui::row("Sunlight", "%s W/m\u00b2", number(1361 / std::pow(d / k::au_km, 2)).c_str());
             double e = glm::distance(position(focus), R[3]);
-            if (e > 1000) ui::row("From the Earth", "%s km", number(e).c_str());
-            if (e > 1000) ui::row("Light time", "%.1f min", e / k::c_km / 60);
+            if (e > 1000) {
+                double light = e / k::c_km; // seconds
+                ui::row("From the Earth", "%s km", number(e).c_str());
+                if (light < 60)
+                    ui::row("Light time", "%.2f s", light);
+                else
+                    ui::row("Light time", "%.1f min", light / 60);
+            }
             if (focus.kind == KBody) ui::row("Orbit speed", "%.2f km/s", glm::length(V[focus.index] - V[0]));
         }
         if (focus.kind == KStar) {
@@ -1317,6 +1335,14 @@ public:
                         dvec3 s = R[0] - position(focus);
                         if (focus.index || focus.kind)
                             cam.yaw = std::atan2(s.y, s.x) + (focus.kind == KComet ? 1.4 : .3);
+                        if (jd == landingDate) {
+                            // The Sun is low above the landing place. The camera is a little to its light
+                            // side.
+                            dvec3 d = landingPlace();
+                            cam.yaw = std::atan2(d.y, d.x) + .35;
+                            cam.pitch = std::asin(d.z);
+                        }
+                        snprintf(dateText, sizeof dateText, "%04d-%02d-%02d", e.y, e.m, int(e.d));
                     }
                 ImGui::EndCombo();
             }

@@ -176,8 +176,9 @@ The program is `QuantumCosmos.exe` in the build folder.
 - **Molecules use classical reactive dynamics**, not a quantum calculation for each electron.
 - **Life means the first steps only**: membranes, protocells and genomes that evolve. The program does not
   simulate a complete living cell.
-- **Asteroids, comets and moons** move on two-body orbits. The Sun, the planets, the Moon, the large asteroids
-  and Apophis use the full N-body calculation. After 2029 the path of Apophis is not accurate.
+- **Asteroids, comets and moons** move on two-body orbits. Only Halley's comet has a separate orbit for each of
+  its five passages from 1835 to 2134. The Sun, the planets, the Moon, the large asteroids and Apophis use the
+  full N-body calculation. After 2029 the path of Apophis is not accurate.
 - **Black holes do not rotate** in the scene "Black hole".
 - **Galaxies** have no gas pressure and make no new stars.
 - **Planet formation** uses bodies with a larger collision size, otherwise it needs too much time.

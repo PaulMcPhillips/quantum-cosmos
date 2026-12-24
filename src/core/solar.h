@@ -48,6 +48,9 @@ struct SmallBody {
     bool comet;
     std::string cls;
     double a;
+    // The planets change the orbit of a comet between two passages near the Sun. If the file has more than
+    // one passage of a comet, this list has the orbit of each of them, in the order of time.
+    std::vector<SmallBody> passages;
 }; // au, rad, JD
 
 std::vector<SmallBody> loadAsteroids(const std::string &folder);

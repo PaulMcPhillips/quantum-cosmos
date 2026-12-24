@@ -154,12 +154,38 @@ static void moons() {
         double e = glm::distance(x.position(x.checkJd), x.check) / x.a;
         check(b, e < 0.04, e);
     }
+
+    // Comets against JPL Horizons (position in au). Halley: the passage of 1910, the visit of the space
+    // probes in 1986, the farthest place in 2023, and the passage of 2061.
+    struct {
+        const char *text, *name;
+        double jd, limit;
+        dvec3 at;
+    } const places[] = {
+        {"Halley in May 1910", "1P/", 2418810.5, .001, {-.439293, -.725421, .001137}},
+        {"Halley in February 1986", "1P/", 2446481.5, .001, {.051944, -.617960, .116580}},
+        {"Halley in December 2023", "1P/", 2460287.5, .5, {-19.847030, 27.241324, -9.953325}},
+        {"Halley in August 2061", "1P/", 2474040.5, .001, {.175145, -.565047, .142753}},
+        {"Hale-Bopp in April 1997", "C/1995 O1", 2450539.5, .001, {-.121115, .579717, .696399}}};
+
     auto c = loadComets(dataDir());
-    double jd = julianDate(1986, 2, 9.46);
-    for (auto &s : c)
-        if (s.name.starts_with("1P/"))
-            near("Halley distance at the 1986 perihelion, au", glm::length(smallBodyPosition(s, jd)), 0.5871,
-                 0.03);
+    check("Comets loaded", c.size() == 22, double(c.size()));
+    for (auto &p : places)
+        for (auto &s : c)
+            if (s.name.starts_with(p.name)) {
+                double e = glm::distance(smallBodyPosition(s, p.jd), p.at);
+                check((std::string(p.text) + ": error of the position, au").c_str(), e < p.limit, e);
+            }
+    // Between two passages, the comet does not jump, and its speed agrees with its positions.
+    double jump = 0, slip = 0;
+    for (double jd = julianDate(1801, 1, 1); jd < julianDate(2199, 1, 1); jd += 7) {
+        dvec3 v0, v1, r0 = smallBodyPosition(c[0], jd, &v0), r1 = smallBodyPosition(c[0], jd + .5, &v1);
+        double move = glm::distance(r0, r1) / .5;
+        jump = std::max(jump, move * k::au_km / k::day);
+        slip = std::max(slip, glm::distance((r1 - r0) / .5, (v0 + v1) * .5) / move);
+    }
+    check("Halley from 1801 to 2199: largest speed, km/s", jump < 56, jump);
+    check("  difference between the speed and the change of the position", slip < .001, slip);
     check("Asteroids loaded", loadAsteroids(dataDir()).size() > 15000);
     check("Stars loaded", loadStars(dataDir()).size() > 100000);
     // The subsolar longitude shows that the rotation of the Earth is correct: at 12:00 UTC the Sun is near
