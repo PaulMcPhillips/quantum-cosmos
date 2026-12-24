@@ -78,6 +78,23 @@ different scene.
 | Galaxies | 10²² m | The graphics card calculates the gravity between all pairs of 40 960 particles. |
 | Sandbox | 10⁴ to 10¹⁵ m | The mini-game: build your own planetary systems. |
 
+## The guided tour
+
+The button **Tour** in the time bar starts a film of about two and a half minutes. It goes from the quark to
+the galaxy in 16 stops. At each stop the camera moves slowly, a caption explains the picture, and a ruler at
+the lower edge shows the size of the picture, from 10⁻¹⁵ metres to 10²² metres. The menus stay away while the
+film runs.
+
+![The guided tour](docs/tour.jpg)
+
+| Key | Effect |
+|---|---|
+| Esc | Stop the film and bring the menus back |
+| Left, Right | One stop back or forward |
+| Space | Hold the film, or let it go on |
+
+The option `--film` starts the tour at once, and `--stop N` starts it at stop N.
+
 ## Controls
 
 | Input | Effect |
@@ -90,6 +107,7 @@ different scene.
 | T | Show the borders and the motion of the plates |
 | P, L | Show paths, names |
 | H, F1, F11 | Hide the menu, help, full screen on or off |
+| Tour (button) | The guided film from the quark to the galaxy |
 
 The time slider at the bottom goes to any time of the simulation. When a time is not calculated yet, the
 program first calculates all steps up to it. To type an exact number, hold Ctrl and click on a slider.
@@ -206,7 +224,7 @@ objects and its changes in the time, thus a file is small and a person can read 
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Test
 ```
 
-This starts 36 groups with 555 checks of the physics and of the game rules. They compare the results with
+This starts 37 groups with 560 checks of the physics and of the game rules. They compare the results with
 measured values, published papers or exact solutions. Some of them:
 
 | Check | Result | Reference |
@@ -256,6 +274,7 @@ The program is `QuantumCosmos.exe` in the build folder.
 | `--dist D`, `--yaw A`, `--pitch A` | Set the camera |
 | `--overlay LETTERS` | r radiation, g gravity, m magnetic, t plates, c plate colours, f age of the sea floor |
 | `--shot FILE.png`, `--size WxH`, `--no-ui` | Save a picture without a window |
+| `--film`, `--stop N` | Start the guided tour, at stop N |
 | `--play FILE` | A robot does the steps in the file |
 | `--saves FOLDER` | Use a different folder for saved systems |
 | `--scale S` | Size of the menus, for example 1.5. Without this option, the program uses the display scale of Windows |
@@ -318,7 +337,7 @@ The code has three layers. A layer uses only the layers above it in this table.
 | `engine/ui` | `qc_engine` | The controls: theme, widgets and the inspector that builds a menu from `describe()` |
 | `engine/world` | `qc_engine` | `Space`: one simulation with its own clock, its own camera and its own settings. `World` holds the spaces of a file. |
 | `engine/spaces` | `qc_engine` | The 16 kinds of space: nucleus, atom, wave, molecules, proteins, membrane, cell, tissue, worm, gravity, rocks, disc, forge, blackhole, galaxies, universe |
-| `game` | `QuantumCosmos` | The game: the scenes, the top bar, the missions and the story |
+| `game` | `QuantumCosmos` | The game: the scenes, the top bar, the missions, the story and the guided tour (`game/tour.h`) |
 | `editor` | `CosmosEditor` | The editor: panels, 3D view with handles, time line, charts |
 | `shaders` | | GLSL. F5 loads them again while the program runs. |
 | `tests` | | `tests.cpp` for the physics, `robot/` for the complete program |

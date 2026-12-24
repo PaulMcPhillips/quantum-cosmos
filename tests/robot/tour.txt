@@ -1,0 +1,34 @@
+# The guided tour: the film from the quark to the galaxy with captions and a ruler of the sizes.
+# It starts at the button "Tour" in the time bar, and it hides all menus while it runs.
+click Tour
+wait 90
+# While the film runs, the menus are away. Only the keys work.
+unseen Pause
+unseen Radiation
+
+# The right arrow goes to the next stop. Stop 2 opens the scene Atom, stop 3 the scene Molecules.
+key RightArrow
+wait 120
+key RightArrow
+wait 150
+expect status: Molecules
+
+# The space bar holds the film and the simulation. The second press lets both go on.
+key Space
+wait 30
+key Space
+wait 30
+
+# Esc stops the film and gives the menus back.
+key Escape
+wait 20
+see Pause
+see Radiation
+
+# The left arrow at the first stop ends the film too.
+click Tour
+wait 60
+unseen Pause
+key LeftArrow
+wait 20
+see Pause

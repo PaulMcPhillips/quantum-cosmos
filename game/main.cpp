@@ -7,6 +7,7 @@
 #include "engine/ui/theme.h"
 #include "missions.h"
 #include "scene.h"
+#include "tour.h"
 #include <algorithm>
 #include <cstring>
 #include <filesystem>
@@ -19,6 +20,8 @@ struct Options {
     double time = -1e300, dist = 0, yaw = 99, pitch = 99, rate = 0, simulate = 0;
     std::string overlay;
     bool noUi = false, tour = false;
+    bool film = false; // start the guided tour at once
+    int stop = 0;      // the tour starts at this stop. It helps a test to make a picture.
     double wheel = 0;
     int preset = -1;
     std::string play;  // steps for the robot
@@ -109,6 +112,10 @@ int main(int argc, char **argv) {
             o.wheel = atof(next());
         else if (a == "--tour")
             o.tour = true;
+        else if (a == "--film")
+            o.film = true;
+        else if (a == "--stop")
+            o.stop = atoi(next());
         else if (a == "--preset")
             o.preset = atoi(next());
         else if (a == "--play")
@@ -124,7 +131,8 @@ int main(int argc, char **argv) {
                 "Options: --scene NAME or 0..%d  --focus NAME  --time T  --dist D  --yaw A  --pitch A  "
                 "--rate R  "
                 "--overlay rgmtcf  --simulate SECONDS  --frames N  --shot FILE.png  --size WxH  --no-ui  "
-                "--preset N  --tour (opens all scenes, for a test)  --wheel V (turns the wheel, for a "
+                "--preset N  --film (the guided tour)  --stop N (the tour starts here)  --tour (opens all "
+                "scenes, for a test)  --wheel V (turns the wheel, for a "
                 "test)  --play FILE (a robot uses the menus, see engine/platform/robot.h)  --saves FOLDER  "
                 "--scale 1.5 (size of the menus)\n",
                 SceneCount - 1);
@@ -159,9 +167,10 @@ int main(int argc, char **argv) {
         addMissionSystems();
         ScenePtr scenes[SceneCount],
             otherMethod; // the scene "Planet formation" has two methods, thus two scenes
-        ScenePtr (*make[SceneCount])(App &) = {
-            makeNucleus, makeAtom,   makeWave,  makeMolecules, makeProteins, makeLife,      makeCell,  makeTissue,
-            makeWorm,    makeForge,  makeFormation, makeUniverse, makeBlackHole, makeMerger, makeBuild};
+        ScenePtr (*make[SceneCount])(App &) = {makeNucleus,   makeAtom,   makeWave,      makeMolecules,
+                                               makeProteins,  makeLife,   makeCell,      makeTissue,
+                                               makeWorm,      makeForge,  makeFormation, makeUniverse,
+                                               makeBlackHole, makeMerger, makeBuild};
         int cur = o.scene;
         float fade = 1;
         bool ui = !o.noUi, help = false;
@@ -213,6 +222,12 @@ int main(int argc, char **argv) {
                     app.wall += 1 / 60.;
                     s.update(1 / 60.);
                 }
+        }
+        // The guided tour: a film from the quark to the galaxy with captions and a ruler of the sizes.
+        Tour tour;
+        if (o.film) {
+            tour.start(app, ui, o.stop);
+            ui = false;
         }
         double wheelLimit = 0;
         int frame = 0;
@@ -269,6 +284,10 @@ int main(int argc, char **argv) {
             }
             Scene &scene = *scenes[cur];
             Space &s = scene.space();
+            if (tour.running()) {
+                tour.update(app, cur, s, dt);
+                if (!tour.running()) ui = tour.menus(); // the last stop is over
+            }
             ImGuiIO &io = ImGui::GetIO();
             win.beginMenus();
             if (!o.play.empty()) {
@@ -336,7 +355,15 @@ int main(int argc, char **argv) {
                 s.release(v, mouse);
             }
             s.hover(v, mouse, !io.WantCaptureMouse && !drag);
-            if (!io.WantTextInput) {
+            if (!io.WantTextInput && tour.running()) {
+                // While the tour runs, the keys belong to the tour.
+                if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) tour.finish(app);
+                if (ImGui::IsKeyPressed(ImGuiKey_RightArrow, false)) tour.skip(app, 1);
+                if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow, false)) tour.skip(app, -1);
+                if (ImGui::IsKeyPressed(ImGuiKey_Space, false)) tour.pause();
+                if (ImGui::IsKeyPressed(ImGuiKey_F11, false)) win.fullScreen();
+                if (!tour.running()) ui = tour.menus();
+            } else if (!io.WantTextInput) {
                 if (ImGui::IsKeyPressed(ImGuiKey_Space)) s.playing = !s.playing;
                 if (ImGui::IsKeyPressed(ImGuiKey_H)) ui = !ui;
                 if (ImGui::IsKeyPressed(ImGuiKey_R)) app.ov.radiation = !app.ov.radiation;
@@ -411,6 +438,12 @@ int main(int argc, char **argv) {
                 ImGui::SetItemTooltip("Space");
                 ImGui::SameLine();
                 if (ImGui::Button("Restart")) s.restart();
+                ImGui::SameLine();
+                if (ImGui::Button("Tour")) {
+                    tour.start(app, ui);
+                    ui = false;
+                }
+                ImGui::SetItemTooltip("A guided film from the quark to the galaxy");
                 ImGui::SameLine();
                 double t = s.now(), lo = s.tMin(), hi = s.tMax();
                 ImGui::AlignTextToFramePadding();
@@ -503,6 +536,7 @@ int main(int argc, char **argv) {
                     ImGui::End();
                 }
             }
+            tour.draw(s, float(ww), float(wh), sx);
             fade = std::max(0.f, fade - float(dt) * 2.2f);
             if (fade > 0 && !hidden)
                 ImGui::GetForegroundDrawList()->AddRectFilled({0, 0}, {float(ww), float(wh)},
