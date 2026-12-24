@@ -1,0 +1,1333 @@
+tree,mother,first,last,kind,name,text
+AB,-1,1,7,,AB,One of the first cells
+P1,-1,1,9,,P1,One of the first cells
+ABa,0,8,22,,ABa,embryonic cell
+ABp,0,8,22,,ABp,embryonic cell
+EMS,1,10,27,,EMS,One of the first cells
+P2,1,10,31,germ,P2,One of the first cells
+ABal,2,23,39,,ABal,embryonic cell
+ABar,2,23,39,,ABar,embryonic cell
+ABpl,3,23,39,,ABpl,embryonic cell
+ABpr,3,23,39,,ABpr,embryonic cell
+E,4,28,48,,E,One of the first cells
+MS,4,28,47,,MS,One of the first cells
+C,5,32,52,,C,One of the first cells
+P3,5,32,60,germ,P3,One of the first cells
+ABala,6,40,58,,ABala,embryonic cell
+ABalp,6,40,58,,ABalp,embryonic cell
+ABara,7,40,59,,ABara,embryonic cell
+ABarp,7,40,59,,ABarp,embryonic cell
+ABpla,8,40,58,,ABpla,embryonic cell
+ABplp,8,40,58,,ABplp,embryonic cell
+ABpra,9,40,58,,ABpra,embryonic cell
+ABprp,9,40,58,,ABprp,embryonic cell
+MSa,11,48,66,,MSa,embryonic cell
+MSp,11,48,66,,MSp,embryonic cell
+Ea,10,49,86,,Ea,embryonic cell
+Ep,10,49,86,,Ep,embryonic cell
+Ca,12,53,76,,Ca,embryonic cell
+Cp,12,53,74,,Cp,embryonic cell
+ABalaa,14,59,81,,ABalaa,embryonic cell
+ABalap,14,59,80,,ABalap,embryonic cell
+ABalpa,15,59,80,,ABalpa,embryonic cell
+ABalpp,15,59,80,,ABalpp,embryonic cell
+ABplaa,18,59,79,,ABplaa,embryonic cell
+ABplap,18,59,79,,ABplap,embryonic cell
+ABplpa,19,59,80,,ABplpa,embryonic cell
+ABplpp,19,59,80,,ABplpp,embryonic cell
+ABpraa,20,59,79,,ABpraa,embryonic cell
+ABprap,20,59,80,,ABprap,embryonic cell
+ABprpa,21,59,81,,ABprpa,embryonic cell
+ABprpp,21,59,81,,ABprpp,embryonic cell
+ABaraa,16,60,80,,ABaraa,embryonic cell
+ABarap,16,60,80,,ABarap,embryonic cell
+ABarpa,17,60,82,,ABarpa,embryonic cell
+ABarpp,17,60,84,,ABarpp,embryonic cell
+D,13,61,95,,D,One of the first cells
+P4,13,61,127,germ,P4,One of the first cells
+MSaa,22,67,92,,MSaa,embryonic cell
+MSap,22,67,94,,MSap,embryonic cell
+MSpa,23,67,92,,MSpa,embryonic cell
+MSpp,23,67,94,,MSpp,embryonic cell
+Cpa,27,75,108,,Cpa,embryonic cell
+Cpp,27,75,110,,Cpp,embryonic cell
+Caa,26,77,109,,Caa,embryonic cell
+Cap,26,77,114,,Cap,embryonic cell
+ABplaaa,32,80,108,,ABplaaa,embryonic cell
+ABplaap,32,80,108,,ABplaap,embryonic cell
+ABplapa,33,80,108,,ABplapa,embryonic cell
+ABplapp,33,80,109,,ABplapp,embryonic cell
+ABpraaa,36,80,110,,ABpraaa,embryonic cell
+ABpraap,36,80,108,,ABpraap,embryonic cell
+ABalapa,29,81,111,,ABalapa,embryonic cell
+ABalapp,29,81,110,,ABalapp,embryonic cell
+ABalpaa,30,81,110,,ABalpaa,embryonic cell
+ABalpap,30,81,110,,ABalpap,embryonic cell
+ABalppa,31,81,110,,ABalppa,embryonic cell
+ABalppp,31,81,110,,ABalppp,embryonic cell
+ABaraaa,40,81,111,,ABaraaa,embryonic cell
+ABaraap,40,81,110,,ABaraap,embryonic cell
+ABarapa,41,81,110,,ABarapa,embryonic cell
+ABarapp,41,81,110,,ABarapp,embryonic cell
+ABplpaa,34,81,110,,ABplpaa,embryonic cell
+ABplpap,34,81,110,,ABplpap,embryonic cell
+ABplppa,35,81,111,,ABplppa,embryonic cell
+ABplppp,35,81,110,,ABplppp,embryonic cell
+ABprapa,37,81,108,,ABprapa,embryonic cell
+ABprapp,37,81,109,,ABprapp,embryonic cell
+ABalaaa,28,82,113,,ABalaaa,embryonic cell
+ABalaap,28,82,112,,ABalaap,embryonic cell
+ABprpaa,38,82,110,,ABprpaa,embryonic cell
+ABprpap,38,82,111,,ABprpap,embryonic cell
+ABprppa,39,82,113,,ABprppa,embryonic cell
+ABprppp,39,82,112,,ABprppp,embryonic cell
+ABarpaa,42,83,110,,ABarpaa,embryonic cell
+ABarpap,42,83,111,,ABarpap,embryonic cell
+ABarppa,43,85,112,,ABarppa,embryonic cell
+ABarppp,43,85,113,,ABarppp,embryonic cell
+Eal,24,87,129,,Eal,embryonic cell
+Ear,24,87,132,,Ear,embryonic cell
+Epl,25,87,132,,Epl,embryonic cell
+Epr,25,87,134,,Epr,embryonic cell
+MSaaa,46,93,121,,MSaaa,embryonic cell
+MSaap,46,93,120,,MSaap,embryonic cell
+MSpaa,48,93,122,,MSpaa,embryonic cell
+MSpap,48,93,120,,MSpap,embryonic cell
+MSapa,47,95,124,,MSapa,embryonic cell
+MSapp,47,95,124,,MSapp,embryonic cell
+MSppa,49,95,124,,MSppa,embryonic cell
+MSppp,49,95,124,,MSppp,embryonic cell
+Da,44,96,137,,Da,embryonic cell
+Dp,44,96,136,,Dp,embryonic cell
+ABplaaaa,54,109,139,,ABplaaaa,embryonic cell
+ABplaaap,54,109,141,,ABplaaap,embryonic cell
+ABplaapa,55,109,140,,ABplaapa,embryonic cell
+ABplaapp,55,109,138,,ABplaapp,embryonic cell
+ABplapaa,56,109,143,,ABplapaa,embryonic cell
+ABplapap,56,109,140,,ABplapap,embryonic cell
+ABpraapa,59,109,140,,ABpraapa,embryonic cell
+ABpraapp,59,109,138,,ABpraapp,embryonic cell
+ABprapaa,74,109,142,,ABprapaa,embryonic cell
+ABprapap,74,109,139,,ABprapap,embryonic cell
+Cpaa,50,109,142,,Cpaa,embryonic cell
+Cpap,50,109,144,,Cpap,embryonic cell
+ABplappa,57,110,142,,ABplappa,embryonic cell
+ABplappp,57,110,145,,ABplappp,embryonic cell
+ABprappa,75,110,144,,ABprappa,embryonic cell
+ABprappp,75,110,146,,ABprappp,embryonic cell
+Caaa,52,110,145,,Caaa,embryonic cell
+Caap,52,110,153,,Caap,embryonic cell
+ABalappa,61,111,147,,ABalappa,embryonic cell
+ABalappp,61,111,144,,ABalappp,embryonic cell
+ABalpaaa,62,111,145,,ABalpaaa,embryonic cell
+ABalpaap,62,111,139,,ABalpaap,embryonic cell
+ABalpapa,63,111,142,,ABalpapa,embryonic cell
+ABalpapp,63,111,139,,ABalpapp,embryonic cell
+ABalppaa,64,111,147,,ABalppaa,embryonic cell
+ABalppap,64,111,143,,ABalppap,embryonic cell
+ABalpppa,65,111,143,,ABalpppa,embryonic cell
+ABalpppp,65,111,141,,ABalpppp,embryonic cell
+ABaraapa,67,111,141,,ABaraapa,embryonic cell
+ABaraapp,67,111,140,,ABaraapp,embryonic cell
+ABarapaa,68,111,143,,ABarapaa,embryonic cell
+ABarapap,68,111,141,,ABarapap,embryonic cell
+ABarappa,69,111,144,,ABarappa,embryonic cell
+ABarappp,69,111,141,,ABarappp,embryonic cell
+ABarpaaa,82,111,148,,ABarpaaa,embryonic cell
+ABarpaap,82,111,140,,ABarpaap,embryonic cell
+ABplpaaa,70,111,143,,ABplpaaa,embryonic cell
+ABplpaap,70,111,142,,ABplpaap,embryonic cell
+ABplpapa,71,111,142,,ABplpapa,embryonic cell
+ABplpapp,71,111,141,,ABplpapp,embryonic cell
+ABplpppa,73,111,142,,ABplpppa,embryonic cell
+ABplpppp,73,111,143,,ABplpppp,embryonic cell
+ABpraaaa,58,111,145,,ABpraaaa,embryonic cell
+ABpraaap,58,111,141,,ABpraaap,embryonic cell
+ABprpaaa,78,111,142,,ABprpaaa,embryonic cell
+ABprpaap,78,111,142,,ABprpaap,embryonic cell
+Cppa,51,111,161,,Cppa,embryonic cell
+Cppp,51,111,153,,Cppp,embryonic cell
+ABalapaa,60,112,144,,ABalapaa,embryonic cell
+ABalapap,60,112,142,,ABalapap,embryonic cell
+ABaraaaa,66,112,149,,ABaraaaa,embryonic cell
+ABaraaap,66,112,142,,ABaraaap,embryonic cell
+ABarpapa,83,112,143,,ABarpapa,embryonic cell
+ABarpapp,83,112,143,,ABarpapp,embryonic cell
+ABplppaa,72,112,147,,ABplppaa,embryonic cell
+ABplppap,72,112,145,,ABplppap,embryonic cell
+ABprpapa,79,112,142,,ABprpapa,embryonic cell
+ABprpapp,79,112,141,,ABprpapp,embryonic cell
+ABalaapa,77,113,149,,ABalaapa,embryonic cell
+ABalaapp,77,113,145,,ABalaapp,embryonic cell
+ABarppaa,84,113,148,,ABarppaa,embryonic cell
+ABarppap,84,113,149,,ABarppap,embryonic cell
+ABprpppa,81,113,145,,ABprpppa,embryonic cell
+ABprpppp,81,113,145,,ABprpppp,embryonic cell
+ABalaaaa,76,114,149,,ABalaaaa,embryonic cell
+ABalaaap,76,114,145,,ABalaaap,embryonic cell
+ABarpppa,85,114,147,,ABarpppa,embryonic cell
+ABarpppp,85,114,149,,ABarpppp,embryonic cell
+ABprppaa,80,114,150,,ABprppaa,embryonic cell
+ABprppap,80,114,146,,ABprppap,embryonic cell
+Capa,53,115,164,,Capa,embryonic cell
+Capp,53,115,159,,Capp,embryonic cell
+MSaapa,91,121,155,,MSaapa,embryonic cell
+MSaapp,91,121,162,,MSaapp,embryonic cell
+MSpapa,93,121,155,,MSpapa,embryonic cell
+MSpapp,93,121,163,,MSpapp,embryonic cell
+MSaaaa,90,122,155,,MSaaaa,embryonic cell
+MSaaap,90,122,162,,MSaaap,embryonic cell
+MSpaaa,92,123,157,,MSpaaa,embryonic cell
+MSpaap,92,123,162,,MSpaap,embryonic cell
+MSapaa,94,125,163,,MSapaa,embryonic cell
+MSapap,94,125,162,,MSapap,embryonic cell
+MSappa,95,125,171,,MSappa,embryonic cell
+MSappp,95,125,171,,MSappp,embryonic cell
+MSppaa,96,125,164,,MSppaa,embryonic cell
+MSppap,96,125,162,,MSppap,embryonic cell
+MSpppa,97,125,165,,MSpppa,embryonic cell
+MSpppp,97,125,166,,MSpppp,embryonic cell
+Z2,45,128,379,germ,,
+Z3,45,128,379,germ,,
+Eala,86,130,198,,Eala,embryonic cell
+Ealp,86,130,196,,Ealp,embryonic cell
+Eara,87,133,203,,Eara,embryonic cell
+Earp,87,133,205,,Earp,embryonic cell
+Epla,88,133,198,,Epla,embryonic cell
+Eplp,88,133,203,,Eplp,embryonic cell
+Epra,89,135,201,,Epra,embryonic cell
+Eprp,89,135,208,,Eprp,embryonic cell
+Dpa,99,137,185,,Dpa,embryonic cell
+Dpp,99,137,180,,Dpp,embryonic cell
+Daa,98,138,181,,Daa,embryonic cell
+Dap,98,138,180,,Dap,embryonic cell
+ABplaappa,103,139,183,,ABplaappa,embryonic cell
+ABplaappp,103,139,180,,ABplaappp,embryonic cell
+ABpraappa,107,139,185,,ABpraappa,embryonic cell
+ABpraappp,107,139,180,,ABpraappp,embryonic cell
+ABalpaapa,121,140,178,,ABalpaapa,embryonic cell
+ABalpaapp,121,140,184,,ABalpaapp,embryonic cell
+ABalpappa,123,140,180,,ABalpappa,embryonic cell
+ABalpappp,123,140,180,,ABalpappp,embryonic cell
+ABplaaaaa,100,140,182,,ABplaaaaa,embryonic cell
+ABplaaaap,100,140,182,,ABplaaaap,embryonic cell
+ABprapapa,109,140,182,,ABprapapa,embryonic cell
+ABprapapp,109,140,180,,ABprapapp,embryonic cell
+ABaraappa,129,141,182,,ABaraappa,embryonic cell
+ABaraappp,129,141,180,,ABaraappp,embryonic cell
+ABarpaapa,135,141,180,,ABarpaapa,embryonic cell
+ABarpaapp,135,141,180,,ABarpaapp,embryonic cell
+ABplaapaa,102,141,181,,ABplaapaa,embryonic cell
+ABplaapap,102,141,184,,ABplaapap,embryonic cell
+ABplapapa,105,141,182,,ABplapapa,embryonic cell
+ABplapapp,105,141,181,,ABplapapp,embryonic cell
+ABpraapaa,106,141,181,,ABpraapaa,embryonic cell
+ABpraapap,106,141,182,,ABpraapap,embryonic cell
+ABalppppa,127,142,183,,ABalppppa,embryonic cell
+ABalppppp,127,142,180,,ABalppppp,embryonic cell
+ABaraapaa,128,142,182,,ABaraapaa,embryonic cell
+ABaraapap,128,142,181,,ABaraapap,embryonic cell
+ABarapapa,131,142,182,,ABarapapa,embryonic cell
+ABarapapp,131,142,180,,ABarapapp,embryonic cell
+ABarapppa,133,142,183,,ABarapppa,embryonic cell
+ABarapppp,133,142,181,,ABarapppp,embryonic cell
+ABplaaapa,101,142,191,,ABplaaapa,embryonic cell
+ABplaaapp,101,142,185,,ABplaaapp,embryonic cell
+ABplpappa,139,142,180,,ABplpappa,embryonic cell
+ABplpappp,139,142,188,,ABplpappp,embryonic cell
+ABpraaapa,143,142,185,,ABpraaapa,embryonic cell
+ABpraaapp,143,142,180,,ABpraaapp,embryonic cell
+ABprpappa,157,142,182,,ABprpappa,embryonic cell
+ABprpappp,157,142,187,,ABprpappp,embryonic cell
+ABalapapa,149,143,189,,ABalapapa,embryonic cell
+ABalapapp,149,143,182,,ABalapapp,embryonic cell
+ABalpapaa,122,143,185,,ABalpapaa,embryonic cell
+ABalpapap,122,143,184,,ABalpapap,embryonic cell
+ABaraaapa,151,143,180,,ABaraaapa,embryonic cell
+ABaraaapp,151,143,188,,ABaraaapp,embryonic cell
+ABplappaa,112,143,185,,ABplappaa,embryonic cell
+ABplappap,112,143,187,,ABplappap,embryonic cell
+ABplpaapa,137,143,186,,ABplpaapa,embryonic cell
+ABplpaapp,137,143,186,,ABplpaapp,embryonic cell
+ABplpapaa,138,143,188,,ABplpapaa,embryonic cell
+ABplpapap,138,143,187,,ABplpapap,embryonic cell
+ABplpppaa,140,143,187,,ABplpppaa,embryonic cell
+ABplpppap,140,143,186,,ABplpppap,embryonic cell
+ABprapaaa,108,143,186,,ABprapaaa,embryonic cell
+ABprapaap,108,143,189,,ABprapaap,embryonic cell
+ABprpaaaa,144,143,183,,ABprpaaaa,embryonic cell
+ABprpaaap,144,143,184,,ABprpaaap,embryonic cell
+ABprpaapa,145,143,187,,ABprpaapa,embryonic cell
+ABprpaapp,145,143,184,,ABprpaapp,embryonic cell
+ABprpapaa,156,143,186,,ABprpapaa,embryonic cell
+ABprpapap,156,143,186,,ABprpapap,embryonic cell
+Cpaaa,110,143,188,,Cpaaa,embryonic cell
+Cpaap,110,143,186,,Cpaap,embryonic cell
+ABalppapa,125,144,185,,ABalppapa,embryonic cell
+ABalppapp,125,144,181,,ABalppapp,embryonic cell
+ABalpppaa,126,144,189,,ABalpppaa,embryonic cell
+ABalpppap,126,144,182,,ABalpppap,embryonic cell
+ABarapaaa,130,144,188,,ABarapaaa,embryonic cell
+ABarapaap,130,144,182,,ABarapaap,embryonic cell
+ABarpapaa,152,144,187,,ABarpapaa,embryonic cell
+ABarpapap,152,144,186,,ABarpapap,embryonic cell
+ABarpappa,153,144,193,,ABarpappa,embryonic cell
+ABarpappp,153,144,184,,ABarpappp,embryonic cell
+ABplapaaa,104,144,185,,ABplapaaa,embryonic cell
+ABplapaap,104,144,190,,ABplapaap,embryonic cell
+ABplpaaaa,136,144,183,,ABplpaaaa,embryonic cell
+ABplpaaap,136,144,186,,ABplpaaap,embryonic cell
+ABplppppa,141,144,185,,ABplppppa,embryonic cell
+ABplppppp,141,144,188,,ABplppppp,embryonic cell
+ABalapaaa,148,145,190,,ABalapaaa,embryonic cell
+ABalapaap,148,145,187,,ABalapaap,embryonic cell
+ABalapppa,119,145,185,,ABalapppa,embryonic cell
+ABalapppp,119,145,185,,ABalapppp,embryonic cell
+ABarappaa,132,145,190,,ABarappaa,embryonic cell
+ABarappap,132,145,185,,ABarappap,embryonic cell
+ABprappaa,114,145,186,,ABprappaa,embryonic cell
+ABprappap,114,145,189,,ABprappap,embryonic cell
+Cpapa,111,145,193,,Cpapa,embryonic cell
+Cpapp,111,145,196,,Cpapp,embryonic cell
+ABalaaapa,165,146,187,,ABalaaapa,embryonic cell
+ABalaaapp,165,146,186,,ABalaaapp,embryonic cell
+ABalaappa,159,146,191,,ABalaappa,embryonic cell
+ABalaappp,159,146,186,,ABalaappp,embryonic cell
+ABalpaaaa,120,146,191,,ABalpaaaa,embryonic cell
+ABalpaaap,120,146,189,,ABalpaaap,embryonic cell
+ABplapppa,113,146,194,,ABplapppa,embryonic cell
+ABplapppp,113,146,191,,ABplapppp,embryonic cell
+ABplppapa,155,146,188,,ABplppapa,embryonic cell
+ABplppapp,155,146,192,,ABplppapp,embryonic cell
+ABpraaaaa,142,146,192,,ABpraaaaa,embryonic cell
+ABpraaaap,142,146,187,,ABpraaaap,embryonic cell
+ABprpppaa,162,146,188,,ABprpppaa,embryonic cell
+ABprpppap,162,146,190,,ABprpppap,embryonic cell
+ABprppppa,163,146,186,,ABprppppa,embryonic cell
+ABprppppp,163,146,189,,ABprppppp,embryonic cell
+Caaaa,116,146,187,,Caaaa,embryonic cell
+Caaap,116,146,186,,Caaap,embryonic cell
+ABprapppa,115,147,198,,ABprapppa,embryonic cell
+ABprapppp,115,147,194,,ABprapppp,embryonic cell
+ABprppapa,169,147,191,,ABprppapa,embryonic cell
+ABprppapp,169,147,196,,ABprppapp,embryonic cell
+ABalappaa,118,148,197,,ABalappaa,embryonic cell
+ABalappap,118,148,189,,ABalappap,embryonic cell
+ABalppaaa,124,148,192,,ABalppaaa,embryonic cell
+ABalppaap,124,148,194,,ABalppaap,embryonic cell
+ABarpppaa,166,148,195,,ABarpppaa,embryonic cell
+ABarpppap,166,148,190,,ABarpppap,embryonic cell
+ABplppaaa,154,148,193,,ABplppaaa,embryonic cell
+ABplppaap,154,148,191,,ABplppaap,embryonic cell
+ABarpaaaa,134,149,197,,ABarpaaaa,embryonic cell
+ABarpaaap,134,149,197,,ABarpaaap,embryonic cell
+ABarppaaa,160,149,198,,ABarppaaa,embryonic cell
+ABarppaap,160,149,193,,ABarppaap,embryonic cell
+ABalaaaal,164,150,192,,ABalaaaal,embryonic cell
+ABalaaaar,164,150,196,,ABalaaaar,embryonic cell
+ABalaapaa,158,150,195,,ABalaapaa,embryonic cell
+ABalaapap,158,150,194,,ABalaapap,embryonic cell
+ABaraaaaa,150,150,194,,ABaraaaaa,embryonic cell
+ABaraaaap,150,150,203,,ABaraaaap,embryonic cell
+ABarppapa,161,150,196,,ABarppapa,embryonic cell
+ABarppapp,161,150,199,,ABarppapp,embryonic cell
+ABarppppa,167,150,197,,ABarppppa,embryonic cell
+ABarppppp,167,150,198,,ABarppppp,embryonic cell
+ABprppaaa,168,151,198,,ABprppaaa,embryonic cell
+ABprppaap,168,151,194,,ABprppaap,embryonic cell
+Caapa,117,154,260,,Caapa,embryonic cell
+Caapp,117,154,200,,Caapp,embryonic cell
+Cpppa,147,154,206,,Cpppa,embryonic cell
+Cpppp,147,154,210,,Cpppp,embryonic cell
+MSaaaaa,176,156,193,,MSaaaaa,embryonic cell
+MSaaaap,176,156,196,,MSaaaap,embryonic cell
+MSaapaa,172,156,191,,MSaapaa,embryonic cell
+MSaapap,172,156,199,,MSaapap,embryonic cell
+MSpapaa,174,156,191,,MSpapaa,embryonic cell
+MSpapap,174,156,200,,MSpapap,embryonic cell
+MSpaaaa,178,158,194,,MSpaaaa,embryonic cell
+MSpaaap,178,158,195,,MSpaaap,embryonic cell
+Cappa,171,160,207,,Cappa,embryonic cell
+Cappp,171,160,214,,Cappp,embryonic cell
+Cppaa,146,162,212,,Cppaa,embryonic cell
+Cppap,146,162,215,,Cppap,embryonic cell
+MSaaapa,177,163,198,,MSaaapa,embryonic cell
+MSaaapp,177,163,236,,MSaaapp,embryonic cell
+MSaappa,173,163,238,,MSaappa,embryonic cell
+MSaappp,173,163,224,,MSaappp,embryonic cell
+MSapapa,181,163,203,,MSapapa,embryonic cell
+MSapapp,181,163,215,,MSapapp,embryonic cell
+MSpaapa,179,163,200,,MSpaapa,embryonic cell
+MSpaapp,179,163,240,dies,MSpaapp,embryonic cell
+MSppapa,185,163,208,,MSppapa,embryonic cell
+MSppapp,185,163,217,,MSppapp,embryonic cell
+MSapaaa,180,164,206,,MSapaaa,embryonic cell
+MSapaap,180,164,228,,MSapaap,embryonic cell
+MSpappa,175,164,234,,MSpappa,embryonic cell
+MSpappp,175,164,223,,MSpappp,embryonic cell
+Capaa,170,165,217,,Capaa,embryonic cell
+Capap,170,165,220,,Capap,embryonic cell
+MSppaaa,184,165,210,,MSppaaa,embryonic cell
+MSppaap,184,165,227,,MSppaap,embryonic cell
+MSpppaa,186,166,227,,MSpppaa,embryonic cell
+MSpppap,186,166,231,,MSpppap,embryonic cell
+MSppppa,187,167,222,,MSppppa,embryonic cell
+MSppppp,187,167,224,,MSppppp,embryonic cell
+MSappaa,182,172,237,,MSappaa,embryonic cell
+MSappap,182,172,240,,MSappap,embryonic cell
+MSapppa,183,172,221,,MSapppa,embryonic cell
+MSapppp,183,172,225,,MSapppp,embryonic cell
+ABalpaapaa,206,179,239,,ABalpaapaa,embryonic cell
+ABalpaapap,206,179,219,,ABalpaapap,embryonic cell
+ABalpappaa,208,181,245,,ABalpappaa,embryonic cell
+ABalpappap,208,181,233,,ABalpappap,embryonic cell
+ABalpapppa,209,181,269,,ABalpapppa,embryonic cell
+ABalpapppp,209,181,225,,ABalpapppp,embryonic cell
+ABalpppppa,225,181,240,,ABalpppppa,embryonic cell
+ABalpppppp,225,181,229,,ABalpppppp,embryonic cell
+ABaraaapaa,244,181,240,,ABaraaapaa,embryonic cell
+ABaraaapap,244,181,227,,ABaraaapap,embryonic cell
+ABaraapppa,215,181,231,,ABaraapppa,embryonic cell
+ABaraapppp,215,181,259,,ABaraapppp,embryonic cell
+ABarapappa,229,181,273,,ABarapappa,embryonic cell
+ABarapappp,229,181,225,,ABarapappp,embryonic cell
+ABarpaapaa,216,181,379,skin,hyp6,Cylindrical hypodermal syncytium in head
+ABarpaapap,216,181,379,skin,ABarpaapap,Embryonic cell of lineage ABarpaapap fuses into embryonic large hypodermal syncytium hyp7.
+ABarpaappa,217,181,379,skin,ABarpaappa,Embryonic cell of lineage ABarpaappa fuses into embryonic large hypodermal syncytium hyp7.
+ABarpaappp,217,181,379,skin,ABarpaappp,Embryonic cell of lineage ABarpaappp fuses into embryonic large hypodermal syncytium hyp7.
+ABplaapppa,203,181,379,skin,ABplaapppa,"Embryonic cell of pedigree ABplaapppa, precursor of embryonic large hypodermal syncytium."
+ABplaapppp,203,181,379,skin,ABplaapppp,"Embryonic cell of pedigree ABplaapppp, precursor of embryonic large hypodermal syncytium."
+ABplpappaa,234,181,228,,ABplpappaa,embryonic cell
+ABplpappap,234,181,264,dies,ABplpappap,embryonic cell
+ABpraaappa,237,181,248,,ABpraaappa,embryonic cell
+ABpraaappp,237,181,226,,ABpraaappp,embryonic cell
+ABpraapppa,205,181,379,skin,ABpraapppa,Embryonic cell of lineage ABpraapppa fuses into embryonic large hypodermal syncytium hyp7.
+ABpraapppp,205,181,379,skin,ABpraapppp,Embryonic cell of lineage ABpraapppp fuses into embryonic large hypodermal syncytium hyp7.
+ABprapappa,213,181,379,other,P12,"Postembryonic blast cells for ventral cord motorneurons, ventral hypodermis, vulva, male preanal ganglion; ven"
+ABprapappp,213,181,266,,ABprapappp,embryonic cell
+Dapa,201,181,236,,Dapa,embryonic cell
+Dapp,201,181,234,,Dapp,embryonic cell
+Dppa,199,181,239,,Dppa,embryonic cell
+Dppp,199,181,233,,Dppp,embryonic cell
+ABalppappa,265,182,247,,ABalppappa,embryonic cell
+ABalppappp,265,182,240,,ABalppappp,embryonic cell
+ABaraapapa,227,182,232,,ABaraapapa,embryonic cell
+ABaraapapp,227,182,266,,ABaraapapp,embryonic cell
+ABarappppa,231,182,244,,ABarappppa,embryonic cell
+ABarappppp,231,182,240,,ABarappppp,embryonic cell
+ABplaapaaa,218,182,252,,ABplaapaaa,embryonic cell
+ABplaapaap,218,182,240,,ABplaapaap,embryonic cell
+ABplapappa,221,182,379,other,P11,"Postembryonic blast cells for ventral cord motorneurons, ventral hypodermis, vulva, male preanal ganglion; ven"
+ABplapappp,221,182,260,,ABplapappp,embryonic cell
+ABpraapaaa,222,182,253,,ABpraapaaa,embryonic cell
+ABpraapaap,222,182,244,,ABpraapaap,embryonic cell
+Daaa,200,182,239,,Daaa,embryonic cell
+Daap,200,182,240,,Daap,embryonic cell
+ABalapappa,241,183,238,,ABalapappa,embryonic cell
+ABalapappp,241,183,247,,ABalapappp,embryonic cell
+ABalpppapa,267,183,248,,ABalpppapa,embryonic cell
+ABalpppapp,267,183,240,,ABalpppapp,embryonic cell
+ABaraapaaa,226,183,248,,ABaraapaaa,embryonic cell
+ABaraapaap,226,183,240,,ABaraapaap,embryonic cell
+ABaraappaa,214,183,256,,ABaraappaa,embryonic cell
+ABaraappap,214,183,240,,ABaraappap,embryonic cell
+ABarapaapa,269,183,267,,ABarapaapa,embryonic cell
+ABarapaapp,269,183,236,,ABarapaapp,embryonic cell
+ABarapapaa,228,183,251,,ABarapapaa,embryonic cell
+ABarapapap,228,183,240,,ABarapapap,embryonic cell
+ABplaaaaaa,210,183,265,,ABplaaaaaa,embryonic cell
+ABplaaaaap,210,183,240,,ABplaaaaap,embryonic cell
+ABplaaaapa,211,183,379,skin,hyp6,Cylindrical hypodermal syncytium in head
+ABplaaaapp,211,183,379,skin,hyp6,Cylindrical hypodermal syncytium in head
+ABplapapaa,220,183,379,other,ABplapapaa,embryonic cell
+ABplapapap,220,183,379,other,P9/10L,"Cell of lineage ABplapapap, born in embryo, one of a group of postembryonic blast cells for ventral cord motor"
+ABpraapapa,223,183,254,,ABpraapapa,embryonic cell
+ABpraapapp,223,183,240,,ABpraapapp,embryonic cell
+ABprapapaa,212,183,379,other,ABprapapaa,embryonic cell
+ABprapapap,212,183,379,other,P9/10R,"Cell of lineage ABprapapap, born in embryo, one of a group of postembryonic blast cells for ventral cord motor"
+ABprpappaa,238,183,243,,ABprpappaa,embryonic cell
+ABprpappap,238,183,242,,ABprpappap,embryonic cell
+ABalppppaa,224,184,248,,ABalppppaa,embryonic cell
+ABalppppap,224,184,243,,ABalppppap,embryonic cell
+ABarapppaa,230,184,249,,ABarapppaa,embryonic cell
+ABarapppap,230,184,249,,ABarapppap,embryonic cell
+ABplaappaa,202,184,379,skin,hyp4,Cylindrical hypodermal syncytium in head
+ABplaappap,202,184,379,skin,hyp6,Cylindrical hypodermal syncytium in head
+ABplpaaaaa,276,184,248,,ABplpaaaaa,embryonic cell
+ABplpaaaap,276,184,241,,ABplpaaaap,embryonic cell
+ABprpaaaaa,256,184,247,,ABprpaaaaa,embryonic cell
+ABprpaaaap,256,184,241,,ABprpaaaap,embryonic cell
+ABalpaappa,207,185,260,,ABalpaappa,embryonic cell
+ABalpaappp,207,185,252,,ABalpaappp,embryonic cell
+ABalpapapa,243,185,240,,ABalpapapa,embryonic cell
+ABalpapapp,243,185,255,,ABalpapapp,embryonic cell
+ABarpapppa,273,185,379,skin,H0R,Seam hypodermal cell
+ABarpapppp,273,185,379,skin,H1R,"Seam hypodermal cell, postembryonic blast cell"
+ABplaapapa,219,185,257,,ABplaapapa,embryonic cell
+ABplaapapp,219,185,240,,ABplaapapp,embryonic cell
+ABprpaaapa,257,185,264,,ABprpaaapa,embryonic cell
+ABprpaaapp,257,185,245,,ABprpaaapp,embryonic cell
+ABprpaappa,259,185,245,,ABprpaappa,embryonic cell
+ABprpaappp,259,185,246,,ABprpaappp,embryonic cell
+ABalapppaa,282,186,248,,ABalapppaa,embryonic cell
+ABalapppap,282,186,241,,ABalapppap,embryonic cell
+ABalappppa,283,186,240,,ABalappppa,embryonic cell
+ABalappppp,283,186,250,,ABalappppp,embryonic cell
+ABalpapaaa,242,186,243,,ABalpapaaa,embryonic cell
+ABalpapaap,242,186,263,,ABalpapaap,embryonic cell
+ABalppapaa,264,186,254,,ABalppapaa,embryonic cell
+ABalppapap,264,186,253,,ABalppapap,embryonic cell
+ABarappapa,285,186,245,,ABarappapa,embryonic cell
+ABarappapp,285,186,251,,ABarappapp,embryonic cell
+ABplaaappa,233,186,379,skin,H0L,Seam hypodermal cell
+ABplaaappp,233,186,379,skin,H1L,"Seam hypodermal cell, postembryonic blast cell"
+ABplapaaaa,274,186,254,,ABplapaaaa,embryonic cell
+ABplapaaap,274,186,250,,ABplapaaap,embryonic cell
+ABplappaaa,246,186,379,other,P3/4L,"Postembryonic blast cells for ventral cord motorneurons, ventral hypodermis, vulva, male preanal ganglion; ven"
+ABplappaap,246,186,379,other,P5/6L,"Postembryonic blast cells for ventral cord motorneurons, ventral hypodermis, vulva, male preanal ganglion; ven"
+ABplppppaa,278,186,246,,ABplppppaa,embryonic cell
+ABplppppap,278,186,244,,ABplppppap,embryonic cell
+ABpraaapaa,236,186,255,,ABpraaapaa,embryonic cell
+ABpraaapap,236,186,246,,ABpraaapap,embryonic cell
+ABpraappaa,204,186,379,skin,hyp4,Cylindrical hypodermal syncytium in head
+ABpraappap,204,186,379,skin,hyp6,Cylindrical hypodermal syncytium in head
+Dpaa,198,186,241,,Dpaa,embryonic cell
+Dpap,198,186,242,,Dpap,embryonic cell
+ABalaaappl,291,187,260,,ABalaaappl,embryonic cell
+ABalaaappr,291,187,246,,ABalaaappr,embryonic cell
+ABalaapppa,293,187,267,,ABalaapppa,embryonic cell
+ABalaapppp,293,187,242,,ABalaapppp,embryonic cell
+ABarpapapa,271,187,379,skin,hyp4,Cylindrical hypodermal syncytium in head
+ABarpapapp,271,187,379,skin,hyp6,Cylindrical hypodermal syncytium in head
+ABplpaaapa,277,187,266,,ABplpaaapa,embryonic cell
+ABplpaaapp,277,187,249,,ABplpaaapp,embryonic cell
+ABplpaapaa,248,187,251,,ABplpaapaa,embryonic cell
+ABplpaapap,248,187,255,,ABplpaapap,embryonic cell
+ABplpaappa,249,187,248,,ABplpaappa,embryonic cell
+ABplpaappp,249,187,248,,ABplpaappp,embryonic cell
+ABplpppapa,253,187,236,,ABplpppapa,embryonic cell
+ABplpppapp,253,187,281,dies,ABplpppapp,embryonic cell
+ABprapaaaa,254,187,254,,ABprapaaaa,embryonic cell
+ABprapaaap,254,187,245,,ABprapaaap,embryonic cell
+ABprappaaa,286,187,379,other,P3/4R,"Postembryonic blast cells for ventral cord motorneurons, ventral hypodermis, vulva, male preanal ganglion; ven"
+ABprappaap,286,187,379,other,P5/6R,"Postembryonic blast cells for ventral cord motorneurons, ventral hypodermis, vulva, male preanal ganglion; ven"
+ABprpapaaa,260,187,252,,ABprpapaaa,embryonic cell
+ABprpapaap,260,187,253,,ABprpapaap,embryonic cell
+ABprpapapa,261,187,244,,ABprpapapa,embryonic cell
+ABprpapapp,261,187,248,,ABprpapapp,embryonic cell
+ABprppppaa,304,187,250,,ABprppppaa,embryonic cell
+ABprppppap,304,187,244,,ABprppppap,embryonic cell
+Caaapa,307,187,379,skin,Caaapa,Embryonic cell of lineage Caaapa fuses into embryonic large hypodermal syncytium hyp7.
+Caaapp,307,187,379,skin,Caaapp,Embryonic cell of lineage Caaapp fuses into embryonic large hypodermal syncytium hyp7.
+Cpaapa,263,187,379,skin,Cpaapa,Embryonic cell of lineage Cpaapa fuses into embryonic large hypodermal syncytium hyp7.
+Cpaapp,263,187,379,skin,Cpaapp,Embryonic cell of lineage Cpaapp fuses into embryonic large hypodermal syncytium hyp7.
+ABalaaapal,290,188,250,,ABalaaapal,embryonic cell
+ABalaaapar,290,188,256,,ABalaaapar,embryonic cell
+ABalapaapa,281,188,270,,ABalapaapa,embryonic cell
+ABalapaapp,281,188,242,,ABalapaapp,embryonic cell
+ABarpapaaa,270,188,268,,ABarpapaaa,embryonic cell
+ABarpapaap,270,188,240,,ABarpapaap,embryonic cell
+ABplappapa,247,188,379,skin,V3L,"Seam hypodermal cell, postembryonic blast cell"
+ABplappapp,247,188,379,other,P7/8L,"Postembryonic blast cells for ventral cord motorneurons, ventral hypodermis, vulva, male preanal ganglion; ven"
+ABplpapapa,251,188,249,,ABplpapapa,embryonic cell
+ABplpapapp,251,188,250,,ABplpapapp,embryonic cell
+ABplpppaaa,252,188,248,,ABplpppaaa,embryonic cell
+ABplpppaap,252,188,251,,ABplpppaap,embryonic cell
+ABpraaaapa,301,188,255,,ABpraaaapa,embryonic cell
+ABpraaaapp,301,188,241,,ABpraaaapp,embryonic cell
+ABprpaapaa,258,188,252,,ABprpaapaa,embryonic cell
+ABprpaapap,258,188,254,,ABprpaapap,embryonic cell
+ABprpapppa,239,188,251,,ABprpapppa,embryonic cell
+ABprpapppp,239,188,249,,ABprpapppp,embryonic cell
+Caaaaa,306,188,379,skin,Caaaaa,Embryonic cell of lineage Caaaaa fuses into embryonic large hypodermal syncytium hyp7.
+Caaaap,306,188,379,skin,Caaaap,Embryonic cell of lineage Caaaap fuses into embryonic large hypodermal syncytium hyp7.
+ABaraaappa,245,189,264,,ABaraaappa,embryonic cell
+ABaraaappp,245,189,256,,ABaraaappp,embryonic cell
+ABarapaaaa,268,189,251,,ABarapaaaa,embryonic cell
+ABarapaaap,268,189,264,,ABarapaaap,embryonic cell
+ABplpapaaa,250,189,255,,ABplpapaaa,embryonic cell
+ABplpapaap,250,189,257,,ABplpapaap,embryonic cell
+ABplpapppa,235,189,256,,ABplpapppa,embryonic cell
+ABplpapppp,235,189,258,,ABplpapppp,embryonic cell
+ABplppapaa,298,189,248,,ABplppapaa,embryonic cell
+ABplppapap,298,189,264,,ABplppapap,embryonic cell
+ABplpppppa,279,189,259,,ABplpppppa,embryonic cell
+ABplpppppp,279,189,254,,ABplpppppp,embryonic cell
+ABprpppaaa,302,189,254,,ABprpppaaa,embryonic cell
+ABprpppaap,302,189,254,,ABprpppaap,embryonic cell
+Cpaaaa,262,189,379,skin,Cpaaaa,Embryonic cell of lineage Cpaaaa fuses into embryonic large hypodermal syncytium hyp7.
+Cpaaap,262,189,379,skin,Cpaaap,Embryonic cell of lineage Cpaaap fuses into embryonic large hypodermal syncytium hyp7.
+ABalapapaa,240,190,217,dies,ABalapapaa,embryonic cell
+ABalapapap,240,190,242,,ABalapapap,embryonic cell
+ABalappapa,313,190,273,,ABalappapa,embryonic cell
+ABalappapp,313,190,244,,ABalappapp,embryonic cell
+ABalpaaapa,295,190,255,,ABalpaaapa,embryonic cell
+ABalpaaapp,295,190,258,,ABalpaaapp,embryonic cell
+ABalpppaaa,266,190,260,,ABalpppaaa,embryonic cell
+ABalpppaap,266,190,265,,ABalpppaap,embryonic cell
+ABprapaapa,255,190,379,other,W cell,"Postembryonic neuroblast, analogous to Pn.a cells, also known as P0."
+ABprapaapp,255,190,379,other,P1/2R,"Postembryonic blast cells for ventral cord motorneurons, ventral hypodermis, vulva, male preanal ganglion; ven"
+ABprappapa,287,190,379,skin,V3R,"Seam hypodermal cell, postembryonic blast cell"
+ABprappapp,287,190,379,other,P7/8R,"Postembryonic blast cells for ventral cord motorneurons, ventral hypodermis, vulva, male preanal ganglion; ven"
+ABprpppppa,305,190,256,,ABprpppppa,embryonic cell
+ABprpppppp,305,190,253,,ABprpppppp,embryonic cell
+ABalapaaaa,280,191,287,,ABalapaaaa,embryonic cell
+ABalapaaap,280,191,249,,ABalapaaap,embryonic cell
+ABarappaaa,284,191,260,,ABarappaaa,embryonic cell
+ABarappaap,284,191,262,,ABarappaap,embryonic cell
+ABarpppapa,317,191,379,skin,ABarpppapa,Embryonic cell of lineage ABarpppapa fuses into embryonic large hypodermal syncytium hyp7.
+ABarpppapp,317,191,362,,ABarpppapp,embryonic cell
+ABplapaapa,275,191,379,other,G2,"Postembryonic blast cell, excretory socket in L1, G2.p becomes socket later"
+ABplapaapp,275,191,379,other,P1/2L,"Postembryonic blast cells for ventral cord motorneurons, ventral hypodermis, vulva, male preanal ganglion; ven"
+ABprpppapa,303,191,240,,ABprpppapa,embryonic cell
+ABprpppapp,303,191,281,dies,ABprpppapp,embryonic cell
+ABalaappaa,292,192,266,dies,ABalaappaa,embryonic cell
+ABalaappap,292,192,260,,ABalaappap,embryonic cell
+ABalpaaaaa,294,192,248,,ABalpaaaaa,embryonic cell
+ABalpaaaap,294,192,255,,ABalpaaaap,embryonic cell
+ABplaaapaa,232,192,379,skin,XXXL,Embryonic head hypodermal cell
+ABplaaapap,232,192,379,skin,hyp5,Cylindrical hypodermal syncytium in head
+ABplappppa,297,192,379,skin,ABplappppa,"Embryonic cell of pedigree ABplappppa, precursor of embryonic large hypodermal syncytium."
+ABplappppp,297,192,379,skin,TL,"Tail seam hypodermal cell, postembryonic blast cell, functions as phasmid socket in L1"
+ABplppaapa,319,192,264,,ABplppaapa,embryonic cell
+ABplppaapp,319,192,258,,ABplppaapp,embryonic cell
+ABprppapaa,310,192,249,,ABprppapaa,embryonic cell
+ABprppapap,310,192,269,,ABprppapap,embryonic cell
+MSaapaaa,342,192,240,,MSaapaaa,embryonic cell
+MSaapaap,342,192,240,,MSaapaap,embryonic cell
+MSpapaaa,344,192,240,,MSpapaaa,embryonic cell
+MSpapaap,344,192,240,,MSpapaap,embryonic cell
+ABalaaaala,324,193,275,,ABalaaaala,embryonic cell
+ABalaaaalp,324,193,267,,ABalaaaalp,embryonic cell
+ABalppaaaa,314,193,266,dies,ABalppaaaa,embryonic cell
+ABalppaaap,314,193,258,,ABalppaaap,embryonic cell
+ABplppappa,299,193,263,,ABplppappa,embryonic cell
+ABplppappp,299,193,274,,ABplppappp,embryonic cell
+ABpraaaaaa,300,193,262,,ABpraaaaaa,embryonic cell
+ABpraaaaap,300,193,273,,ABpraaaaap,embryonic cell
+ABarpappaa,272,194,379,skin,XXXR,Embryonic head hypodermal cell
+ABarpappap,272,194,379,skin,hyp5,Cylindrical hypodermal syncytium in head
+ABarppaapa,323,194,379,skin,ABarppaapa,Embryonic cell of lineage ABarppaapa fuses into embryonic large hypodermal syncytium hyp7.
+ABarppaapp,323,194,368,,ABarppaapp,embryonic cell
+ABplppaaaa,318,194,245,,ABplppaaaa,embryonic cell
+ABplppaaap,318,194,289,dies,ABplppaaap,embryonic cell
+Cpapaa,288,194,379,skin,Cpapaa,Embryonic cell of lineage Cpapaa fuses into embryonic large hypodermal syncytium hyp7.
+Cpapap,288,194,379,skin,Cpapap,Embryonic cell of lineage Cpapap fuses into embryonic large hypodermal syncytium hyp7.
+MSaaaaaa,340,194,305,,MSaaaaaa,embryonic cell
+MSaaaaap,340,194,240,,MSaaaaap,embryonic cell
+ABalaapapa,327,195,259,dies,ABalaapapa,embryonic cell
+ABalaapapp,327,195,259,,ABalaapapp,embryonic cell
+ABalppaapa,315,195,253,dies,ABalppaapa,embryonic cell
+ABalppaapp,315,195,252,,ABalppaapp,embryonic cell
+ABaraaaaaa,328,195,262,,ABaraaaaaa,embryonic cell
+ABaraaaaap,328,195,269,,ABaraaaaap,embryonic cell
+ABplapppaa,296,195,276,,ABplapppaa,embryonic cell
+ABplapppap,296,195,255,,ABplapppap,embryonic cell
+ABprappppa,309,195,379,skin,hyp13,"male-specific, bi-nucleated hypodermal cell formed by the sisters of T."
+ABprappppp,309,195,379,skin,TR,"Tail seam hypodermal cell, postembryonic blast cell, functions as phasmid socket in L1"
+ABprppaapa,335,195,273,,ABprppaapa,embryonic cell
+ABprppaapp,335,195,262,,ABprppaapp,embryonic cell
+MSpaaaaa,346,195,278,,MSpaaaaa,embryonic cell
+MSpaaaap,346,195,240,,MSpaaaap,embryonic cell
+ABalaapaaa,326,196,282,,ABalaapaaa,embryonic cell
+ABalaapaap,326,196,265,,ABalaapaap,embryonic cell
+ABarpppaaa,316,196,379,support,ADEshR,Anterior deirid sheath
+ABarpppaap,316,196,379,skin,H2R,"Seam hyopdermal cell, postemb. blast cell, L1 deirid socket"
+MSpaaapa,347,196,265,,MSpaaapa,embryonic cell
+MSpaaapp,347,196,240,,MSpaaapp,embryonic cell
+ABalaaaarl,325,197,264,,ABalaaaarl,embryonic cell
+ABalaaaarr,325,197,267,,ABalaaaarr,embryonic cell
+ABarppapaa,330,197,379,skin,V1L,"Seam hypodermal cell, postembryonic blast cell"
+ABarppapap,330,197,379,skin,V2L,"Seam hypodermal cell, postembryonic blast cell"
+ABprppappa,311,197,268,,ABprppappa,embryonic cell
+ABprppappp,311,197,276,,ABprppappp,embryonic cell
+Cpappd,289,197,379,skin,Cpappd,Embryonic cell of lineage Cpappd fuses into embryonic large hypodermal syncytium hyp7.
+Cpappv,289,197,379,skin,hyp11,Tail dorsal hypodermis
+Ealpa,191,197,379,gut,int2V,Intestinal cell
+Ealpp,191,197,379,gut,int5L embryonic,"Intestinal cell of the fifth intestinal ring, left side."
+MSaaaapa,341,197,249,,MSaaaapa,embryonic cell
+MSaaaapp,341,197,256,,MSaaaapp,embryonic cell
+ABalappaaa,312,198,240,dies,ABalappaaa,embryonic cell
+ABalappaap,312,198,274,,ABalappaap,embryonic cell
+ABarpaaaaa,320,198,267,,ABarpaaaaa,embryonic cell
+ABarpaaaap,320,198,270,,ABarpaaaap,embryonic cell
+ABarpaaapa,321,198,269,,ABarpaaapa,embryonic cell
+ABarpaaapp,321,198,315,dies,ABarpaaapp,embryonic cell
+ABarppppaa,332,198,379,skin,V1R,"Seam hypodermal cell, postembryonic blast cell"
+ABarppppap,332,198,379,skin,V2R,"Seam hypodermal cell, postembryonic blast cell"
+ABarppaaaa,322,199,379,support,ADEshL,Anterior deirid sheath
+ABarppaaap,322,199,379,skin,H2L,"Seam hyopdermal cell, postemb. blast cell, L1 deirid socket"
+ABarpppppa,333,199,379,skin,V4R,"Seam hypodermal cell, postembryonic blast cell"
+ABarpppppp,333,199,379,skin,V6R,"Seam hypodermal cell, postembryonic blast cell"
+ABprapppaa,308,199,284,,ABprapppaa,embryonic cell
+ABprapppap,308,199,260,,ABprapppap,embryonic cell
+ABprppaaaa,334,199,250,,ABprppaaaa,embryonic cell
+ABprppaaap,334,199,307,dies,ABprppaaap,embryonic cell
+Ealaa,190,199,300,,Ealaa,embryonic cell
+Ealap,190,199,379,gut,int3V embryonic,"Intestinal cell of the third intestinal ring, ventral side."
+Eplaa,194,199,379,gut,int4V embryonic,"Intestinal cell of the fouthth intestinal ring, ventral side."
+Eplap,194,199,379,gut,int6L embryonic,"Intestinal cell of the sixth intestinal ring, left side."
+MSaaapaa,352,199,245,,MSaaapaa,embryonic cell
+MSaaapap,352,199,247,,MSaaapap,embryonic cell
+ABarppappa,331,200,379,skin,V4L,"Seam hypodermal cell, postembryonic blast cell"
+ABarppappp,331,200,379,skin,V6L,"Seam hypodermal cell, postembryonic blast cell"
+MSaapapa,343,200,305,,MSaapapa,embryonic cell
+MSaapapp,343,200,252,,MSaapapp,embryonic cell
+Caappd,337,201,379,skin,Caappd,Embryonic cell of lineage Caappd fuses into embryonic large hypodermal syncytium hyp7.
+Caappv,337,201,379,nerve,PVR,"Neuron class of one asymmetric interneuron, projects along ventral cord to ring, sends process into tail spike"
+MSpaapaa,358,201,277,,MSpaapaa,embryonic cell
+MSpaapap,358,201,247,,MSpaapap,embryonic cell
+MSpapapa,345,201,300,,MSpapapa,embryonic cell
+MSpapapp,345,201,256,,MSpapapp,embryonic cell
+Epraa,196,202,379,gut,int4D embryonic,"Intestinal cell of the fourth intestinal ring, dorsal side."
+Eprap,196,202,379,gut,int6R embryonic,"Intestinal cell of the sixth intestinal ring, right side."
+ABaraaaapa,329,204,278,,ABaraaaapa,embryonic cell
+ABaraaaapp,329,204,300,dies,ABaraaaapp,embryonic cell
+Earaa,192,204,302,,Earaa,embryonic cell
+Earap,192,204,379,gut,int3D embryonic,"Intestinal cell of the third intestinal ring, dorsal side."
+Eplpa,195,204,379,gut,int7L embryonic,"Intestinal cell of the seventh intestinal ring, left side."
+Eplpp,195,204,307,,Eplpp,embryonic cell
+MSapapaa,356,204,350,,MSapapaa,embryonic cell
+MSapapap,356,204,379,muscle,MSapapap,Embryonic cell of pedigree MSapapap.
+Earpa,193,206,379,gut,int2D,Intestinal cell
+Earpp,193,206,379,gut,int5R embryonic,"Intestinal cell of the fifth intestinal ring, right side."
+Cpppaa,338,207,266,,Cpppaa,embryonic cell
+Cpppap,338,207,275,,Cpppap,embryonic cell
+MSapaaaa,362,207,324,,MSapaaaa,embryonic cell
+MSapaaap,362,207,379,muscle,MSapaaap,Embryonic cell of pedigree MSapaaap.
+Cappaa,348,208,270,,Cappaa,embryonic cell
+Cappap,348,208,280,,Cappap,embryonic cell
+Eprpa,197,209,379,gut,int7R embryonic,"Intestinal cell of the seventh intestinal ring, right side."
+Eprpp,197,209,317,,Eprpp,embryonic cell
+MSppapaa,360,209,357,,MSppapaa,embryonic cell
+MSppapap,360,209,379,muscle,MSppapap,Embryonic cell of pedigree MSppapap.
+Cppppa,339,211,278,,Cppppa,embryonic cell
+Cppppp,339,211,293,,Cppppp,embryonic cell
+MSppaaaa,368,211,327,,MSppaaaa,embryonic cell
+MSppaaap,368,211,379,muscle,MSppaaap,Embryonic cell of pedigree MSppaaap.
+Cppaaa,350,213,278,,Cppaaa,embryonic cell
+Cppaap,350,213,288,,Cppaap,embryonic cell
+Capppa,349,215,285,,Capppa,embryonic cell
+Capppp,349,215,296,,Capppp,embryonic cell
+Cppapa,351,216,291,,Cppapa,embryonic cell
+Cppapp,351,216,297,,Cppapp,embryonic cell
+MSapappa,357,216,379,muscle,MSapappa,Embryonic cell of pedigree MSapappa.
+MSapappp,357,216,379,muscle,MSapappp,Embryonic cell of pedigree MSapappp.
+Capaaa,366,218,283,,Capaaa,embryonic cell
+Capaap,366,218,290,,Capaap,embryonic cell
+MSppappa,361,218,379,muscle,MSppappa,Embryonic cell of pedigree MSppappa.
+MSppappp,361,218,379,muscle,MSppappp,Embryonic cell of pedigree MSppappp.
+ABalpaapapa,379,220,379,throat,mc1DL,Pharyngeal marginal cell
+ABalpaapapp,379,220,379,throat,pm3L,Pharyngeal muscle cell (nucleus)
+Capapa,367,221,297,,Capapa,embryonic cell
+Capapp,367,221,295,,Capapp,embryonic cell
+MSapppaa,376,222,379,muscle,MSapppaa,Embryonic cell of pedigree MSapppaa.
+MSapppap,376,222,379,muscle,MSapppap,Embryonic cell of pedigree MSapppap.
+MSppppaa,372,223,379,muscle,MSppppaa,Embryonic cell of pedigree MSppppaa.
+MSppppap,372,223,379,muscle,MSppppap,Embryonic cell of pedigree MSppppap.
+MSpapppa,365,224,296,,MSpapppa,embryonic cell
+MSpapppp,365,224,304,,MSpapppp,embryonic cell
+MSaapppa,355,225,298,,MSaapppa,embryonic cell
+MSaapppp,355,225,316,,MSaapppp,embryonic cell
+MSpppppa,373,225,379,muscle,MSpppppa,Embryonic cell of pedigree MSpppppa.
+MSpppppp,373,225,379,muscle,MSpppppp,Embryonic cell of pedigree MSpppppp.
+ABalpappppa,383,226,379,throat,mc1V,Pharyngeal marginal cell
+ABalpappppp,383,226,379,throat,pm3VL,Pharyngeal muscle cell (nucleus)
+ABarapapppa,391,226,379,throat,mc2V,Pharyngeal marginal cell
+ABarapapppp,391,226,379,throat,pm3VR,Pharyngeal muscle cell (nucleus)
+MSappppa,377,226,379,muscle,MSappppa,Embryonic cell of pedigree MSappppa.
+MSappppp,377,226,379,muscle,MSappppp,Embryonic cell of pedigree MSappppp.
+ABpraaapppa,401,227,301,,ABpraaapppa,embryonic cell
+ABpraaapppp,401,227,287,,ABpraaapppp,embryonic cell
+ABaraaapapa,387,228,379,throat,mc1DR,Pharyngeal marginal cell
+ABaraaapapp,387,228,379,throat,pm4R,Pharyngeal muscle cell (nucleus)
+MSppaapa,369,228,333,dies,MSppaapa,embryonic cell
+MSppaapp,369,228,379,muscle,mu_int_R,"right intestinal muscle cell, attach to intestine and body wall anterior to anus"
+MSpppaaa,370,228,379,other,MSpppaaa,embryonic cell
+MSpppaap,370,228,379,other,Z1,Somatic gonad precursor cell
+ABplpappaaa,398,229,379,nerve,RMEV,Ring motor neuron
+ABplpappaap,398,229,379,other,excretory cell,"H-shaped cell associated with the excretory system, largest cell in C. elegans."
+MSapaapa,363,229,295,dies,MSapaapa,embryonic cell
+MSapaapp,363,229,379,other,M cell,Postembryonic mesoblast of pedigree MSapaapp.
+ABalppppppa,385,230,300,,ABalppppppa,embryonic cell
+ABalppppppp,385,230,293,,ABalppppppp,embryonic cell
+ABaraapppaa,388,232,348,,ABaraapppaa,embryonic cell
+ABaraapppap,388,232,379,throat,pm5R,Pharyngeal muscle cell nucleus
+MSpppapa,371,232,314,dies,MSpppapa,embryonic cell
+MSpppapp,371,232,379,muscle,MSpppapp,Embryonic cell of pedigree MSpppapp.
+ABaraapapaa,412,233,354,,ABaraapapaa,embryonic cell
+ABaraapapap,412,233,379,throat,pm5L,Pharyngeal muscle cell nucleus
+ABalpappapa,381,234,379,throat,e2V,Pharyngeal epithelial cells
+ABalpappapp,381,234,379,throat,mc3V,Pharyngeal marginal cell
+Dpppa,409,234,300,,Dpppa,embryonic cell
+Dpppp,409,234,306,,Dpppp,embryonic cell
+Dappa,407,235,300,,Dappa,embryonic cell
+Dappp,407,235,309,,Dappp,embryonic cell
+MSpappaa,364,235,379,muscle,MSpappaa,Embryonic cell of pedigree MSpappaa.
+MSpappap,364,235,379,muscle,MSpappap,Embryonic cell of pedigree MSpappap.
+ABarapaappa,433,237,379,throat,pm3R,Pharyngeal muscle cell (nucleus)
+ABarapaappp,433,237,379,throat,MCR,Pharyngeal neurons that synapse onto marginal cells
+ABplpppapaa,506,237,379,support,PHshL,Phasmid sheath
+ABplpppapap,506,237,379,other,ABplpppapap or ABprpppapap nucleus,Nucleus of pedigree ABplpppapap or ABprpppapap.
+Dapaa,406,237,379,muscle,Dapaa,Embryonic cell of pedigree Dapaa.
+Dapap,406,237,379,muscle,Dapap,Embryonic cell of pedigree Dapap.
+MSaaappa,353,237,264,dies,MSaaappa,embryonic cell
+MSaaappp,353,237,379,skin,vpi3D,Pharyngo-intestinal valve
+MSappaaa,374,238,379,other,head mesodermal cell,"Head mesodermal cell, function unknown"
+MSappaap,374,238,379,other,Z4,Somatic gonad precursor cell
+ABalapappaa,424,239,337,,ABalapappaa,embryonic cell
+ABalapappap,424,239,379,nerve,IL2DL,Inner labial neuron
+MSaappaa,354,239,379,skin,vpi2V,Pharyngo-intestinal valve
+MSaappap,354,239,379,skin,vpi3V,Pharyngo-intestinal valve
+ABalpaapaaa,378,240,379,skin,arc post DL,"Embryonic cell of pedigree ABalpaapaaa,  interface between pharynx and hypodermis, form anterior part of the b"
+ABalpaapaap,378,240,379,throat,e2DL,Pharyngeal epithelial cells
+Daaaa,422,240,379,muscle,Daaaa,Embryonic cell of pedigree Daaaa.
+Daaap,422,240,379,muscle,Daaap,Embryonic cell of pedigree Daaap.
+Dppaa,408,240,379,muscle,Dppaa,Embryonic cell of pedigree Dppaa.
+Dppap,408,240,379,muscle,Dppap,Embryonic cell of pedigree Dppap.
+ABalappppaa,472,241,341,,ABalappppaa,embryonic cell
+ABalappppap,472,241,379,nerve,IL2DR,Inner labial neuron
+ABalpapapaa,460,241,379,nerve,RMDDL,"Ring motor neuron/interneuron, many synapses"
+ABalpapapap,460,241,342,,ABalpapapap,embryonic cell
+ABalppapppa,411,241,350,,ABalppapppa,embryonic cell
+ABalppapppp,411,241,379,nerve,IL2VL,Inner labial neuron
+ABalpppappa,427,241,321,dies,ABalpppappa,embryonic cell
+ABalpppappp,427,241,321,,ABalpppappp,embryonic cell
+ABalpppppaa,384,241,379,nerve,ADFL,"Amphid neuron, prob. chemosensory"
+ABalpppppap,384,241,379,nerve,AWBL,"Amphid wing cells, neurons having ciliated sheet-like sensory endings closely associated with amphid sheath"
+ABaraaapaaa,386,241,379,skin,arc post DR,"Embryonic cell of pedigree ABaraaapaaa, interface between pharynx and hypodermis, form anterior part of the bu"
+ABaraaapaap,386,241,379,throat,e2DR,Pharyngeal epithelial cells
+ABaraapaapa,429,241,379,throat,pm2DL,Pharyngeal muscle cell (nucleus).
+ABaraapaapp,429,241,379,throat,mc2DL,Pharyngeal marginal cell
+ABaraappapa,431,241,379,throat,pm2DR,Pharyngeal muscle cell (nucleus)
+ABaraappapp,431,241,379,throat,mc2DR,Pharyngeal marginal cell
+ABarapapapa,435,241,379,skin,arc post V,"Embryonic cell of pedigree ABarapapapa, interface between pharynx and hypodermis, form anterior part of the bu"
+ABarapapapp,435,241,379,throat,I5 neuron,"Neuron class of one pharyngeal interneuron, posterior sensory."
+ABarapppppa,415,241,346,,ABarapppppa,embryonic cell
+ABarapppppp,415,241,379,nerve,IL2VR,Inner labial neuron
+ABarpapaapa,527,241,284,dies,ABarpapaapa,embryonic cell
+ABarpapaapp,527,241,312,,ABarpapaapp,embryonic cell
+ABplaaaaapa,437,241,318,dies,ABplaaaaapa,embryonic cell
+ABplaaaaapp,437,241,322,,ABplaaaaapp,embryonic cell
+ABplaapaapa,417,241,379,nerve,URBL,"Neuron, presynaptic in ring, ending in head"
+ABplaapaapp,417,241,379,support,AMshL,"Embryonic cell of pedigree ABplaapaapp, amphid sheath cell, left."
+ABplaapappa,465,241,379,nerve,AIBL,Amphid interneuron
+ABplaapappp,465,241,325,,ABplaapappp,embryonic cell
+ABpraapappa,443,241,379,nerve,AIBR,Amphid interneuron
+ABpraapappp,443,241,326,,ABpraapappp,embryonic cell
+ABprpppapaa,580,241,379,support,PHshR,Phasmid sheath
+ABprpppapap,580,241,379,other,ABplpppapap or ABprpppapap nucleus,Nucleus of pedigree ABplpppapap or ABprpppapap.
+Daapa,423,241,379,muscle,Daapa,Embryonic cell of pedigree Daapa.
+Daapp,423,241,379,muscle,Daapp,Embryonic cell of pedigree Daapp.
+MSaaaaapa,615,241,300,,MSaaaaapa,embryonic cell
+MSaaaaapp,615,241,379,throat,pm4DL,Pharyngeal muscle cell (nucleus)
+MSaapaaaa,594,241,379,throat,pm4VL,Pharyngeal muscle cell (nucleus)
+MSaapaaap,594,241,379,throat,pm5VL,Pharyngeal muscle cell nucleus
+MSaapaapa,595,241,335,,MSaapaapa,embryonic cell
+MSaapaapp,595,241,379,throat,pm7VL,Pharyngeal muscle cell
+MSappapa,375,241,338,dies,MSappapa,embryonic cell
+MSappapp,375,241,379,muscle,MSappapp,Embryonic cell of pedigree MSappapp.
+MSpaaaapa,629,241,379,throat,pm3DR,Pharyngeal muscle cell (nucleus)
+MSpaaaapp,629,241,379,throat,pm4DR,Pharyngeal muscle cell (nucleus)
+MSpaaappa,635,241,379,throat,pm5DR,Pharyngeal muscle cell nucleus
+MSpaaappp,635,241,379,throat,pm6D,Pharyngeal muscle cell
+MSpapaaaa,596,241,379,throat,pm4VR,Pharyngeal muscle cell (nucleus)
+MSpapaaap,596,241,379,throat,pm5VR,Pharyngeal muscle cell nucleus
+MSpapaapa,597,241,334,,MSpapaapa,embryonic cell
+MSpapaapp,597,241,379,throat,pm7VR,Pharyngeal muscle cell
+ABalapppapa,471,242,347,,ABalapppapa,embryonic cell
+ABalapppapp,471,242,379,nerve,URYDR,"Neuron, presynaptic in ring, ending in head"
+ABplpaaaapa,455,242,379,skin,excretory duct cell,cell that forms the duct of the excretory system.
+ABplpaaaapp,455,242,379,nerve,DB1,"Ventral cord motor neurons, innervate dorsal muscles"
+ABpraaaappa,535,242,320,dies,ABpraaaappa,embryonic cell
+ABpraaaappp,535,242,325,,ABpraaaappp,embryonic cell
+ABprpaaaapa,457,242,379,other,G1,"Postembryonic blast cell, excretory socket in embryo"
+ABprpaaaapp,457,242,379,nerve,DB3,"Ventral cord motor neurons, innervate dorsal muscles"
+Dpaaa,492,242,379,muscle,Dpaaa,Embryonic cell of pedigree Dpaaa.
+Dpaap,492,242,379,muscle,Dpaap,Embryonic cell of pedigree Dpaap.
+ABalaappppa,497,243,351,,ABalaappppa,embryonic cell
+ABalaappppp,497,243,379,nerve,IL2R,Inner labial neuron
+ABalapaappa,525,243,352,,ABalapaappa,embryonic cell
+ABalapaappp,525,243,379,nerve,IL2L,Inner labial neuron
+ABalapapapa,559,243,341,,ABalapapapa,embryonic cell
+ABalapapapp,559,243,379,nerve,URYDL,"Neuron, presynaptic in ring, ending in head"
+ABprpappapa,447,243,379,nerve,RIS,Neuron class of one ring interneuron.
+ABprpappapp,447,243,379,nerve,DB4,"Ventral cord motor neurons, innervate dorsal muscles"
+Dpapa,493,243,379,muscle,Dpapa,Embryonic cell of pedigree Dpapa.
+Dpapp,493,243,379,muscle,Dpapp,Embryonic cell of pedigreeDpapp .
+ABalpapaaaa,474,244,379,nerve,RIPL,"Ring/pharynx interneuron, only direct connection between pharynx and ring"
+ABalpapaaap,474,244,379,skin,hyp2,Cylindrical hypodermal syncytium in head
+ABalppppapa,449,244,352,,ABalppppapa,embryonic cell
+ABalppppapp,449,244,283,dies,ABalppppapp,embryonic cell
+ABprpappaaa,446,244,379,nerve,RIH,Neuron class of one ring interneuron.
+ABprpappaap,446,244,379,nerve,AVL,"Neuron class of one ring and ventral cord interneuron, few synapses."
+ABalappappa,561,245,379,nerve,CANR,"Process runs along excretory canal, no synapses, essential for survival"
+ABalappappp,561,245,379,support,OLLsoR,Lateral outer labial socket
+ABarappppaa,414,245,379,nerve,SMDVR,"Ring motor neuron/interneuron, has a posteriorly direct ed process that runs sublaterally"
+ABarappppap,414,245,379,nerve,BAGR,"Neuron, ciliated ending in head, no supporting cells, associated with ILso"
+ABplppppapa,487,245,379,skin,U cell,"Rectal cell, postembryonic blast cell in male"
+ABplppppapp,487,245,379,skin,F cell,"Rectal cell, blast cell in male"
+ABpraapaapa,421,245,379,nerve,URBR,"Neuron, presynaptic in ring, ending in head"
+ABpraapaapp,421,245,379,support,AMshR,"Embryonic cell of pedigree ABpraapaapp, amphid sheath cell, right."
+ABprpapapaa,514,245,379,other,exc_gl_R nucleus,"right nucleus of binuclear syncytium excretory glands, fused, send processes to ring,open into excretory duct."
+ABprpapapap,514,245,379,nerve,AVKR,Ring and ventral cord interneuron.
+ABprppppapa,517,245,379,skin,B cell hermaphrodite,a rectal epithelial cell in hermaphrodite.
+ABprppppapp,517,245,379,nerve,DVA,"Neuron class of one ring interneuron, cell body in dorsorectal ganglion, has a large vesicle-filled process in"
+ABalpappaaa,380,246,278,dies,ABalpappaaa,embryonic cell
+ABalpappaap,380,246,329,,ABalpappaap,embryonic cell
+ABarappapaa,478,246,379,nerve,RMDDR,"Ring motor neuron/interneuron, many synapses"
+ABarappapap,478,246,353,,ABarappapap,embryonic cell
+ABplppaaaaa,610,246,379,nerve,SIBDL,"Receives a few synapses in the ring, has a posteriorly directed process that runs sublaterally"
+ABplppaaaap,610,246,330,,ABplppaaaap,embryonic cell
+ABprapaaapa,509,246,362,,ABprapaaapa,embryonic cell
+ABprapaaapp,509,246,379,nerve,RMGR,Ring interneuron
+ABprpaaappa,467,246,347,,ABprpaaappa,embryonic cell
+ABprpaaappp,467,246,379,nerve,URYVR,"Neuron, presynaptic in ring, ending in head"
+ABprpaappaa,468,246,379,nerve,ASHR,"one member of Amphid neurons, single ciliated endings, probably chemo-sensory; project into ring via commissur"
+ABprpaappap,468,246,379,nerve,RIBR,Ring interneuron
+MSaaapaaa,668,246,379,throat,pm3DL,Pharyngeal muscle cell (nucleus)
+MSaaapaap,668,246,379,throat,pm4L,Pharyngeal muscle cell nucleus
+ABalaaapprl,495,247,379,nerve,AVDR,"Ventral cord interneuron, synapses onto VA, DA, AS motorneurons; formerly called delta."
+ABalaaapprr,495,247,379,support,ILsoR,Inner labial socket
+ABplppppaaa,486,247,379,nerve,PVPL,"Interneuron, cell body in lumbar ganglion, projects along ventral cord to nerve ring"
+ABplppppaap,486,247,379,other,rect_VL,"Rectal epithelial cells, adjacent to intestino-rectal valve, have microvilli"
+ABpraaapapa,489,247,347,,ABpraaapapa,embryonic cell
+ABpraaapapp,489,247,282,dies,ABpraaapapp,embryonic cell
+ABprpaapppa,469,247,379,nerve,AIMR,Ring interneuron
+ABprpaapppp,469,247,345,,ABprpaapppp,embryonic cell
+ABalapapppa,425,248,379,nerve,AVJL,"Neuron, synapses like AVHL/R"
+ABalapapppp,425,248,379,support,CEPsoDL,Cephalic socket
+ABalppappaa,410,248,379,nerve,SMDVL,"Ring motor neuron/interneuron, has a posteriorly direct ed process that runs sublaterally"
+ABalppappap,410,248,379,nerve,BAGL,"Neuron, ciliated ending in head, no supporting cells, associated with ILso"
+ABprpaaaaaa,456,248,379,nerve,SAAVR,"Ring interneuron, anteriorly projecting process that runs sublaterally"
+ABprpaaaaap,456,248,379,nerve,AWCR,"Amphid wing cells, neurons having ciliated sheet-like sensory endings closely associated with amphid sheath"
+MSaaapapa,669,248,379,throat,mc3DL,Pharyngeal marginal cell
+MSaaapapp,669,248,379,throat,pm8,eighth pharyngeal muscle cell layer (single cell)
+MSpaapapa,677,248,379,throat,mc3DR,Pharyngeal marginal cell
+MSpaapapp,677,248,379,skin,vpi1,Pharyngo-intestinal valve
+ABalapppaaa,470,249,379,nerve,ALA,"Neuron class of one neuron, sends processes laterally and along dorsal cord."
+ABalapppaap,470,249,379,nerve,RMED,Ring motor neuron
+ABalpaaaaaa,584,249,379,throat,e3VL,Pharyngeal epithelial cells
+ABalpaaaaap,584,249,379,throat,pm2VL,Pharyngeal muscle cell (nucleus)
+ABalpppapad,426,249,379,nerve,RMDL,"Ring motor neuron/interneuron, many synapses"
+ABalpppapav,426,249,379,nerve,AFDL,"Amphid finger cell, neuron associated with amphid sheath"
+ABalppppaad,448,249,379,nerve,ADLL,"Amphid neuron, prob. chemosensory"
+ABalppppaav,448,249,282,dies,ABalppppaav,embryonic cell
+ABaraapaaaa,428,249,379,throat,e3D,Pharyngeal epithelial cells
+ABaraapaaap,428,249,379,throat,pm1DL,Pharyngeal muscle cell
+ABplpaaaaaa,454,249,379,nerve,SAAVL,"Ring interneuron, anteriorly projecting process that runs sublaterally"
+ABplpaaaaap,454,249,379,nerve,AWCL,"Amphid wing cells, neurons having ciliated sheet-like sensory endings closely associated with amphid sheath"
+ABplpaappaa,504,249,379,nerve,ASHL,"one member of Amphid neurons, single ciliated endings, probably chemo-sensory; project into ring via commissur"
+ABplpaappap,504,249,379,nerve,RIBL,Ring interneuron
+ABplpaapppa,505,249,379,nerve,AIML,Ring interneuron
+ABplpaapppp,505,249,347,,ABplpaapppp,embryonic cell
+ABplppapaaa,550,249,366,,ABplppapaaa,embryonic cell
+ABplppapaap,550,249,379,nerve,SABD,"Ring interneuron, anteriorly projecting process that runs sublaterally, synapses to anterior body muscles in L"
+ABplpppaaaa,532,249,379,nerve,DA9,"Ventral cord motor neurons, innervate dorsal muscles"
+ABplpppaaap,532,249,379,nerve,DA6,"Ventral cord motor neurons, innervate dorsal muscles"
+ABpraaappaa,400,249,379,nerve,ADFR,"Amphid neuron, prob. chemosensory"
+ABpraaappap,400,249,379,nerve,AWBR,"Amphid wing cells, neurons having ciliated sheet-like sensory endings closely associated with amphid sheath"
+ABprpapappa,515,249,379,nerve,SIAVR,"Receives a few synapses in the ring, has a posteriorly directed process that runs sublaterally"
+ABprpapappp,515,249,379,nerve,DA8,"Ventral cord motor neurons, innervate dorsal muscles"
+ABalapaaapa,573,250,379,nerve,CANL,"Process runs along excretory canal, no synapses, essential for survival"
+ABalapaaapp,573,250,379,support,OLLsoL,Lateral outer labial socket
+ABarapppaaa,450,250,379,nerve,RMDVR,"Ring motor neuron/interneuron, many synapses"
+ABarapppaap,450,250,379,support,ILshVR,Inner labial sheath
+ABarapppapa,451,250,379,nerve,SAADR,"Ring interneuron, anteriorly projecting process that runs sublaterally"
+ABarapppapp,451,250,379,support,ILsoVR,Inner labial socket
+ABplpaaappa,501,250,354,,ABplpaaappa,embryonic cell
+ABplpaaappp,501,250,379,nerve,URYVL,"Neuron, presynaptic in ring, ending in head"
+ABplpapapaa,530,250,379,other,exc_gl_L nucleus,"left nucleus of binuclear syncytium excretory gland, fused, send processes to ring,open into excretory duct."
+ABplpapapap,530,250,379,nerve,AVKL,Ring and ventral cord interneuron.
+ABprpappppa,539,250,379,skin,virR,Intestino-rectal valve
+ABprpappppp,539,250,379,skin,virL,Intestino-rectal valve
+ABprppapaaa,592,250,365,,ABprppapaaa,embryonic cell
+ABprppapaap,592,250,379,nerve,DA1,"Ventral cord motor neurons, innervate dorsal muscles"
+MSaaaapaa,646,250,379,throat,I4 neuron,Neuron class of one pharyngeal interneuron.
+MSaaaapap,646,250,379,throat,pm5DL,Pharyngeal muscle cell (nucleus)
+ABalaaapall,522,251,379,support,ILsoL,Inner labial socket
+ABalaaapalr,522,251,379,nerve,AVDL,"Ventral cord interneuron, synapses onto VA, DA, AS motorneurons; formerly called delta."
+ABalapppppa,473,251,379,nerve,AVJR,"Neuron, synapses like AVHL/R"
+ABalapppppp,473,251,379,support,CEPsoDR,Cephalic socket
+ABplapaaapa,483,251,356,,ABplapaaapa,embryonic cell
+ABplapaaapp,483,251,379,nerve,RMGL,Ring interneuron
+ABplpapappa,531,251,379,nerve,SIAVL,"Receives a few synapses in the ring, has a posteriorly directed process that runs sublaterally"
+ABplpapappp,531,251,379,nerve,DB5,"Ventral cord motor neurons, innervate dorsal muscles"
+ABprppaaaaa,662,251,379,nerve,SIBDR,"Receives a few synapses in the ring, has a posteriorly directed process that runs sublaterally"
+ABprppaaaap,662,251,337,,ABprppaaaap,embryonic cell
+ABprppppaaa,516,251,379,nerve,PVPR,"Interneuron, cell body in lumbar ganglion, projects along ventral cord to nerve ring"
+ABprppppaap,516,251,379,other,rect_VR,"Rectal epithelial cells, adjacent to intestino-rectal valve, have microvilli"
+ABarapaaaaa,544,252,379,throat,e3VR,Pharyngeal epithelial cells
+ABarapaaaap,544,252,379,throat,pm2VR,Pharyngeal muscle cell (nucleus)
+ABarapapaaa,434,252,324,dies,ABarapapaaa,embryonic cell
+ABarapapaap,434,252,350,,ABarapapaap,embryonic cell
+ABarappappa,479,252,379,nerve,DB2,"Ventral cord motor neurons, innervate dorsal muscles"
+ABarappappp,479,252,379,nerve,SMBVR,"Ring motor neuron/interneuron, has a posteriorly direct ed process that runs sublaterally"
+ABplpaapaaa,502,252,379,nerve,RIVL,Ring interneuron
+ABplpaapaap,502,252,379,nerve,AVBL,"Ventral cord interneuron, synapses onto VB and DB motor neurons; formerly called beta."
+ABplpppaapa,533,252,371,,ABplpppaapa,embryonic cell
+ABplpppaapp,533,252,379,nerve,PHAL,"Phasmid neurons, probably chemosensory"
+ABprpapppaa,538,252,379,nerve,RIR,Neuron class of one ring interneuron.
+ABprpapppap,538,252,379,nerve,AVG,"Neuron class of one ventral cord interneuron, few synapses."
+ABalpaapppa,459,253,379,skin,hyp1,Cylindrical hypodermal syncytium in head
+ABalpaapppp,459,253,379,skin,hyp2,Cylindrical hypodermal syncytium in head
+ABalppaappa,619,253,356,dies,ABalppaappa,embryonic cell
+ABalppaappp,619,253,379,support,CEPsoVL,Cephalic socket
+ABplaapaaaa,416,253,379,skin,hyp3,Cylindrical hypodermal syncytium in head
+ABplaapaaap,416,253,379,support,ILsoDL,Inner labial socket
+ABprpaapaaa,536,253,379,nerve,RIVR,Ring interneuron
+ABprpaapaap,536,253,379,nerve,AVBR,"Ventral cord interneuron, synapses onto VB and DB motor neurons; formerly called beta."
+ABprpapaaaa,512,253,379,nerve,SMDDR,"Ring motor neuron/interneuron, has a posteriorly direct ed process that runs sublaterally"
+ABprpapaaap,512,253,379,nerve,AIYR,Amphid interneuron
+MSaapappa,673,253,379,throat,pm6VL,Pharyngeal muscle cell
+MSaapappp,673,253,379,skin,vpi2DL,Pharyngo-intestinal valve
+ABalppapapa,477,254,379,nerve,SAADL,"Ring interneuron, anteriorly projecting process that runs sublaterally"
+ABalppapapp,477,254,379,support,ILsoVL,Inner labial socket
+ABpraapaaaa,420,254,379,skin,hyp3,Cylindrical hypodermal syncytium in head
+ABpraapaaap,420,254,379,support,ILsoDR,Inner labial socket
+ABprpapaapa,513,254,379,nerve,SIADR,"Receives a few synapses in the ring, has a posteriorly directed process that runs sublaterally"
+ABprpapaapp,513,254,379,nerve,SIBVR,"Receives a few synapses in the ring, has a posteriorly directed process that runs sublaterally"
+ABprppppppa,571,254,379,other,spike precursor right,"Used during embryogenesis to make tail spike, then die"
+ABprppppppp,571,254,379,skin,hyp10,Tail ventral hypodermis
+ABalppapaaa,476,255,379,nerve,RMDVL,"Ring motor neuron/interneuron, many synapses"
+ABalppapaap,476,255,379,support,ILshVL,Inner labial sheath
+ABplapaaaaa,482,255,300,dies,ABplapaaaaa,embryonic cell
+ABplapaaaap,482,255,349,,ABplapaaaap,embryonic cell
+ABplppppppa,553,255,379,other,spike precursor left,"Used during embryogenesis to make tail spike, then die"
+ABplppppppp,553,255,379,skin,hyp10,Tail ventral hypodermis
+ABpraapapaa,442,255,379,nerve,AWAR,"Amphid wing cells, neurons having ciliated sheet-like sensory endings closely associated with amphid sheath"
+ABpraapapap,442,255,379,nerve,ASGR,"one member of Amphid neurons, single ciliated endings, probably chemo-sensory; project into ring via commissur"
+ABprapaaaaa,508,255,345,dies,ABprapaaaaa,embryonic cell
+ABprapaaaap,508,255,350,,ABprapaaaap,embryonic cell
+ABprpaapapa,537,255,379,support,AMsoR,"Amphid socket cell, right"
+ABprpaapapp,537,255,379,nerve,CEMVR,"Male specific cephalic neurons (programmed cell death in hermaphrodite embryo) open to outside, possible funct"
+ABprpppaaaa,554,255,379,nerve,PDA hermaphrodite,PDA neuron in hermaphrodite.
+ABprpppaaap,554,255,379,nerve,DA7,"Ventral cord motor neurons, innervate dorsal muscles"
+ABprpppaapa,555,255,373,,ABprpppaapa,embryonic cell
+ABprpppaapp,555,255,379,nerve,PHAR,"Phasmid neurons, probably chemosensory"
+ABalpaaaapa,585,256,379,throat,pm1VL,Pharyngeal muscle cell
+ABalpaaaapp,585,256,343,dies,ABalpaaaapp,embryonic cell
+ABalpaaapaa,562,256,379,throat,pm2L,Pharyngeal muscle cell (nucleus)
+ABalpaaapap,562,256,365,dies,ABalpaaapap,embryonic cell
+ABalpapappa,461,256,362,dies,ABalpapappa,embryonic cell
+ABalpapappp,461,256,379,nerve,SMBVL,"Ring motor neuron/interneuron, has a posteriorly direct ed process that runs sublaterally"
+ABplapppapa,623,256,309,dies,ABplapppapa,embryonic cell
+ABplapppapp,623,256,342,,ABplapppapp,embryonic cell
+ABplpaapapa,503,256,379,support,AMsoL,"Amphid socket cell, left"
+ABplpaapapp,503,256,379,nerve,CEMVL,"Male specific cephalic neurons (programmed cell death in hermaphrodite embryo) open to outside, possible funct"
+ABplpapaaaa,546,256,379,nerve,SMDDL,"Ring motor neuron/interneuron, has a posteriorly direct ed process that runs sublaterally"
+ABplpapaaap,546,256,379,nerve,AIYL,Amphid interneuron
+ABpraaaapad,534,256,379,nerve,RMDR,"Ring motor neuron/interneuron, many synapses"
+ABpraaaapav,534,256,379,nerve,AFDR,"Amphid finger cell, neuron associated with amphid sheath"
+ABpraaapaad,488,256,379,nerve,ADLR,"Amphid neuron, prob. chemosensory"
+ABpraaapaav,488,256,334,dies,ABpraaapaav,embryonic cell
+ABalaaaparl,523,257,358,dies,ABalaaaparl,embryonic cell
+ABalaaaparr,523,257,379,support,ILshDL,Inner labial sheath
+ABaraaapppa,543,257,379,skin,arc ant DR,"Embryonic cell of pedigree ABaraaapppa, interface between pharynx and hypodermis, form anterior part of the bu"
+ABaraaapppp,543,257,379,skin,hyp1,Cylindrical hypodermal syncytium in head
+ABaraappaaa,430,257,379,throat,MI neuron,Neuron class of one pharyngeal motor neuron/interneuron.
+ABaraappaap,430,257,379,throat,pm1DR,Pharyngeal muscle cell
+ABplpapppaa,548,257,379,skin,K cell,"Rectal cell, postembryonic blast cell"
+ABplpapppap,548,257,379,skin,K' cell,Rectal cell
+ABprpppppaa,570,257,379,muscle,ABprpppppaa,Embryonic cell of pedigree ABprpppppaa.
+ABprpppppap,570,257,379,muscle,anal sphincter muscle,a saddle-shaped muscle cell that encircles the intestinal-rectal valve
+MSaaaappa,647,257,324,dies,MSaaaappa,embryonic cell
+MSaaaappp,647,257,379,throat,pm7D,Pharyngeal muscle cell
+MSpapappa,679,257,379,throat,pm6VR,Pharyngeal muscle cell
+MSpapappp,679,257,379,skin,vpi2DR,Pharyngo-intestinal valve
+ABplaapapaa,464,258,379,nerve,AWAL,"Amphid wing cells, neurons having ciliated sheet-like sensory endings closely associated with amphid sheath"
+ABplaapapap,464,258,379,nerve,ASGL,"one member of Amphid neurons, single ciliated endings, probably chemo-sensory; project into ring via commissur"
+ABplpapaapa,547,258,379,nerve,SIADL,"Receives a few synapses in the ring, has a posteriorly directed process that runs sublaterally"
+ABplpapaapp,547,258,379,nerve,SIBVL,"Receives a few synapses in the ring, has a posteriorly directed process that runs sublaterally"
+ABalpaaappa,563,259,352,dies,ABalpaaappa,embryonic cell
+ABalpaaappp,563,259,379,throat,MCL,Pharyngeal neurons that synapse onto marginal cells
+ABalppaaapa,601,259,379,nerve,AVAL,"Ventral cord interneuron, synapses onto VA, DA, and AS motor neurons; formerly called alpha"
+ABalppaaapp,601,259,379,support,OLQsoVL,Quadrant outer labial socket
+ABplpappppa,549,259,379,nerve,PVT,"Neuron class of one interneuron, projects along ventral cord to ring."
+ABplpappppp,549,259,379,other,rect_D,"Rectal epithelial cells, adjacent to intestino-rectal valve, have microvilli"
+ABplppaappa,591,259,379,nerve,AIAL,Amphid interneuron
+ABplppaappp,591,259,379,nerve,DB6,"Ventral cord motor neurons, innervate dorsal muscles"
+ABalaapappa,617,260,339,dies,ABalaapappa,embryonic cell
+ABalaapappp,617,260,379,support,CEPsoVR,Cephalic socket
+ABaraappppa,389,260,379,throat,M2R,Pharyngeal motorneurons
+ABaraappppp,389,260,379,throat,M3R,Pharyngeal sensory-motorneurons
+ABplpppppaa,552,260,379,muscle,mu_int_L,"left intestinal muscle cell, attach to intestine and body wall anterior to anus"
+ABplpppppap,552,260,379,muscle,anal depressor muscle,"a single, H-shaped cell which lies just above the anus and connects the roof of the anal canal to the dorsal b"
+ABalaaappll,494,261,379,support,ILshDR,Inner labial sheath
+ABalaaapplr,494,261,356,dies,ABalaaapplr,embryonic cell
+ABalaappapa,583,261,379,nerve,AVAR,"Ventral cord interneuron, synapses onto VA, DA, and AS motor neurons; formerly called alpha"
+ABalaappapp,583,261,379,support,OLQsoVR,Quadrant outer labial socket
+ABalpaappaa,458,261,379,skin,arc ant DL,"Embryonic cell of pedigree ABalpaappaa, interface between pharynx and hypodermis, form anterior part of the bu"
+ABalpaappap,458,261,379,skin,arc post VL,"Embryonic cell of pedigree ABalpaappap, interface between pharynx and hypodermis, form anterior part of the bu"
+ABalpppaaaa,564,261,379,nerve,AVEL,"Ventral cord interneuron, like AVD but outputs restricted to anterior cord."
+ABalpppaaap,564,261,379,support,OLQshVL,Quadrant outer labial sheath
+ABarappaaaa,574,261,379,nerve,RIPR,"Embryonic cell of pedigree ABarappaaaa, ring/pharynx interneuron, only direct connection between pharynx and r"
+ABarappaaap,574,261,314,dies,ABarappaaap,embryonic cell
+ABplapapppa,419,261,293,dies,ABplapapppa,embryonic cell
+ABplapapppp,419,261,333,,ABplapapppp,embryonic cell
+ABprapppapa,661,261,293,dies,ABprapppapa,embryonic cell
+ABprapppapp,661,261,353,,ABprapppapp,embryonic cell
+Caapaa,336,261,379,nerve,DVC,"Neuron class of one ring interneuron, cell body in dorsorectal ganglion."
+Caapap,336,261,294,dies,Caapap,embryonic cell
+ABaraaaaaaa,620,263,379,throat,e1VL,Pharyngeal epithelial cells
+ABaraaaaaap,620,263,379,throat,pm1L,Pharyngeal muscle cell
+ABarappaapa,575,263,379,skin,hyp1,Cylindrical hypodermal syncytium in head
+ABarappaapp,575,263,293,dies,ABarappaapp,embryonic cell
+ABpraaaaaaa,604,263,379,nerve,AVER,"Ventral cord interneuron, like AVD but outputs restricted to anterior cord."
+ABpraaaaaap,604,263,379,support,OLQshVR,Quadrant outer labial sheath
+ABprppaappa,627,263,379,nerve,AIAR,Amphid interneuron
+ABprppaappp,627,263,379,nerve,DB7,"Ventral cord motor neurons, innervate dorsal muscles"
+ABalpapaapa,475,264,379,skin,arc ant V,"Embryonic cell of pedigree ABalpapaapa, interface between pharynx and hypodermis, form anterior part of the bu"
+ABalpapaapp,475,264,308,dies,ABalpapaapp,embryonic cell
+ABplppappaa,602,264,379,nerve,RIGL,Ring interneuron
+ABplppappap,602,264,379,nerve,DD1,"Ventral cord motor neurons, reciprocal inhibitors, chnage synaptic pattern during postembryonic development"
+ABalaaaarla,636,265,379,other,ABalaaaarla,embryonic cell
+ABalaaaarlp,636,265,379,nerve,RMEL,Ring motor neuron
+ABaraaappaa,542,265,379,skin,arc post D,"Embryonic cell of pedigree ABaraaappaa, interface between pharynx and hypodermis, form anterior part of the bu"
+ABaraaappap,542,265,379,skin,arc post VR,"Embryonic cell of pedigree ABaraaappap, interface between pharynx and hypodermis, form anterior part of the bu"
+ABarapaaapa,545,265,379,throat,pm1VR,"Embryonic cell of pedigree ABarapaaapa, pharyngeal muscle cell."
+ABarapaaapp,545,265,343,dies,ABarapaaapp,embryonic cell
+ABplppaapaa,590,265,350,dies,ABplppaapaa,embryonic cell
+ABplppaapap,590,265,379,nerve,RIML,Ring motor neuron
+ABplppapapa,551,265,379,nerve,DA2,"Ventral cord motor neurons, innervate dorsal muscles"
+ABplppapapp,551,265,379,nerve,DA4,"Ventral cord motor neurons, innervate dorsal muscles"
+ABprpaaapaa,466,265,379,nerve,URAVR,Ring motor neuron
+ABprpaaapap,466,265,379,support,CEPshVR,"Cephalic sheath, sheet-like processes envelop meuropil of the ring and part of ventral ganglion"
+ABalaapaapa,631,266,339,dies,ABalaapaapa,embryonic cell
+ABalaapaapp,631,266,379,support,ILshR,Inner labial sheath
+ABalpppaapd,565,266,379,support,OLLshL,Lateral outer labial sheath
+ABalpppaapv,565,266,320,dies,ABalpppaapv,embryonic cell
+ABplaaaaaaa,436,266,379,nerve,URADL,Ring motor neuron
+ABplaaaaaap,436,266,379,nerve,CEMDL,"Male specific cephalic neurons (programmed cell death in hermaphrodite embryo) open to outside, possible funct"
+MSpaaapaa,634,266,379,throat,I6 neuron,"Neuron class of one pharyngeal interneuron, posterior sensory."
+MSpaaapap,634,266,379,throat,M5 neuron,Neuron class of one pharyngeal motorneuron.
+ABaraapappa,413,267,379,throat,M2L,Pharyngeal motorneurons
+ABaraapappp,413,267,379,throat,M3L,Pharyngeal sensory-motorneurons
+ABplpaaapaa,500,267,379,nerve,URAVL,Ring motor neuron
+ABplpaaapap,500,267,379,support,CEPshVL,"Cephalic sheath, sheet-like processes envelop meuropil of the ring and part of ventral ganglion"
+ABprapapppa,405,267,319,dies,ABprapapppa,embryonic cell
+ABprapapppp,405,267,339,,ABprapapppp,embryonic cell
+Cpppaaa,692,267,379,muscle,Cpppaaa,Embryonic cell of pedigree Cpppaaa.
+Cpppaap,692,267,379,muscle,Cpppaap,Embryonic cell of pedigree Cpppaap.
+ABalaaaalpa,599,268,379,other,ABalaaaalpa,embryonic cell
+ABalaaaalpp,599,268,379,support,ILshL,Inner labial sheath
+ABalaaaarra,637,268,379,other,ABalaaaarra,embryonic cell
+ABalaaaarrp,637,268,379,nerve,RMER,Ring motor neuron
+ABalaapppaa,496,268,379,nerve,RIAR,"Ring interneuron, many synapses"
+ABalaapppap,496,268,333,dies,ABalaapppap,embryonic cell
+ABarapaapaa,432,268,379,throat,pm2R,Pharyngeal muscle cell
+ABarapaapap,432,268,330,dies,ABarapaapap,embryonic cell
+ABarpaaaaal,650,268,379,support,OLQsoDL,Quadrant outer labial socket
+ABarpaaaaar,650,268,379,support,OLQsoDR,Quadrant outer labial socket
+ABarpapaaaa,526,269,379,nerve,URADR,Ring motor neuron
+ABarpapaaap,526,269,379,nerve,CEMDR,"Male specific cephalic neurons (programmed cell death in hermaphrodite embryo) open to outside, possible funct"
+ABprppappaa,640,269,379,nerve,RIGR,Ring interneuron
+ABprppappap,640,269,379,nerve,DD2,"Ventral cord motor neurons, reciprocal inhibitors, chnage synaptic pattern during postembryonic development"
+ABalpapppaa,382,270,379,throat,I1L,"Pharyngeal interneurons: ant sensory, input from RIP"
+ABalpapppap,382,270,324,dies,ABalpapppap,embryonic cell
+ABaraaaaapa,621,270,379,throat,e1VR,Pharyngeal epithelial cells
+ABaraaaaapp,621,270,379,throat,pm1R,Pharyngeal muscle cell
+ABarpaaapaa,652,270,379,support,OLQshDR,Quadrant outer labial sheath
+ABarpaaapap,652,270,379,support,CEPshDR,"Cephalic sheath, sheet-like processes envelop meuropil of the ring and part of ventral ganglion"
+ABprppapapa,593,270,379,nerve,DA3,"Ventral cord motor neurons, innervate dorsal muscles"
+ABprppapapp,593,270,379,nerve,DA5,"Ventral cord motor neurons, innervate dorsal muscles"
+ABalapaapaa,524,271,379,nerve,RIAL,"Ring interneuron, many synapses"
+ABalapaapap,524,271,309,dies,ABalapaapap,embryonic cell
+ABarpaaaapa,651,271,379,support,OLQshDL,Quadrant outer labial sheath
+ABarpaaaapp,651,271,379,support,CEPshDL,"Cephalic sheath, sheet-like processes envelop meuropil of the ring and part of ventral ganglion"
+Cappaaa,696,271,379,muscle,Cappaaa,Embryonic cell of pedigree Cappaaa.
+Cappaap,696,271,379,muscle,Cappaap,Embryonic cell of pedigree Cappaap.
+ABalappapaa,560,274,379,nerve,AVHR,"Neuron, mainly postsynaptic in ventral cord and presynaptic in the ring"
+ABalappapap,560,274,353,dies,ABalappapap,embryonic cell
+ABarapappaa,390,274,379,throat,I1R,"Pharyngeal interneurons: ant sensory, input from RIP"
+ABarapappap,390,274,367,dies,ABarapappap,embryonic cell
+ABpraaaaapd,605,274,379,support,OLLshR,Lateral outer labial sheath
+ABpraaaaapv,605,274,344,dies,ABpraaaaapv,embryonic cell
+ABprppaapaa,626,274,379,other,ABprppaapaa,embryonic cell
+ABprppaapap,626,274,379,nerve,RIMR,Ring motor neuron
+ABalappaapa,649,275,379,nerve,RID,"Neuron class of one ring motoneuron, projects along dorsal cord, innervates dorsal body muscle."
+ABalappaapp,649,275,300,dies,ABalappaapp,embryonic cell
+ABplppapppa,603,275,379,nerve,DD3,"Ventral cord motor neurons, reciprocal inhibitors, chnage synaptic pattern during postembryonic development"
+ABplppapppp,603,275,379,nerve,DD5,"Ventral cord motor neurons, reciprocal inhibitors, chnage synaptic pattern during postembryonic development"
+ABalaaaalal,598,276,379,nerve,AINL,Ring interneuron
+ABalaaaalar,598,276,379,other,ABalaaaalar,embryonic cell
+Cpppapa,693,276,379,muscle,Cpppapa,Embryonic cell of pedigree Cpppapa.
+Cpppapp,693,276,379,muscle,Cpppapp,Embryonic cell of pedigree Cpppapp.
+ABplapppaaa,622,277,379,nerve,PVQL,"Interneuron, projects along ventral cord to ring"
+ABplapppaap,622,277,330,dies,ABplapppaap,embryonic cell
+ABprppapppa,641,277,379,nerve,DD4,"Ventral cord motor neurons, reciprocal inhibitors, chnage synaptic pattern during postembryonic development"
+ABprppapppp,641,277,379,nerve,DD6,"Ventral cord motor neurons, reciprocal inhibitors, chnage synaptic pattern during postembryonic development"
+MSpaapaaa,676,278,379,throat,M1 neuron,Neuron class of one pharyngeal motorneuron.
+MSpaapaap,676,278,368,dies,MSpaapaap,embryonic cell
+ABaraaaapaa,682,279,338,dies,ABaraaaapaa,embryonic cell
+ABaraaaapap,682,279,379,throat,e1D,Pharyngeal epithelial cells
+Cppaaaa,706,279,379,muscle,Cppaaaa,Embryonic cell of pedigree Cppaaaa.
+Cppaaap,706,279,379,muscle,Cppaaap,Embryonic cell of pedigree Cppaaap.
+Cppppaa,702,279,379,muscle,Cppppaa,Embryonic cell of pedigree Cppppaa.
+Cppppap,702,279,379,muscle,Cppppap,Embryonic cell of pedigree Cppppap.
+MSpaaaaaa,628,279,379,throat,M4 neuron,Neuron class of one pharyngeal motorneuron.
+MSpaaaaap,628,279,351,dies,MSpaaaaap,embryonic cell
+Cappapa,697,281,379,muscle,Cappapa,Embryonic cell of pedigree Cappapa.
+Cappapp,697,281,379,muscle,Cappapp,Embryonic cell of pedigree Cappapp.
+ABalaapaaal,630,283,329,dies,ABalaapaaal,embryonic cell
+ABalaapaaar,630,283,379,nerve,AINR,Ring interneuron
+Capaaaa,714,284,379,muscle,Capaaaa,Embryonic cell of pedigree Capaaaa.
+Capaaap,714,284,379,muscle,Capaaap,Embryonic cell of pedigree Capaaap.
+ABprapppaaa,660,285,379,nerve,PVQR,"Interneuron, projects along ventral cord to ring"
+ABprapppaap,660,285,307,dies,ABprapppaap,embryonic cell
+Capppaa,708,286,379,muscle,Capppaa,Embryonic cell of pedigree Capppaa.
+Capppap,708,286,379,muscle,Capppap,Embryonic cell of pedigree Capppap.
+ABalapaaaaa,572,288,379,nerve,AVHL,"Neuron, mainly postsynaptic in ventral cord and presynaptic in the ring"
+ABalapaaaap,572,288,372,other,ABalapaaaap,embryonic cell
+ABpraaappppa,739,288,379,nerve,ASJR,"one member of Amphid neurons, single ciliated endings, probably chemo-sensory; project into ring via commissur"
+ABpraaappppp,739,288,379,nerve,AUAR,"Neuron, process runs with amphid processes but lacks cillialted ending"
+Cppaapa,707,289,379,muscle,Cppaapa,Embryonic cell of pedigree Cppaapa.
+Cppaapp,707,289,379,muscle,Cppaapp,Embryonic cell of pedigree Cppaapp.
+Capaapa,715,291,379,muscle,Capaapa,Embryonic cell of pedigree Capaapa.
+Capaapp,715,291,379,muscle,Capaapp,Embryonic cell of pedigree Capaapp.
+Cppapaa,710,292,379,muscle,Cppapaa,Embryonic cell of pedigree Cppapaa.
+Cppapap,710,292,379,muscle,Cppapap,Embryonic cell of pedigree Cppapap.
+ABalpppppppa,751,294,379,nerve,ASJL,"one member of Amphid neurons, single ciliated endings, probably chemo-sensory; project into ring via commissur"
+ABalpppppppp,751,294,379,nerve,AUAL,"Neuron, process runs with amphid processes but lacks cillialted ending"
+Cpppppd,703,294,379,muscle,Cpppppd,Embryonic cell of pedigree Cpppppd.
+Cpppppv,703,294,379,muscle,Cpppppv,Embryonic cell of pedigree Cpppppv.
+Capappa,721,296,379,muscle,Capappa,Embryonic cell of pedigree Capappa.
+Capappp,721,296,379,muscle,Capappp,Embryonic cell of pedigree Capappp.
+Cappppd,709,297,379,muscle,Cappppd,Embryonic cell of pedigree Cappppd.
+Cappppv,709,297,379,muscle,Cappppv,Embryonic cell of pedigree Cappppv.
+MSpapppaa,726,297,379,muscle,MSpapppaa,Embryonic cell of pedigree MSpapppaa
+MSpapppap,726,297,379,muscle,MSpapppap,Embryonic cell of pedigree MSpapppap.
+Capapaa,720,298,379,muscle,Capapaa,Embryonic cell of pedigree Capapaa.
+Capapap,720,298,379,muscle,Capapap,Embryonic cell of pedigree Capapap.
+Cppappa,711,298,379,muscle,Cppappa,Embryonic cell of pedigree Cppappa.
+Cppappp,711,298,379,muscle,Cppappp,Embryonic cell of pedigree Cppappp.
+MSaapppaa,728,299,379,muscle,MSaapppaa,Embryonic cell of pedigree MSaapppaa.
+MSaapppap,728,299,379,muscle,MSaapppap,Embryonic cell of pedigree MSaapppap.
+ABalppppppaa,750,301,379,nerve,ASEL,"one member of Amphid neurons, single ciliated endings, probably chemo-sensory; project into ring via commissur"
+ABalppppppap,750,301,327,dies,ABalppppppap,embryonic cell
+Dappaa,762,301,379,muscle,Dappaa,Embryonic cell of pedigree Dappaa.
+Dappap,762,301,379,muscle,Dappap,Embryonic cell of pedigree Dappap.
+Dpppaa,760,301,379,muscle,Dpppaa,Embryonic cell of pedigree Dpppaa.
+Dpppap,760,301,379,muscle,Dpppap,Embryonic cell of pedigree Dpppap.
+Ealaad,664,301,379,gut,int1DL,Intestinal cell
+Ealaav,664,301,379,gut,int1VL,Intestinal cell
+MSaaaaapaa,820,301,379,throat,I3 neuron,"Neuron class of one pharyngeal interneuron, anterior sensory."
+MSaaaaapap,820,301,379,throat,g1P,"Pharyngeal gland cell 1P, before fusion into g1ARP."
+MSpapapaa,678,301,379,throat,g2R,Pharyngeal gland cell 2R.
+MSpapapap,678,301,341,dies,MSpapapap,embryonic cell
+ABpraaapppaa,738,302,379,nerve,ASER,"one member of Amphid neurons, single ciliated endings, probably chemo-sensory; project into ring via commissur"
+ABpraaapppap,738,302,355,dies,ABpraaapppap,embryonic cell
+Earaad,684,303,379,gut,int1DR,Intestinal cell
+Earaav,684,303,379,gut,int1VR,Intestinal cell
+MSpappppa,727,305,379,muscle,MSpappppa,Embryonic cell of pedigree MSpappppa.
+MSpappppp,727,305,379,muscle,MSpappppp,Embryonic cell of pedigree MSpappppp.
+MSaaaaaal,614,306,379,support,GLRDL,"Set of six cells that form a thin cylindrical sheet between pharynx and ring neuropile; no chemical synapses, "
+MSaaaaaar,614,306,379,support,GLRDR,"Set of six cells that form a thin cylindrical sheet between pharynx and ring neuropile; no chemical synapses, "
+MSaapapaa,672,306,379,throat,g2L,Pharyngeal gland cell 2L.
+MSaapapap,672,306,346,dies,MSaapapap,embryonic cell
+Dppppa,761,307,379,muscle,Dppppa,Embryonic cell of pedigree Dppppa.
+Dppppp,761,307,379,muscle,Dppppp,Embryonic cell of pedigree Dppppp.
+Eplppa,687,308,379,gut,int8L embryonic,"Intestinal cell of the eighth intestinal ring, left side."
+Eplppp,687,308,379,gut,int9L embryonic,"Intestinal cell of the nineth intestinal ring, left side."
+Dapppa,763,310,379,muscle,Dapppa,Embryonic cell of pedigree Dapppa.
+Dapppp,763,310,379,muscle,Dapppp,Embryonic cell of pedigree Dapppp.
+ABarpapaappa,807,313,379,nerve,CEPDR,"Cephalic neurons, contain dopamine"
+ABarpapaappp,807,313,379,nerve,URXR,Ring interneuron
+MSaappppa,729,317,379,muscle,MSaappppa,Embryonic cell of pedigree MSaappppa.
+MSaappppp,729,317,379,muscle,MSaappppp,Embryonic cell of pedigree MSaappppp.
+Eprppa,699,318,379,gut,int8R embryonic,"Intestinal cell of the eighth intestinal ring, right side."
+Eprppp,699,318,379,gut,int9R embryonic,"Intestinal cell of the nineth intestinal ring, right side."
+ABalpppapppa,793,322,379,nerve,ASKL,"one member of Amphid neurons, single ciliated endings, probably chemo-sensory; project into ring via commissur"
+ABalpppapppp,793,322,379,other,ABalpppapppp,embryonic cell
+ABplaaaaappa,809,323,379,nerve,CEPDL,"Cephalic neurons, contain dopamine"
+ABplaaaaappp,809,323,379,nerve,URXL,Ring interneuron
+MSapaaaad,694,325,379,support,GLRL,"Set of six cells that form a thin cylindrical sheet between pharynx and ring neuropile; no chemical synapses, "
+MSapaaaav,694,325,379,support,GLRVL,"Set of six cells that form a thin cylindrical sheet between pharynx and ring neuropile; no chemical synapses, "
+ABplaapapppa,813,326,379,nerve,ASIL,"one member of amphid neurons, single ciliated ending, probably chemo-sensory; project into ring via commissure"
+ABplaapapppp,813,326,379,other,ABplaapapppp,embryonic cell
+ABpraaaapppa,841,326,379,nerve,ASKR,"one member of Amphid neurons, single ciliated endings, probably chemo-sensory; project into ring via commissur"
+ABpraaaapppp,841,326,353,dies,ABpraaaapppp,embryonic cell
+ABpraapapppa,815,327,379,nerve,ASIR,"one member of Amphid neurons, single ciliated endings, probably chemo-sensory; project into ring via commissur"
+ABpraapapppp,815,327,379,other,ABpraapapppp,embryonic cell
+MSppaaaad,704,328,379,support,GLRR,"Set of six cells that form a thin cylindrical sheet between pharynx and ring neuropile; no chemical synapses, "
+MSppaaaav,704,328,379,support,GLRVR,"Set of six cells that form a thin cylindrical sheet between pharynx and ring neuropile; no chemical synapses, "
+ABalpappaapa,875,330,379,throat,I2L,"Pharyngeal interneurons, ant sensory."
+ABalpappaapp,875,330,379,other,ABalpappaapp,embryonic cell
+ABplppaaaapa,879,331,379,other,ABplppaaaapa,embryonic cell
+ABplppaaaapp,879,331,379,nerve,RICL,Ring interneuron
+ABplapappppa,1065,334,379,other,ABplapappppa,embryonic cell
+ABplapappppp,1065,334,379,other,ABplapappppp,embryonic cell
+MSpapaapaa,834,335,379,throat,g1AR,"Pharyngeal gland cell 1AR, before fusion into g1ARP."
+MSpapaapap,834,335,375,other,MSpapaapap,embryonic cell
+MSaapaapaa,824,336,379,throat,g1AL,Pharyngeal gland cell 1AL.
+MSaapaapap,824,336,371,other,MSaapaapap,embryonic cell
+ABalapappaaa,776,338,379,nerve,IL1DL,Inner labial neuron
+ABalapappaap,776,338,379,other,ABalapappaap,embryonic cell
+ABprppaaaapa,955,338,379,other,ABprppaaaapa,embryonic cell
+ABprppaaaapp,955,338,379,nerve,RICR,Ring interneuron
+ABprapappppa,1107,340,379,other,ABprapappppa,embryonic cell
+ABprapappppp,1107,340,377,other,ABprapappppp,embryonic cell
+ABalapapapaa,850,342,379,nerve,OLQDL,Quadrant outer labial neuron
+ABalapapapap,850,342,379,other,ABalapapapap,embryonic cell
+ABalappppaaa,786,342,379,nerve,IL1DR,Inner labial neuron
+ABalappppaap,786,342,379,other,ABalappppaap,embryonic cell
+ABalpapapapa,789,343,379,other,ABalpapapapa,embryonic cell
+ABalpapapapp,789,343,379,nerve,SMBDL,"Ring motor neuron/interneuron, has a posteriorly direct ed process that runs sublaterally"
+ABplapppappa,1013,343,379,nerve,HSNL,"Herm. specific motor neurons (die in male embryo), innervate vulval muscles, serotonergic"
+ABplapppappp,1013,343,379,nerve,PHBL,"Phasmid neurons, probably chemosensory"
+ABprpaappppa,895,346,379,nerve,CEPVR,"Cephalic neurons, contain dopamine"
+ABprpaappppp,895,346,379,other,ABprpaappppp,embryonic cell
+ABarapppppaa,804,347,379,nerve,IL1VR,Inner labial neuron
+ABarapppppap,804,347,379,other,ABarapppppap,embryonic cell
+ABalapppapaa,836,348,379,nerve,OLQDR,Quadrant outer labial neuron
+ABalapppapap,836,348,379,other,ABalapppapap,embryonic cell
+ABplpaappppa,921,348,379,nerve,CEPVL,"Cephalic neurons, contain dopamine"
+ABplpaappppp,921,348,379,other,ABplpaappppp,embryonic cell
+ABpraaapapaa,892,348,379,nerve,OLLR,Lateral outer labial neurons
+ABpraaapapap,892,348,379,other,ABpraaapapap,embryonic cell
+ABprpaaappaa,882,348,379,nerve,OLQVR,Quadrant outer labial neuron
+ABprpaaappap,882,348,379,other,ABprpaaappap,embryonic cell
+ABaraapppaad,752,349,379,other,ABaraapppaad,embryonic cell
+ABaraapppaav,752,349,379,throat,NSMR,"Pharyngeal neurosecretory motorneuron, contain serotonin"
+ABplapaaaapa,993,350,379,nerve,ADEL,"Anterior deirid, sensory neuron, dopaminergic"
+ABplapaaaapp,993,350,379,nerve,ADAL,Ring interneuron
+ABalppapppaa,790,351,379,nerve,IL1VL,Inner labial neuron
+ABalppapppap,790,351,379,other,ABalppapppap,embryonic cell
+ABarapapaapa,961,351,379,throat,I2R,"Pharyngeal interneurons, ant sensory."
+ABarapapaapp,961,351,379,other,ABarapapaapp,embryonic cell
+ABprapaaaapa,999,351,379,nerve,ADER,"Anterior deirid, sensory neuron, dopaminergic"
+ABprapaaaapp,999,351,379,nerve,ADAR,Ring interneuron
+MSapapaaa,688,351,379,other,ccAL,Embryonic coelomocytes
+MSapapaap,688,351,379,other,ccPL,Embryonic coelomocytes
+ABalaappppaa,846,352,379,nerve,IL1R,Inner labial neuron
+ABalaappppap,846,352,379,other,ABalaappppap,embryonic cell
+ABalapaappaa,848,353,379,nerve,IL1L,Inner labial neuron
+ABalapaappap,848,353,379,other,ABalapaappap,embryonic cell
+ABalppppapaa,858,353,379,nerve,OLLL,Lateral outer labial neurons
+ABalppppapap,858,353,379,other,ABalppppapap,embryonic cell
+ABarappapapa,877,354,379,other,ABarappapapa,embryonic cell
+ABarappapapp,877,354,379,nerve,SMBDR,"Ring motor neuron/interneuron, has a posteriorly direct ed process that runs sublaterally"
+ABprapppappa,1067,354,379,nerve,HSNR,"Herm. specific motor neurons (die in male embryo), innervate vulval muscles, serotonergic"
+ABprapppappp,1067,354,379,nerve,PHBR,"Phasmid neuron, probably chemosensory"
+ABaraapapaad,756,355,379,other,ABaraapapaad,embryonic cell
+ABaraapapaav,756,355,379,throat,NSML,"Pharyngeal neurosecretory motorneuron, contain serotonin"
+ABplpaaappaa,936,355,379,nerve,OLQVL,Quadrant outer labial neuron
+ABplpaaappap,936,355,379,other,ABplpaaappap,embryonic cell
+ABplapaaapad,950,357,379,nerve,FLPL,"Neuron, ciliated ending in head, no supporting cells, associated with ILso"
+ABplapaaapav,950,357,379,nerve,AIZL,Amphid interneuron
+MSppapaaa,700,358,379,other,ccAR,Embryonic coelomocytes
+MSppapaap,700,358,379,other,ccPR,Embryonic coelomocytes
+ABarpppappa,577,363,379,nerve,ALMR,"Anterior lateral microtubule cell, touch receptor"
+ABarpppappp,577,363,379,nerve,BDUR,"Neuron, process runs along excretory canal and into ring, unique darkly staining synaptic vesicles"
+ABprapaaapad,880,363,379,nerve,FLPR,"Neuron, ciliated ending in head, no supporting cells, associated with ILso"
+ABprapaaapav,880,363,379,nerve,AIZR,Amphid interneuron
+ABprppapaaaa,942,366,379,nerve,SABVR,"Ring interneuron, anteriorly projecting process that runs sublaterally, synapses to anterior body muscles in L"
+ABprppapaaap,942,366,379,nerve,RIFR,Ring interneuron
+ABplppapaaaa,922,367,379,nerve,SABVL,"Ring interneuron, anteriorly projecting process that runs sublaterally, synapses to anterior body muscles in L"
+ABplppapaaap,922,367,379,nerve,RIFL,Ring interneuron
+ABarppaappa,609,369,379,nerve,ALML,"Anterior lateral microtubule cell, touch receptor"
+ABarppaappp,609,369,379,nerve,BDUL,"Neuron, process runs along excretory canal and into ring, unique darkly staining synaptic vesicles"
+ABplpppaapaa,966,372,379,nerve,PVCL,"Ventral cord interneuron, cell body in lumbar ganglion, synapses onto VB and DB motor neurons, formerly called"
+ABplpppaapap,966,372,379,nerve,LUAL,"Interneuron, short process in posterior ventral cord"
+ABprpppaapaa,1004,374,379,nerve,PVCR,"Ventral cord interneuron, cell body in lumbar ganglion, synapses onto VB and DB motor neurons, formerly called"
+ABprpppaapap,1004,374,379,nerve,LUAR,"Interneuron, short process in posterior ventral cord"

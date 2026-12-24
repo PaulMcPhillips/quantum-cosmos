@@ -1,0 +1,497 @@
+first,last,strand,kind,gene,product
+1,1353,+,protein,dnaA,Chromosomal replication initiator protein
+1511,2638,+,protein,dnaN,DNA polymerase III subunit beta
+2675,3217,+,protein,rnmV,Ribonuclease M5
+3207,4007,+,protein,ksgA,16S rRNA (adenine(1518)-N(6)/adenine(1519)-N(6))- dimethyltransferase
+4064,5155,+,protein,,Uncharacterized protein
+5515,7419,+,protein,gyrB,DNA gyrase subunit B
+7435,9939,+,protein,gyrA,DNA gyrase subunit A
+9991,10968,-,protein,rnsD; uptD,Nucleoside ABC transporter permease
+10968,13535,-,protein,rnsC; uptD,Nucleoside ABC transporter permease
+13525,15141,-,protein,rnsA; uptA,Nucleoside ABC transporter ATP-binding protein
+15153,16799,-,protein,rnsB; uptB,Nucleoside ABC transporter substrate-binding protein
+16986,18515,-,protein,metRS,Methionine--tRNA ligase
+18716,19378,-,protein,,Imidazoleglycerol-phosphate dehydratase
+20416,22335,+,protein,tetM,Tetracycline resistance ribosomal protection protein
+22769,22996,-,protein,rpsR,30S ribosomal protein S18
+23016,23456,-,protein,priB,Single-stranded DNA-binding protein
+23468,23881,-,protein,rpsF,30S ribosomal protein S6
+24273,24872,+,protein,,Uncharacterized FMN-dependent NADH-azoreductase
+24909,25943,-,protein,,Uncharacterized ABC transporter ATP-binding protein
+26204,29362,-,protein,,Uncharacterized protein
+29509,34896,+,protein,,Uncharacterized efflux ABC transporter permease
+35062,37008,-,protein,ftsH,Membrane anchored AAA+ protease
+37240,38445,-,protein,tilS,tRNA lysidine(34) synthetase
+38448,39275,-,protein,,Uncharacterized transcriptional regulator
+39327,40049,-,protein,yabD,Uncharacterized methyltransferase
+40049,40789,-,protein,holA,DNA polymerase III subunit delta
+40767,41408,-,protein,tmk,dTMP kinase
+41411,42001,-,protein,recR,Recombination protein
+42003,44009,-,protein,dnaX,DNA polymerase III subunit gamma and tau
+44178,44273,-,ncRNA,ffs,Signal recognition particle sRNA small type
+44397,45011,-,protein,,
+45293,45742,-,protein,ahpC,Uncharacterized peroxiredoxin
+46274,47098,+,protein,,Uncharacterized protein
+47181,48449,+,protein,serRS,Serine--tRNA ligase
+48559,49533,+,protein,dusB,Uncharacterized tRNA dihydrouridine synthase
+49536,51038,+,protein,lysRS,Lysine--tRNA ligase
+51128,51436,-,protein,trxA,Thioredoxin
+51447,52289,-,protein,,Low specificity hydrolase
+52410,52518,-,rRNA,rrfA,5S ribosomal RNA
+52580,55493,-,rRNA,rrlA,23S ribosomal RNA
+55713,57247,-,rRNA,rrsA,16S ribosomal RNA
+57525,57608,-,tRNA,tRNA-Leu,tRNA-Leu
+57611,57686,-,tRNA,tRNA-Lys,tRNA-Lys
+58156,59520,-,protein,asnRS,Asparagine--tRNA ligase
+59529,60368,-,protein,,Uncharacterized hydrolase
+60404,61360,-,protein,tsaD,tRNA (adenosine(37)-N6)-threonylcarbamoyltransferase complex transferase subunit D
+61455,61676,-,protein,,Uncharacterized protein
+61876,63234,+,protein,mnmE; trmE,tRNA uridine(34) 5-carboxymethylaminomethyl synthesis GTPase
+63285,63530,-,protein,rpsT,30S ribosomal protein S20
+63664,64380,-,protein,,Uncharacterized protein
+64495,67329,-,protein,secA,Preprotein translocase subunit A
+67494,68405,+,protein,yycJ,Uncharacterized 5'-3' exonuclease
+68809,69024,-,protein,xseB,Exodeoxyribonuclease VII small subunit
+69014,70423,-,protein,xseA,Exodeoxyribonuclease VII large subunit
+70425,70823,-,protein,nusB,Transcription antitermination factor
+70835,71947,-,protein,,Uncharacterized lipoprotein
+71973,72842,-,protein,,Deoxyribonuclease IV
+73088,74437,+,protein,bcsA,Glycolipid synthase A
+74511,75431,-,protein,bcsB; cps,Glycolipid synthase B
+75879,76751,-,protein,galU; gtaB,UTP--glucose-1-phosphate uridylyltransferase
+76936,77376,-,protein,,Uncharacterized protein
+77446,78207,+,protein,plsY,Acyl-phosphate glycerol 3-phosphate acyltransferase
+78403,79854,+,protein,gluRS,Glutamate--tRNA ligase
+79857,81071,+,protein,,Uncharacterized phosphohydrolase
+81097,81525,+,protein,rpoE,DNA-directed RNA polymerase subunit delta
+81617,83215,+,protein,pyrG,CTP synthase
+83504,84397,+,protein,fbaA,Fructose-1 6-bisphosphate aldolase
+84546,85607,+,protein,ietA,Toxin-antitoxin AAA ATPase
+85600,87873,+,protein,ietS,Toxin-antitoxin serine protease
+88733,89011,+,protein,rpmE,50S ribosomal protein L31
+89084,90982,+,protein,,Uncharacterized protein
+90992,91942,+,protein,ytqI; orn,NanoRNAse
+91944,92573,+,protein,tdk,Thymidine kinase
+92576,93670,+,protein,prfA,Peptide chain release factor 1
+93663,94511,+,protein,prmC,Protein-(glutamine-N5) methyltransferase  release factor-specific
+94520,95992,+,protein,,Uncharacterized protein
+96001,96501,+,protein,tsaC,tRNA (adenosine(37)-N6)-threonylcarbamoyltransferase complex transferase subunit
+96616,97530,+,protein,,Uncharacterized acetyltransferase
+97759,98466,+,protein,,Uncharacterized protein
+98466,99995,+,protein,clsA,Cardiolipin synthase
+100119,100538,+,protein,rpsL,30S ribosomal protein S12
+100625,101092,+,protein,rpsG,30S ribosomal protein S7
+101117,103186,+,protein,,Translation elongation factor G
+103318,104505,+,protein,,Translation elongation factor Tu
+104782,105192,+,tmRNA,ssrA,Transfer-messenger RNA
+105431,108121,-,protein,alaRS,Alanine--tRNA ligase
+108195,108689,-,protein,,Uncharacterized protein
+108907,110151,+,protein,amiC,Oligopeptide ABC transporter permease
+110167,111177,+,protein,,Oligopeptide ABC transporter permease
+111191,112891,+,protein,amiE,Oligopeptide ABC transporter ATP-binding protein
+112893,114761,+,protein,amiF,Oligopeptide ABC transporter ATP-binding protein
+114778,117879,+,protein,amiA,Oligopeptide ABC transporter substrate-binding protein
+118738,121848,-,protein,potC,Spermidine/putrescine ABC transporter permease
+121833,122825,-,protein,potB,Spermidine/putrescine ABC transporter permease
+122825,123880,-,protein,potA,Spermidine/putrescine ABC transporter ATP-binding protein
+124254,124613,-,protein,rplT,50S ribosomal protein L20
+124632,124823,-,protein,rpmI,50S ribosomal protein L35
+124849,125394,-,protein,infC,Translation initiation factor IF-3
+125583,126185,-,protein,def,Peptide deformylase
+126259,126816,+,protein,rsmD,16S rRNA (guanine(966)-N(2))-methyltransferase
+126819,127712,+,protein,gmk,Guanylate kinase
+127920,129275,+,protein,eno,Phosphopyruvate hydratase
+129342,130163,+,protein,pgpA,Phosphatidylglycerophosphatase
+130165,130596,+,protein,yrrK; yqgF,Putative pre-16S rRNA nuclease
+130602,131174,+,protein,hptA,Hypoxanthine phosphoribosyltransferase
+131274,132791,-,protein,glpK,Glycerol kinase
+133142,134122,+,protein,pfkA,6-Phosphofructokinase
+134193,135629,+,protein,pyk,Pyruvate kinase
+135894,137813,+,protein,thrRS,Threonine--tRNA ligase
+138324,139649,+,protein,pdhC,Branched-chain alpha-keto acid dehydrogenase subunit E2
+139668,141557,+,protein,lpdA,Dihydrolipoyl dehydrogenase
+141579,142547,+,protein,pta,Phosphate acetyltransferase
+142560,143741,+,protein,ackA,Acetate kinase
+143903,145624,+,protein,ptsI,Phosphoenolpyruvate--protein phosphotransferase
+145706,146170,+,protein,crr,PTS glucose transporter subunit IIA
+146279,146461,+,protein,,Uncharacterized protein
+146578,147204,-,protein,rpsD,30S ribosomal protein S4
+147459,149246,+,protein,,Uncharacterized protein
+149254,150441,+,protein,thiI,tRNA 4-thiouridine(8) synthase
+150614,151204,-,protein,ysxC; yihA,Ribosome biogenesis GTP-binding protein
+151198,151758,-,protein,,Uncharacterized protein
+151760,152338,-,protein,,Uncharacterized protein
+152341,153030,-,protein,,Uncharacterized protein
+153156,153629,-,protein,greA,Transcription elongation factor
+153752,155506,-,protein,uvrC,Excinuclease ABC subunit C
+155628,157379,-,protein,rnjB,RNase J family beta-CASP ribonuclease
+157516,158313,-,protein,nadK,NAD(+) kinase
+158424,161042,-,protein,valRS,Valine--tRNA ligase
+161214,161891,-,protein,rpe,Ribulose-phosphate 3-epimerase
+161893,162795,-,protein,,Ribosome small subunit-dependent GTPase A
+162805,163920,-,protein,,Uncharacterized serine/threonine protein kinase
+164055,164471,+,protein,tsaE; yjeE,tRNA (N6-adenosine(37)-N6)-threonylcarbamoyltransferase complex ATPase
+164473,165036,+,protein,tsaB; yeaZ,tRNA N6-adenosine(37)-N6-threonylcarbamoyltransferase complex dimerization subunit
+165578,165667,+,tRNA,tRNA-Ser,tRNA-Ser
+165787,166467,+,protein,,Uncharacterized protein
+166448,167872,+,protein,proRS,Proline--tRNA ligase
+167885,168502,+,protein,rnhA,Double-stranded RNA binding RNase HI
+168527,170329,+,protein,lepA; EF4,Elongation factor 4
+170355,171161,+,protein,,Uncharacterized protein
+171178,172902,-,protein,aspRS,Aspartate--tRNA ligase
+172911,174155,-,protein,hisRS,Histidine--tRNA ligase
+174340,174693,+,protein,rbfA,Ribosome-binding factor A
+174743,175621,+,protein,truB,tRNA pseudouridine(55) synthase
+175608,176162,+,protein,ribF,FAD synthetase
+176397,176663,+,protein,rpsO,30S ribosomal protein S15
+176723,176796,+,tRNA,tRNA-Gly,tRNA-Gly
+176894,177538,+,protein,,Uncharacterized protein
+177557,179419,-,protein,infB,Translation initiation factor IF-2
+179441,179740,-,protein,,Uncharacterized L7Ae family protein
+179727,180008,-,protein,,Uncharacterized protein
+179989,181743,-,protein,nusA,Transcription termination/antitermination protein NusA
+181752,182246,-,protein,rimP,Ribosome assembly cofactor
+182359,183009,-,protein,fre,Flavin reductase
+183022,187470,-,protein,polC,PolC-type DNA polymerase III
+187479,188507,-,protein,cdsA,Phosphatidate cytidylyltransferase
+188706,189782,-,protein,,Uncharacterized metallopeptidase
+190227,191237,+,protein,trpRS,Tryptophan--tRNA ligase
+191373,192107,+,protein,ecfS,Uncharacterized ECF transporter S component
+192229,192381,+,protein,,Uncharacterized protein
+192440,194410,+,protein,tkt,Transketolase
+194426,194671,+,protein,,Uncharacterized protein
+196094,197593,+,protein,,Uncharacterized protein
+197611,198372,+,protein,,Uncharacterized protein
+198382,199218,+,protein,scpA,Chromosome segregation protein A
+199202,199831,+,protein,scpB,Chromosome segregation protein B
+199899,200657,+,protein,rluB,Uncharacterized pseudouridine synthase
+200667,201284,+,protein,dgk,Deoxyguanosine kinase
+201395,202222,+,protein,,Uncharacterized protein
+202897,203616,+,protein,,Uncharacterized lipoprotein
+204074,204634,-,protein,ppa,Inorganic diphosphatase
+204773,205663,+,protein,ecfS,Uncharacterized ECF transporter S component
+205729,206424,+,protein,,Uncharacterized protein
+206433,207095,+,protein,cmk,Cytidylate kinase
+207102,208409,+,protein,engA,Ribosome biogenesis GTPase
+208464,208736,+,protein,hupA,DNA-binding protein
+208791,209339,+,protein,,Uncharacterized protein
+209403,209780,+,protein,,Uncharacterized protein
+210198,210537,+,ncRNA,rnpB,RNase P RNA component class B
+210712,212241,+,protein,,Ribonuclease Y
+212275,213618,+,protein,ffh,Signal recognition particle protein
+213622,214089,+,protein,rlmH,23S rRNA (pseudouridine(1915)-N3)-methyltransferase
+214180,214458,+,protein,rpsP,30S ribosomal protein S16
+214490,214984,+,protein,rimM,16S rRNA processing protein
+214986,215708,+,protein,trmD,tRNA (guanosine(37)-N1)-methyltransferase
+215710,216093,+,protein,rplS,50S ribosomal protein L19
+216192,217142,+,protein,ylqF; rbgA,L16-binding dependent 50S subunit-maturation GTPase
+217523,219394,+,protein,ywjA,Flippase A
+219410,221263,+,protein,ywjA,Flippase B
+221297,222904,+,protein,,Uncharacterized protein
+222960,223036,+,tRNA,tRNA-Arg,tRNA-Arg
+223090,223830,+,protein,,Uncharacterized protein
+223802,224146,+,protein,,Uncharacterized protein
+224217,225518,+,protein,obgE,Ribosome GTPase
+225520,226257,+,protein,nadE,NAD(+) synthase
+226274,226552,+,protein,,Uncharacterized protein
+226570,227667,+,protein,nadD,Nicotinate (nicotinamide) nucleotide adenylyltransferase
+227672,228331,+,protein,mtnN,5'-Methylthioadenosine nucleosidase
+228341,228979,+,protein,dnk,Deoxynucleoside kinase
+229208,230335,+,protein,mnmA,tRNA 2-thiouridine(34) synthase
+230382,230999,+,protein,,Uncharacterized protein
+231075,233219,+,protein,,Uncharacterized protein
+233209,234162,+,protein,fmt,Methionyl-tRNA formyltransferase
+234249,234803,+,protein,efp,Elongation factor P
+234821,235123,+,protein,,Uncharacterized protein
+235262,237622,+,protein,lon,Endopeptidase La
+237760,240222,-,protein,,Uncharacterized lipoprotein
+240372,245633,+,protein,,Uncharacterized efflux ABC transporter permease
+245681,246232,+,protein,,Uncharacterized protease
+246267,248114,+,protein,,Uncharacterized peptidase
+248119,248613,+,protein,ybeY,rRNA maturation RNase
+248617,249522,+,protein,era,Ribosome GTPase
+249522,250271,+,protein,recO,DNA repair protein
+250335,251705,+,protein,glyRS,Glycine--tRNA ligase
+251740,253578,+,protein,dnaG,DNA primase
+253581,255101,+,protein,rpoD,RNA polymerase subunit sigma
+255101,255778,+,protein,trmK; yqfN,Uncharacterized methyltransferase
+255765,256541,+,protein,,Uncharacterized protein
+256550,257911,+,protein,,Uncharacterized helicase
+257951,259465,+,protein,,Uncharacterized protein
+259581,263735,+,protein,,Uncharacterized protein
+263747,264259,+,protein,apt,Adenine phosphoribosyltransferase
+264342,266606,+,protein,relA,Guanosine-3' 5'-bis(diphosphate) 3'-pyrophosphohydrolase
+266643,269609,-,protein,smc,Chromosome segregation protein
+269915,270304,-,protein,,Uncharacterized protein
+270449,271147,-,protein,,Ribonuclease III
+271137,272141,-,protein,plsX,Phosphate acyltransferase
+272174,273817,-,protein,fakA,Fatty acid kinase subunit A
+273842,274153,-,protein,,Uncharacterized protein
+274322,274519,+,protein,rpmB,50S ribosomal protein L28
+274583,274667,+,tRNA,tRNA-Leu,tRNA-Leu
+274750,275193,+,protein,,Uncharacterized protein
+275282,276412,+,protein,pstS,Phosphate ABC transporter substrate-binding protein
+276464,278554,+,protein,pstA,Phosphate ABC transporter permease
+278547,279356,+,protein,pstB,Phosphate ABC transporter ATP-binding protein
+279365,280039,+,protein,phoU,Phosphate transport system regulatory protein
+280106,281335,+,protein,ftsY,Signal recognition particle-docking protein
+281319,281660,+,protein,,Uncharacterized DNA-binding protein
+281648,282421,+,protein,,Uncharacterized metallophosphoesterase
+282631,283794,+,protein,metK,Methionine adenosyltransferase
+283785,284468,+,protein,cutC,Uncharacterized protein
+284461,285777,+,protein,rlmFO,23S rRNA (uridine(1939)-m5)-methyltransferase
+285803,286732,+,protein,manA,Mannose-6-phosphate isomerase
+286805,287785,+,protein,yhaM,Putative 3'-5' exoribonuclease
+287816,288214,-,protein,hinT,Uncharacterized protein
+288217,290373,-,protein,,Uncharacterized lipoprotein
+290373,293309,-,protein,,Uncharacterized lipoprotein
+293512,294750,+,protein,iscS,Cysteine desulfurase
+294753,295190,+,protein,iscU,Iron-sulfur cluster assembly scaffold protein
+295183,295746,+,protein,yggN,5-Formyltetrahydrofolate cyclo-ligase
+295767,297662,+,protein,,Uncharacterized peptidase
+297882,299165,+,protein,pgi,Glucose-6-phosphate isomerase
+299198,299701,+,protein,dut,dUTP diphosphatase
+299718,300485,+,protein,,Uncharacterized rRNA methyltransferase
+300656,302071,+,protein,gapdh,Glyceraldehyde-3-phosphate dehydrogenase
+302258,304189,+,protein,parE,DNA topoisomerase IV subunit B
+304191,306887,+,protein,parC,DNA topoisomerase IV subunit A
+307123,308079,-,protein,ldh,L-lactate dehydrogenase
+308182,308766,-,protein,,Uncharacterized protein
+308771,310417,-,protein,,Uncharacterized peptidase
+310640,311077,-,protein,,Uncharacterized lipoprotein
+311391,311555,+,protein,rpsU,30S ribosomal protein S21
+311816,313171,+,protein,,Uncharacterized peptidase
+313335,314684,-,protein,,Uncharacterized peptidase
+314840,315520,-,protein,nanE,N-acetylmannosamine-6-phosphate 2-epimerase
+315579,316454,-,protein,,Uncharacterized kinase
+316629,316910,-,protein,rpmA,50S ribosomal protein L27
+316912,317226,-,protein,prp;ysxB,Maturation protease for ribosomal protein L27
+317229,317531,-,protein,rplU,50S ribosomal protein L21
+317677,318078,-,protein,,Uncharacterized protein
+318101,318988,-,protein,rsmI,16S rRNA (cytidine(1402)-2'-O)-methyltransferase
+319048,319191,-,protein,rpmG,50S ribosomal protein L33
+319364,320437,+,protein,,Uncharacterized lipoprotein
+320530,320618,-,tRNA,tRNA-Leu,tRNA-Leu
+320629,320704,-,tRNA,tRNA-Lys,tRNA-Lys
+320709,320783,-,tRNA,tRNA-Gln,tRNA-Gln
+320790,320873,-,tRNA,tRNA-Tyr,tRNA-Tyr
+320880,320955,-,tRNA,tRNA-Thr,tRNA-Thr
+321082,321705,-,protein,,Uncharacterized protein
+321754,322701,-,protein,plsC,Acyl-phosphate glycerol 3-phosphate acyltransferase
+322858,323190,-,protein,acpS,ACP synthase
+323250,323732,-,protein,dctD,Cytidine deaminase
+323735,325036,-,protein,,Uncharacterized protein
+325029,325961,-,protein,rluD,Uncharacterized RNA pseudouridine synthase
+325942,326550,-,protein,lspA,Lipoprotein signal peptidase
+326541,329288,-,protein,ileRS,Isoleucine--tRNA ligase
+329981,330970,-,protein,,Uncharacterized hydrolase
+330983,331399,-,protein,sepF,Cell division protein
+331411,332568,-,protein,ftsZ,Cell division protein
+332683,333843,-,protein,ftsA,Cell division protein
+333852,334778,-,protein,rsmH; mraW,16S rRNA (cytosine(1402)-N(4))-methyltransferase
+334787,335188,-,protein,mraZ,Cell division/cell wall cluster transcriptional repressor
+335295,335474,-,protein,rpmF,50S ribosomal protein L32
+335489,336007,-,protein,,Uncharacterized protein
+336007,338391,-,protein,pheRS,Phenylalanine--tRNA ligase subunit beta
+338400,339452,-,protein,pheS,Phenylalanine--tRNA ligase subunit alpha
+339482,340090,-,protein,,Uncharacterized protein
+340214,340322,-,rRNA,rrfB,5S ribosomal RNA
+340384,343297,-,rRNA,rrlB,23S ribosomal RNA
+343517,345051,-,rRNA,rrsB,16S ribosomal RNA
+345258,346922,-,protein,argRS,Arginine--tRNA ligase
+346924,347472,-,protein,frr,Ribosome recycling factor
+347483,348196,-,protein,pyrH,UMP kinase
+348330,348935,-,protein,,Uncharacterized protein
+348935,349822,-,protein,tsf,Translation elongation factor Ts
+349834,350712,-,protein,rpsB,30S ribosomal protein S2
+350920,352038,-,protein,dnaJ,Molecular chaperone
+352102,353877,-,protein,dnaK,Molecular chaperone
+353936,354538,-,protein,grpE,Nucleotide exchange factor
+354540,355562,-,protein,hrcA,Heat-inducible transcription repressor
+355567,357708,-,protein,clpB,ATP-dependent Clp protease subunit B
+357871,358736,-,protein,,
+358736,359281,-,protein,,tRNA (cytidine(34)-2'-O)-methyltransferase
+359294,359896,-,protein,rgdB,Non-canonical purine NTP pyrophosphatase
+360403,361011,+,protein,met14p,Adenylyl-sulfate kinase
+361575,362774,-,protein,,Uncharacterized protein
+363271,363549,-,protein,,Uncharacterized protein
+363818,363958,-,protein,,Uncharacterized protein
+364772,366604,+,protein,rnjA,Ribonuclease J
+366679,367623,+,protein,,Uncharacterized protein
+367755,369517,+,protein,,
+369520,370188,+,protein,,Uncharacterized protein
+370371,370679,+,protein,,Uncharacterized protein
+370946,372160,-,protein,pgk,Phosphoglycerate kinase
+372272,373288,-,protein,gapDH,Type I glyceraldehyde-3-phosphate dehydrogenase
+373389,374327,-,protein,dnaI,Primosomal protein
+374337,375521,-,protein,dnaB,Chromosome replication initiation protein
+375678,376502,-,protein,mutM,DNA-formamidopyrimidine glycosylase
+376513,379248,-,protein,polA,DNA polymerase I
+379257,382220,-,protein,dnaE,DNA polymerase III subunit alpha
+382415,383659,-,protein,tyrRS,Tyrosine--tRNA ligase
+383668,384729,-,protein,pncB,Nicotinate phosphoribosyltransferase
+384707,385315,-,protein,,Uncharacterized protein
+385390,386229,+,protein,fakB,Fatty acid binding protein
+386240,387091,+,protein,fakB,Fatty acid binding protein
+387127,387201,-,tRNA,tRNA-Trp,tRNA-Trp
+387239,387314,-,tRNA,tRNA-Trp,tRNA-Trp
+387390,387854,-,protein,,Uncharacterized transcriptional regulator
+387855,388076,-,protein,acpA,Acyl carrier protein
+388100,388462,-,protein,,Uncharacterized lipoprotein
+388449,389519,-,protein,,Uncharacterized protein
+389620,389695,-,tRNA,tRNA-His,tRNA-His
+389882,392296,-,protein,leuRS,Leucine--tRNA ligase
+392434,392510,-,tRNA,tRNA-Ile,tRNA-Ile
+392583,395372,-,protein,,Uncharacterized lipoprotein
+395531,395929,-,protein,rpsI,30S ribosomal protein S9
+395929,396384,-,protein,rplM,50S ribosomal protein L13
+396514,400659,-,protein,,Uncharacterized efflux ABC transporter permease
+400754,401509,-,protein,truA,tRNA pseudouridine(38-40) synthase
+401512,402522,-,protein,ecfT,ECF transporter T component
+402536,403447,-,protein,ecfA,ECF transporter ATPase
+403435,404661,-,protein,ecfA,ECF transporter ATPase
+404769,405128,-,protein,rplQ,50S ribosomal protein L17
+405148,406101,-,protein,rpoA,DNA-directed RNA polymerase subunit alpha
+406105,406494,-,protein,rpsK,30S ribosomal protein S11
+406520,406885,-,protein,rpsM,30S ribosomal protein S13
+406922,407035,-,protein,rpmJ,50S ribosomal protein L36
+407104,407328,-,protein,infA,Translation initiation factor IF-1
+407340,408095,-,protein,map,Type I methionyl aminopeptidase
+408095,408736,-,protein,adk,Adenylate kinase
+408864,410312,-,protein,secY,Preprotein translocase subunit
+410312,410749,-,protein,rplO,50S ribosomal protein L15
+410768,411532,-,protein,rpsE,30S ribosomal protein S5
+411551,411901,-,protein,rplR,50S ribosomal protein L18
+411927,412469,-,protein,rplF,50S ribosomal protein L6
+412483,412872,-,protein,rpsH,30S ribosomal protein S8
+412892,413077,-,protein,rpsN,30S ribosomal protein S14
+413096,413638,-,protein,rplE,50S ribosomal protein L5
+413657,413983,-,protein,rplX,50S ribosomal protein L24
+413997,414365,-,protein,rplN,50S ribosomal protein L14
+414381,414641,-,protein,rpsQ,30S ribosomal protein S17
+414638,415054,-,protein,rpmC,50S ribosomal protein L29
+415054,415467,-,protein,rplP,50S ribosomal protein L16
+415470,416171,-,protein,rpsC,30S ribosomal protein S3
+416189,416524,-,protein,rplV,50S ribosomal protein L22
+416548,416814,-,protein,rpsS,30S ribosomal protein S19
+416836,417684,-,protein,rplB,50S ribosomal protein L2
+417739,418023,-,protein,rplW,50S ribosomal protein L23
+418023,418649,-,protein,rplD,50S ribosomal protein L4
+418662,419333,-,protein,rplC,50S ribosomal protein L3
+419409,419717,-,protein,rpsJ,30S ribosomal protein S10
+420560,420635,-,tRNA,tRNA-Thr,tRNA-Thr
+420648,420723,-,tRNA,tRNA-Val,tRNA-Val
+420731,420806,-,tRNA,tRNA-Glu,tRNA-Glu
+420814,420889,-,tRNA,tRNA-Asn,tRNA-Asn
+420991,421857,-,protein,folD,Bifunctional 5 10-methylene-tetrahydrofolate dehydrogenase/5 10-methylene-tetrahydrofolate cyclohydrolase
+421866,423467,-,protein,natA,Sodium transporter
+423546,424274,+,protein,trkA,Potassium transporter
+424301,425740,-,protein,gatB,Glutamyl-tRNA amidotransferase subunit B
+425742,427199,-,protein,gatA,Glutamyl-tRNA amidotransferase subunit A
+427199,427495,-,protein,gatC,Glutamyl-tRNA amidotransferase subunit C
+427497,429503,-,protein,ligA,DNA ligase (NAD(+))
+429507,431528,-,protein,,Uncharacterized protein
+431531,432439,-,protein,,Uncharacterized pseudouridine synthase
+432442,433410,-,protein,,Uncharacterized protease
+433466,433735,-,protein,ptsH,Phosphocarrier protein
+433800,435968,-,protein,pcrA,ATP-dependent DNA helicase
+435985,436740,-,protein,,Uncharacterized transporter
+436740,437696,-,protein,,Uncharacterized glycosyl transferase
+438118,439866,-,protein,thiB,Thiamine ABC transporter permease
+439830,440579,-,protein,thiQ,Thiamine ABC transporter ATP-binding protein
+440593,442056,-,protein,thiB,Thiamine ABC transporter substrate-binding protein
+442279,443142,-,protein,,Uncharacterized hydrolase
+443479,443555,+,tRNA,tRNA-Arg,tRNA-Arg
+443603,443679,+,tRNA,tRNA-Pro,tRNA-Pro
+443690,443765,+,tRNA,tRNA-Ala,tRNA-Ala
+443770,443846,+,tRNA,tRNA-Met,tRNA-Met
+443858,443934,+,tRNA,tRNA-Met,tRNA-Met
+443977,444069,+,tRNA,tRNA-Ser,tRNA-Ser
+444092,444167,+,tRNA,tRNA-Met,tRNA-Met
+444170,444246,+,tRNA,tRNA-Asp,tRNA-Asp
+444255,444330,+,tRNA,tRNA-Phe,tRNA-Phe
+444438,445172,+,protein,nagB,Glucosamine-6-phosphate deaminase
+445270,446016,+,protein,tpiA,Triose-phosphate isomerase
+446009,446845,+,protein,,Uncharacterized hydrolase
+446848,448443,+,protein,pgm,Phosphoglycerate mutase (2 3-diphosphoglycerate-independent)
+448543,449142,+,protein,,Uncharacterized protein
+449195,449863,-,protein,deoC,Deoxyribose-phosphate aldolase
+449875,451551,-,protein,deoB,Phosphopentomutase
+451915,452568,+,protein,punA,Purine-nucleoside phosphorylase
+452721,454883,-,protein,nrdE,Ribonucleotide-diphosphate reductase subunit alpha
+454870,455343,-,protein,nrdI,Ribonucleotide reductase assembly protein
+455352,456371,-,protein,nrdF,Ribonucleoside-diphosphate reductase subunit beta
+456670,456954,+,protein,secG,Preprotein translocase subunit
+456990,459104,+,protein,rnr,Ribonuclease R
+459114,459560,+,protein,smpB,SsrA-binding protein
+459560,460045,+,protein,,Uncharacterized protein
+460165,460416,+,protein,,Uncharacterized protein
+460467,462704,+,protein,ptsG,PTS sugar transporter
+463042,465870,-,protein,mgtA,Magnesium-translocating P-type ATPase
+466288,466587,-,protein,atpC,F0F1 ATP synthase subunit delta/epsilon
+466587,468014,-,protein,atpD,F0F1 ATP synthase subunit beta
+468023,468865,-,protein,atpG,F0F1 ATP synthase subunit gamma
+468867,470444,-,protein,atpA,F0F1 ATP synthase subunit alpha
+470456,471001,-,protein,atpD,F0F1 ATP synthase subunit delta
+471003,471548,-,protein,atpF,F0F1 ATP synthase subunit B
+471577,471882,-,protein,atpE,F0F1 ATP synthase subunit C
+471912,472775,-,protein,atpB,F0F1 ATP synthase subunit A
+472775,473173,-,protein,,Uncharacterized protein
+473313,473936,-,protein,upp,Uracil phosphoribosyltransferase
+474036,475277,-,protein,glyA,Serine hydroxymethyltransferase
+475261,475704,-,protein,rpiB,Ribose 5-phosphate isomerase B
+475872,479639,-,protein,rpoC,DNA-directed RNA polymerase subunit beta'
+479651,483526,-,protein,rpoB,DNA-directed RNA polymerase subunit beta
+483516,484691,-,protein,,Uncharacterized protein
+484862,485230,-,protein,rplG,50S ribosomal protein L7/L12
+485299,485796,-,protein,rplJ,50S ribosomal protein L10
+486023,486703,-,protein,rplA,50S ribosomal protein L1
+486703,487131,-,protein,rplK,50S ribosomal protein L11
+487642,488640,+,protein,galE,UDP-glucose 4-epimerase GalE
+488654,489841,+,protein,glf,UDP-galactopyranose mutase
+490471,491400,-,protein,whiA,Uncharacterized DNA-binding protein
+491413,492843,-,protein,lgt,Diacylglyceryl transferase
+492852,493784,-,protein,trx,Thioredoxin-disulfide reductase
+493768,495348,-,protein,lgt,Diacylglyceryl transferase
+495359,496300,-,protein,hpr; ptsH,HPr(Ser) kinase/phosphatase
+496384,497058,-,protein,ecfS,Uncharacterized ECF transporter S component
+497075,498190,-,protein,folC,Dihydrofolate synthase
+498183,501023,-,protein,uvrA,Excinuclease ABC subunit A
+501032,503029,-,protein,uvrB,Excinuclease ABC subunit B
+503314,504264,+,protein,yqeN,DNA polymerase III subunit delta
+504267,505733,+,protein,,Uncharacterized protein
+505899,505973,+,tRNA,tRNA-Cys,tRNA-Cys
+506111,506371,+,protein,,Uncharacterized protein
+506551,507585,+,protein,prs,Phosphoribosylpyrophosphate synthetase
+508011,508571,+,protein,pth,Aminoacyl-tRNA hydrolase
+508692,509135,+,protein,rplI,50S ribosomal protein L9
+509138,510454,+,protein,dnaC,Replicative DNA helicase
+510521,511828,+,protein,,Uncharacterized lipoprotein
+511970,512896,+,protein,ecfS,Uncharacterized ECF transporter S component
+512905,514230,+,protein,cysRS,Cysteine--tRNA ligase
+514232,514966,+,protein,rlmB,23S rRNA (guanosine(2251)-2'-O)-methyltransferase
+515027,515188,+,protein,rpmG,50S ribosomal protein L33
+515188,515511,+,protein,secE,Preprotein translocase subunit
+515528,516169,+,protein,nusG,Antitermination protein
+516675,516857,-,protein,,Uncharacterized lipoprotein
+517023,517253,-,protein,,Uncharacterized protein
+517243,517962,-,protein,,Uncharacterized protein
+518165,520126,+,protein,topA,DNA topoisomerase I
+520382,522148,-,protein,,Uncharacterized C4-dicarboxylate ABC transporter
+522217,523311,-,protein,ychF,Uncharacterized ATPase
+523347,523547,-,protein,,Uncharacterized protein
+523549,524244,-,protein,rsmG,16S rRNA (guanine(527)-N(7))-methyltransferase
+524244,524840,-,protein,pgsA,CDP-diacylglycerol--glycerol-3-phosphate 3-phosphatidyltransferase
+524942,526522,-,protein,,Uncharacterized amino acid permease
+526669,527349,-,protein,,Uncharacterized protein
+527321,528859,-,protein,,Uncharacterized amino acid permease
+528917,531574,-,protein,corA,Magnesium transporter
+531973,533400,-,protein,,Uncharacterized MFS transporter
+533864,535753,-,protein,mnmG; gidA,tRNA uridine(34) 5-carboxymethylaminomethyl synthesis enzyme
+535901,537478,-,protein,gltP,Proton-glutamate symporter
+537498,538841,-,protein,cdr,Coenzyme A Disulfide Reductase
+539821,540537,-,protein,,Uncharacterized protein
+540537,541331,-,protein,,Uncharacterized hydrolase
+541408,542598,-,protein,yidC,Membrane protein insertase
+542616,542945,-,protein,rnpA,Ribonuclease P protein component
+542952,543086,-,protein,rpmH,50S ribosomal protein L34

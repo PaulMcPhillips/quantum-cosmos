@@ -13,7 +13,11 @@ enum SceneId {
     SceneAtom,
     SceneWave,
     SceneMolecules,
+    SceneProteins,
     SceneLife,
+    SceneCell,
+    SceneTissue,
+    SceneWorm,
     SceneForge,
     SceneFormation,
     SceneUniverse,
@@ -74,7 +78,11 @@ ScenePtr makeNucleus(App &);
 ScenePtr makeAtom(App &);
 ScenePtr makeWave(App &);
 ScenePtr makeMolecules(App &);
+ScenePtr makeProteins(App &);
 ScenePtr makeLife(App &);
+ScenePtr makeCell(App &);
+ScenePtr makeTissue(App &);
+ScenePtr makeWorm(App &);
 ScenePtr makeForge(App &);
 ScenePtr makeFormation(App &);
 ScenePtr makeUniverse(App &);

@@ -19,7 +19,7 @@ public:
     char dateText[32] = "2027-08-02";
     const char *dateNote = ""; // the reason why the last typed date was not used
 
-    int zoomIn() const override { return SceneLife; }
+    int zoomIn() const override { return SceneWorm; }
 
     bool hasPlates() const override { return true; }
 

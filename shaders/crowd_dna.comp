@@ -1,0 +1,68 @@
+// The DNA of the cell. The CPU gives the path: one node for 10 letter pairs. Near the camera, this shader puts
+// each pair at its place on the double helix. Far away, one straight piece stands for 10 pairs.
+layout(local_size_x = 64) in;
+#include "crowd.glsl"
+struct Node {
+    vec4 pos;  // w: number of the first letter
+    vec4 turn; // the axis z follows the path
+};
+layout(std430, binding = 6) readonly buffer Nodes { Node node[]; };
+layout(std430, binding = 7) readonly buffer Letters { uint letters[]; }; // 2 bits for each letter
+uniform int uCount, uLetters;
+uniform int uPair, uPiece; // numbers of the kinds: 4 pairs (a c g t) and one piece of 10 pairs
+uniform ivec2 uMark;       // the letters of the selected gene
+const float twist = .59850;
+
+vec3 turned(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+
+vec4 fromFrame(vec3 x, vec3 y, vec3 z) { // the quaternion of three axes
+    float t = x.x + y.y + z.z;
+    if (t > 0.) {
+        float s = sqrt(t + 1.) * 2.;
+        return vec4(y.z - z.y, z.x - x.z, x.y - y.x, .25 * s * s) / s;
+    }
+    if (x.x > y.y && x.x > z.z) {
+        float s = sqrt(1. + x.x - y.y - z.z) * 2.;
+        return vec4(.25 * s * s, y.x + x.y, z.x + x.z, y.z - z.y) / s;
+    }
+    if (y.y > z.z) {
+        float s = sqrt(1. + y.y - x.x - z.z) * 2.;
+        return vec4(y.x + x.y, .25 * s * s, z.y + y.z, z.x - x.z) / s;
+    }
+    float s = sqrt(1. + z.z - x.x - y.y) * 2.;
+    return vec4(z.x + x.z, z.y + y.z, .25 * s * s, x.y - y.x) / s;
+}
+
+vec4 about(float a) { return vec4(0, 0, sin(a * .5), cos(a * .5)); }
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i + 1u >= uint(uCount)) return;
+    Node a = node[i], b = node[i + 1u];
+    if (b.pos.w < 0. || a.pos.w < 0.) return; // the end of a strand
+    vec3 mid = (a.pos.xyz + b.pos.xyz) * .5;
+    int first = int(a.pos.w + .5);
+    float mark = first + 10 > uMark.x && first <= uMark.y ? 1. : 0.;
+    if (cutAway(mid) && mark == 0.) return;
+    vec3 rel = uOrigin + mid;
+    float z = max(dot(rel, uZ), .3), px = uLamp == 0 ? uPixels / z : uPixels;
+    float tint = .5 + .3 * sin(float(first) * .0004);
+    if (.35 * px < uDetail) {
+        emit(a.pos.xyz, turnTimes(a.turn, about(mod(float(first) * twist, 6.2831853))), uPiece, i, tint, mark);
+        return;
+    }
+    // A smooth curve through the nodes. Its direction is the axis z of the two nodes.
+    vec3 ta = turned(a.turn, vec3(0, 0, 3.34)), tb = turned(b.turn, vec3(0, 0, 3.34)), xa = turned(a.turn, vec3(1, 0, 0)),
+         xb = turned(b.turn, vec3(1, 0, 0));
+    for (int k = 0; k < 10; ++k) {
+        float t = float(k) * .1, t2 = t * t, t3 = t2 * t;
+        vec3 p = (2. * t3 - 3. * t2 + 1.) * a.pos.xyz + (t3 - 2. * t2 + t) * ta + (3. * t2 - 2. * t3) * b.pos.xyz + (t3 - t2) * tb;
+        vec3 d = normalize((6. * t2 - 6. * t) * (a.pos.xyz - b.pos.xyz) + (3. * t2 - 4. * t + 1.) * ta + (3. * t2 - 2. * t) * tb);
+        vec3 x = mix(xa, xb, t);
+        x = normalize(x - d * dot(x, d));
+        int n = (first + k) % uLetters, letter = int(letters[n >> 4] >> (2 * (n & 15)) & 3u);
+        float m = first + k >= uMark.x && first + k <= uMark.y ? 1. : 0.;
+        emit(p, turnTimes(fromFrame(x, cross(d, x), d), about(mod(float(first + k) * twist, 6.2831853))), uPair + letter,
+             i, tint, m);
+    }
+}

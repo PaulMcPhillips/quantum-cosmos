@@ -16,7 +16,7 @@ public:
     int zoomIn() const override { return SceneAtom; }
 
     // A larger scale than the molecule is the membrane ("Life").
-    int zoomOut() const override { return SceneLife; }
+    int zoomOut() const override { return SceneProteins; }
 
     // The side panel: experiments, conditions, tools to add matter, the list of molecules and the selection.
     void panel() override {

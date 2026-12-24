@@ -8,10 +8,10 @@ public:
     using SceneOf::SceneOf;
 
     // A smaller scale than the membrane is the molecule.
-    int zoomIn() const override { return SceneMolecules; }
+    int zoomIn() const override { return SceneProteins; }
 
     // The next larger scene is the universe.
-    int zoomOut() const override { return SceneUniverse; }
+    int zoomOut() const override { return SceneCell; }
 
     // The side panel: membrane experiments and parameters, then the evolution controls and graphs.
     void panel() override {

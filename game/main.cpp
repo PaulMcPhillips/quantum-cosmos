@@ -49,7 +49,11 @@ static const SceneName sceneNames[] = {{"Nucleus", "nucleus"},
                                        {"Atom", "atom"},
                                        {"Wave", "wave"},
                                        {"Molecules", "molecules"},
+                                       {"Proteins", "proteins"},
                                        {"Life", "life"},
+                                       {"Cell", "cell"},
+                                       {"Tissue", "tissue"},
+                                       {"Worm", "worm"},
                                        {"Forge", "forge"},
                                        {"Planet formation", "formation"},
                                        {"Universe", "universe"},
@@ -155,9 +159,9 @@ int main(int argc, char **argv) {
         addMissionSystems();
         ScenePtr scenes[SceneCount],
             otherMethod; // the scene "Planet formation" has two methods, thus two scenes
-        ScenePtr (*make[SceneCount])(App &) = {makeNucleus,   makeAtom,   makeWave,      makeMolecules,
-                                               makeLife,      makeForge,  makeFormation, makeUniverse,
-                                               makeBlackHole, makeMerger, makeBuild};
+        ScenePtr (*make[SceneCount])(App &) = {
+            makeNucleus, makeAtom,   makeWave,  makeMolecules, makeProteins, makeLife,      makeCell,  makeTissue,
+            makeWorm,    makeForge,  makeFormation, makeUniverse, makeBlackHole, makeMerger, makeBuild};
         int cur = o.scene;
         float fade = 1;
         bool ui = !o.noUi, help = false;

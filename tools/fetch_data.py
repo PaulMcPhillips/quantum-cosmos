@@ -2,7 +2,8 @@
 
 Only the Python standard library is necessary. Run it from the project folder:
     python tools/fetch_data.py            (all data)
-    python tools/fetch_data.py planets    (one part: planets moons small stars atoms textures maps tectonics)
+    python tools/fetch_data.py planets    (one part: planets moons small stars atoms textures maps tectonics
+                                           molecules worm)
 
 The part "maps" downloads 1.6 GB and needs the program "maptool". Thus build the project first.
 
@@ -21,10 +22,13 @@ Sources
     Bird 2003 (PB2002)   plates, borders and speeds of today (digital version of H. Ahlenius, ODC-By)
     USGS                 earthquakes since 1900 with a magnitude of 6.5 or more (public domain)
     NOAA NCEI            volcanoes that were active in the last 12 000 years (public domain)
+    Protein Data Bank    places of all atoms in 29 proteins, DNA, RNA and a virus (CC0)
+    Moyle et al. 2021    places of all cells of a worm embryo for each minute (Zenodo 6460375, CC BY 4.0)
+    WormBase             names and types of all cells of the worm C. elegans (CC BY 4.0)
     NASA/JPL/SSI/LPI     maps of the moons of Saturn, Triton, Pluto and Charon (public domain)
 """
-import concurrent.futures, contextlib, csv, io, json, math, os, re, shutil, struct, subprocess, sys, tempfile, time
-import urllib.parse, urllib.request, zipfile
+import concurrent.futures, contextlib, csv, gzip, io, json, math, os, re, shutil, struct, subprocess, sys, tempfile, time
+import urllib.error, urllib.parse, urllib.request, zipfile, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
@@ -516,10 +520,518 @@ def tectonics():
     plate_borders()
 
 
+# ---------------------------------------------------------------- molecules of life
+# name in the program, entry of the Protein Data Bank, "a" = the complete biological assembly, options:
+#   chains=AB   only these chains        membrane   turn the protein, so that z is the normal of the membrane
+#   rna, solid  see the comments in structures()
+MOLECULES = [
+    # Parts of the complete cell. Most of them come from bacteria that are related to the cell of the program.
+    ("ribosome", "7P6Z", ""), ("rna_polymerase", "6ALH", ""), ("atp_synthase", "6N2Y", "membrane"),
+    ("ef_tu", "1TTT", "a"), ("gapdh", "1GD1", "a"), ("ldh", "1LDN", "a"), ("pyruvate_kinase", "2E28", "a"),
+    ("enolase", "1W6T", "a"), ("pgk", "1PHP", ""), ("tim", "1BTM", ""), ("hpr", "1PTF", ""),
+    ("thioredoxin", "2TRX", "chains=A"), ("dnak", "2KHO", ""), ("synthetase", "1SER", ""),
+    ("rnase", "3ZQ4", "a"), ("ftsh", "2CE7", "a"), ("abc", "2HYD", "membrane"), ("secy", "5AWW", "membrane"),
+    ("pts", "5IWS", "a membrane"), ("binding", "2DRI", ""), ("trna", "1EHZ", ""),
+    # Proteins that fold, and larger objects that have many parts
+    ("protein_g", "1PGB", ""), ("ubiquitin", "1UBQ", ""), ("myoglobin", "1A6M", ""), ("gfp", "1EMA", ""),
+    ("haemoglobin", "4HHB", ""), ("nucleosome", "1KX5", ""), ("virus", "1A34", ""),
+]
+AMINO = dict(ALA="A", ARG="R", ASN="N", ASP="D", CYS="C", GLN="Q", GLU="E", GLY="G", HIS="H", ILE="I", LEU="L",
+             LYS="K", MET="M", PHE="F", PRO="P", SER="S", THR="T", TRP="W", TYR="Y", VAL="V", MSE="M")
+BASE = dict(A="a", C="c", G="g", U="u", DA="a", DC="c", DG="g", DT="t")
+# How well each amino acid likes fat (Kyte and Doolittle 1982). It shows which part of a protein is in the membrane.
+FATTY = dict(A=1.8, R=-4.5, N=-3.5, D=-3.5, C=2.5, Q=-3.5, E=-3.5, G=-.4, H=-3.2, I=4.5, L=3.8, K=-3.9, M=1.9,
+             F=2.8, P=-1.6, S=-.8, T=-.7, W=-.9, Y=-1.3, V=4.2)
+NUMBER = dict(H=1, C=6, N=7, O=8, NA=11, MG=12, P=15, S=16, CL=17, K=19, CA=20, MN=25, FE=26, ZN=30, SE=34)
+
+
+def cached(url, name):
+    """Return the bytes at a URL. Keep a copy in data/raw, thus a second run does not load the server again."""
+    path = os.path.join(RAW, name)
+    if not os.path.exists(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        data = get(url)
+        with open(path + ".part", "wb") as f:
+            f.write(data)
+        os.replace(path + ".part", path)
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def cif_words(text):
+    """Split an mmCIF file into words. A word in quotes, or between two lines that start with ";", can have spaces."""
+    lines = iter(text.split("\n"))
+    for line in lines:
+        if line.startswith(";"):
+            part = [line[1:]]
+            for more in lines:
+                if more.startswith(";"):
+                    break
+                part.append(more)
+            yield " ".join(part)
+        elif "'" in line or '"' in line or "#" in line:
+            for m in re.finditer(r"""'((?:[^']|'(?=\S))*)'(?=\s|$)|"((?:[^"]|"(?=\S))*)"(?=\s|$)|(#.*)|(\S+)""", line):
+                if m[3] is None:
+                    yield m[1] if m[1] is not None else m[2] if m[2] is not None else m[4]
+        else:
+            yield from line.split()
+
+
+def cif_table(text, name):
+    """Return the rows of one table of an mmCIF file as dictionaries."""
+    at = text.find("\n" + name + ".")
+    if at < 0:
+        return []
+    if text[:at].rstrip().endswith("loop_"):  # many rows: first the names of the columns, then the values
+        end = re.search(r"\n(#|loop_|data_)", text[at + 1:])
+        words = list(cif_words(text[at + 1:at + 1 + (end.start() if end else len(text))]))
+        keys = [w[len(name) + 1:] for w in words if w.startswith(name + ".")]
+        values = words[len(keys):]
+        return [dict(zip(keys, values[k:k + len(keys)])) for k in range(0, len(values) - len(keys) + 1, len(keys))]
+    end = re.search(r"\n(#|loop_|data_)", text[at + 1:])  # one row: name and value in turn
+    words = list(cif_words(text[at + 1:at + 1 + (end.start() if end else len(text))]))
+    return [{words[k][len(name) + 1:]: words[k + 1] for k in range(0, len(words) - 1, 2)}]
+
+
+def structure(entry, assembly):
+    """Download one structure. Return its chains: [name, kind, [(letter, [(element, x, y, z, role)])]].
+
+    kind: 0 protein, 1 RNA, 2 DNA, 3 small molecule or ion. role: 1 = the atom that marks the path of the chain (CA or P).
+    """
+    name = f"{entry}-assembly1.cif.gz" if assembly else f"{entry}.cif.gz"
+    text = gzip.decompress(cached("https://files.rcsb.org/download/" + name, "pdb/" + name)).decode()
+    entity = {e["id"]: e.get("pdbx_description", "") for e in cif_table(text, "_entity")}
+    chains, at = [], {}
+    for a in cif_table(text, "_atom_site"):
+        # Water, hydrogen, second positions of the same atom and extra models are not necessary.
+        if a["label_comp_id"] in ("HOH", "DOD") or a["type_symbol"] in ("H", "D") or a["label_alt_id"] not in ".?A1":
+            continue
+        if a.get("pdbx_PDB_model_num", "1") != "1" and not assembly:
+            continue
+        comp, model = a["label_comp_id"], a.get("pdbx_PDB_model_num", "1")
+        key = (a["label_asym_id"], model)
+        poly = a["label_seq_id"] not in ".?"
+        kind = 3 if not poly else 1 if comp in ("A", "C", "G", "U") else 2 if comp in ("DA", "DC", "DG", "DT") else None
+        if key not in at:
+            at[key] = len(chains)
+            chains.append([entity.get(a["label_entity_id"], ""), kind if kind is not None else 0, [], None])
+        c = chains[at[key]]
+        if poly and kind is None and c[1] == 3:
+            c[1] = 0
+        res = (a["label_seq_id"], a["auth_seq_id"], comp)
+        if c[3] != res:
+            c[3] = res
+            c[2].append((AMINO.get(comp) or BASE.get(comp) or "x", []))
+        atom = a["label_atom_id"]
+        role = 1 if poly and (atom == "CA" and c[1] == 0 or atom == "P" and c[1] in (1, 2)) else \
+            2 if poly and atom in ("N", "C", "O", "O5'", "C5'", "C4'", "C3'", "O3'", "OP1", "OP2") else 0
+        c[2][-1][1].append((NUMBER.get(a["type_symbol"].upper(), 6), *(float(a["Cartn_" + q]) for q in "xyz"), role))
+    return [c[:3] for c in chains], text
+
+
+def turn_to_membrane(chains):
+    """Turn a membrane protein, so that z is the normal of the membrane, z = 0 is its middle and +z is outside.
+
+    The method: a slab of 3 nm must contain as many fatty residues of the surface as possible, and few others.
+    """
+    res = []
+    for c in chains:
+        for letter, atoms in c[2]:
+            for a in atoms:
+                if a[4] == 1 and c[1] == 0:
+                    res.append((a[1], a[2], a[3], FATTY.get(letter, 0)))
+    # Only residues at the surface touch the fat. They have few neighbours.
+    cells = {}
+    for r in res:
+        cells.setdefault(tuple(int(v // 10) for v in r[:3]), []).append(r)
+    near = []
+    for r in res:
+        k = [int(v // 10) for v in r[:3]]
+        n = sum(1 for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)
+                for q in cells.get((k[0] + x, k[1] + y, k[2] + z), ()) if sum((q[i] - r[i]) ** 2 for i in range(3)) < 100)
+        near.append(n)
+    limit = sorted(near)[len(near) // 2]
+    surface = [r for r, n in zip(res, near) if n <= limit]
+    best = (-1e9,)
+    for i in range(1500):  # directions on a half sphere
+        z = (i + .5) / 1500
+        a, q = i * 2.399963, math.sqrt(1 - z * z)
+        u = (q * math.cos(a), q * math.sin(a), z)
+        p = sorted((dot(r[:3], u), r[3]) for r in surface)
+        total = [0]
+        for _, h in p:
+            total.append(total[-1] + h)
+        hi = 0
+        for lo in range(len(p)):
+            while hi < len(p) and p[hi][0] < p[lo][0] + 30:
+                hi += 1
+            inside = total[hi] - total[lo]
+            best = max(best, (2 * inside - total[-1], u, p[lo][0] + 15))
+    _, u, mid = best
+    # The larger part of these proteins is inside the cell. Thus -z must point to it.
+    below = sum((dot(r[:3], u) < mid - 15) - (dot(r[:3], u) > mid + 15) for r in res)
+    if below < 0:
+        u, mid = tuple(-v for v in u), -mid
+    s = unit(cross(u, (1, 0, 0) if abs(u[0]) < .8 else (0, 1, 0)))
+    t = cross(u, s)
+    cx = [sum(r[i] for r in res) / len(res) for i in range(3)]
+    ox, oy = dot(cx, s), dot(cx, t)
+    for c in chains:
+        c[2] = [(l, [(a[0], dot(a[1:4], s) - ox, dot(a[1:4], t) - oy, dot(a[1:4], u) - mid, a[4]) for a in atoms])
+                for l, atoms in c[2]]
+
+
+def lipids():
+    """Make the three most important fats of the membrane from the lengths and angles of their bonds.
+
+    z is the normal of the membrane. The heads are near z = 19 angstrom and the tails end near z = 1.
+    """
+    def tail(x, y, z, n, phase):  # a zigzag chain of n carbon atoms that goes down
+        return [(6, x + (.44 if (k + phase) % 2 else -.44), y, z - 1.27 * k, 1 if k == n // 2 else 0) for k in range(n)]
+
+    def choline(x, y, z):  # a phosphate group and a choline group
+        return [(8, x, y, z, 0), (15, x + .6, y + .4, z + 1.5, 0), (8, x + 1.8, y - .5, z + 1.7, 0),
+                (8, x - .5, y + 1.2, z + 2.3, 0), (8, x + 1.2, y + 1.6, z + 2.0, 0), (6, x + 2.2, y + 2.1, z + 3.0, 0),
+                (6, x + 3.4, y + 2.6, z + 2.3, 0), (7, x + 4.4, y + 3.3, z + 3.1, 0), (6, x + 5.6, y + 3.8, z + 2.4, 0),
+                (6, x + 4.9, y + 2.3, z + 4.1, 0), (6, x + 3.8, y + 4.4, z + 3.8, 0)]
+
+    def phosphate(x, y, z):
+        return [(8, x, y, z, 0), (15, x + .5, y + .3, z + 1.5, 0), (8, x + 1.8, y - .4, z + 1.8, 0), (8, x - .6, y + 1.0, z + 2.3, 0)]
+
+    sm = tail(-2.4, 0, 18.2, 15, 0) + tail(2.4, 0, 17.0, 16, 1) + [
+        (6, -1.6, .3, 19.5, 0), (8, -2.3, 1.4, 19.9, 0), (6, -.2, 0, 20.0, 0), (7, .6, 0, 18.8, 0), (8, 3.1, 1.0, 17.8, 0),
+        (6, .2, .9, 21.1, 0)] + choline(-.4, .8, 22.4)
+    half = lambda x: tail(x - 2.4, 0, 17.8, 16, 0) + tail(x + 2.4, 0, 17.0, 16, 1) + [
+        (8, x - 1.4, .3, 18.9, 0), (8, x - 3.4, 1.1, 18.4, 0), (6, x - .9, 0, 20.2, 0), (6, x + .6, .2, 20.0, 0),
+        (8, x + 1.3, .4, 18.7, 0), (8, x + 3.4, 1.0, 17.7, 0), (6, x + 1.0, .9, 21.2, 0)] + phosphate(x + .3, .9, 22.4)
+    cl = half(-4.8) + half(4.8) + [(6, -2.4, .6, 25.0, 0), (6, -.2, 1.0, 25.6, 0), (8, -.2, 2.2, 26.3, 0), (6, 2.0, .8, 25.2, 0)]
+    # Cholesterol is stiff. Thus the coordinates of the chemical dictionary of the PDB are correct as they are.
+    rows = cached("https://files.rcsb.org/ligands/download/CLR_ideal.sdf", "pdb/CLR_ideal.sdf").decode().split("\n")
+    atoms = [(NUMBER[r.split()[3].upper()], *(float(v) for v in r.split()[:3])) for r in rows[4:4 + int(rows[3][:3])]]
+    atoms = [a for a in atoms if a[0] > 1]
+    o = next(a for a in atoms if a[0] == 8)
+    far = max(atoms, key=lambda a: sum((a[i] - o[i]) ** 2 for i in (1, 2, 3)))
+    u = unit(tuple(o[i] - far[i] for i in (1, 2, 3)))
+    s = unit(cross(u, (1, 0, 0) if abs(u[0]) < .8 else (0, 1, 0)))
+    t = cross(u, s)
+    mid = [sum(a[i] for a in atoms) / len(atoms) for i in (1, 2, 3)]
+    top = dot(o[1:4], u)
+    chol = [(a[0], dot(a[1:4], s) - dot(mid, s), dot(a[1:4], t) - dot(mid, t), dot(a[1:4], u) - top + 18.5, 0) for a in atoms]
+    return [(n, [[label, 3, [("x", a)]]]) for n, label, a in (
+        ("cholesterol", "Cholesterol", chol), ("sphingomyelin", "Sphingomyelin", sm), ("cardiolipin", "Cardiolipin", cl))]
+
+
+def base_pairs():
+    """Cut the four kinds of base pair out of a measured DNA helix (1BNA).
+
+    The coordinates use the standard frame of a pair (Olson et al. 2001). z is the axis of the helix and x points to the
+    major groove. The line between the two sugar atoms C1' is parallel to y and 2.48 angstrom away from the axis.
+    """
+    chains, _ = structure("1BNA", False)
+    a, b = [c[2] for c in chains if c[1] == 2]
+    n = len(a)
+    found = {}
+    for i in range(3, n - 3):
+        pair = (a[i], b[n - 1 - i])
+        # The order of the atoms is P OP1 OP2 O5' C5' C4' O4' C3' O3' C2' C1', then the flat base.
+        base = [q[1:4] for r in pair for q in r[1][11:]]
+        mid = [sum(v[e] for v in base) / len(base) for e in range(3)]
+        d = [tuple(v[e] - mid[e] for e in range(3)) for v in base]
+        ahead = tuple(a[i + 1][1][10][e + 1] - a[i - 1][1][10][e + 1] for e in range(3))
+        z = (0, 0, 0)  # the normal of the flat bases: the mean of many vector products
+        for x in range(len(d)):
+            for y in range(x):
+                c = cross(d[x], d[y])
+                s = 1 if dot(c, ahead) > 0 else -1
+                z = tuple(z[e] + s * c[e] for e in range(3))
+        z = unit(z)
+        p, q = pair[0][1][10][1:4], pair[1][1][10][1:4]
+        y = tuple(p[e] - q[e] for e in range(3))
+        y = unit(tuple(y[e] - dot(y, z) * z[e] for e in range(3)))
+        x = cross(y, z)
+        o = tuple((p[e] + q[e]) / 2 + 2.48 * x[e] for e in range(3))
+        local = lambda v: (v[0], *(sum((v[e + 1] - o[e]) * w[e] for e in range(3)) for w in (x, y, z)), v[4])
+        found.setdefault(pair[0][0] + pair[1][0], []).append([(r[0], [local(v) for v in r[1]]) for r in pair])
+    # Use the pair whose phosphates are nearest to their mean place. The second strand is the mirror of the first one.
+    spot = lambda s: [(s[0][1][0][1], s[0][1][0][2], s[0][1][0][3]), (s[1][1][0][1], -s[1][1][0][2], -s[1][1][0][3])]
+    every = [v for k in found.values() for s in k for v in spot(s)]
+    mean = [sum(v[e] for v in every) / len(every) for e in range(3)]
+    out = []
+    for k in ("at", "ta", "gc", "cg"):
+        best = min(found[k], key=lambda s: sum((v[e] - mean[e]) ** 2 for v in spot(s) for e in range(3)))
+        out.append(("pair_" + k, [[f"Base pair {k[0].upper()}-{k[1].upper()}", 2, [r]] for r in best]))
+    print("base pairs: the phosphates are %.2f angstrom from the axis" % math.hypot(mean[0], mean[1]), flush=True)
+    return out
+
+
+def genome():
+    """Write data/genome.bin (2 bits for each letter: A C G T) and data/genes.csv of the bacterium JCVI-syn3A.
+
+    This cell has the smallest known genome of all cells that grow and divide in a laboratory.
+    """
+    text = cached("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=CP016816.2"
+                  "&rettype=gbwithparts&retmode=text", "CP016816.gb").decode()
+    table, letters = text.split("\nORIGIN")
+    letters = re.sub(r"[^acgt]", "", letters)
+    bits = bytearray((len(letters) + 3) // 4)
+    for k, c in enumerate(letters):
+        bits[k >> 2] |= "acgt".index(c) << (2 * (k & 3))
+    with new_file("genome.bin", True) as f:
+        f.write(struct.pack("<I", len(letters)) + bits)
+    n = 0
+    with new_file("genes.csv") as f:
+        w = csv.writer(f)
+        w.writerow("first last strand kind gene product".split())
+        for m in re.finditer(r"\n     (CDS|tRNA|rRNA|ncRNA|tmRNA) +(\S+)((?:\n {21}.*)+)", table):
+            place = [int(v) for v in re.findall(r"\d+", m[2])]
+            field = {k: " ".join(v.split()) for k, v in re.findall(r'/(\w+)="([^"]*)"', m[3])}
+            w.writerow([place[0], place[-1], "-" if "complement" in m[2] else "+", "protein" if m[1] == "CDS" else m[1],
+                        field.get("gene", ""), field.get("product", "").replace(",", " ")])
+            n += 1
+    print("genome:", len(letters), "letters,", n, "genes", flush=True)
+
+
+def structures():
+    """Write data/molecules.bin (atoms of all molecules), data/virus.csv (places of the 60 parts of the virus shell)."""
+    genome()
+    todo = []
+    for name, entry, options in MOLECULES:
+        chains, text = structure(entry, "a" in options.split())
+        for o in options.split():
+            if o.startswith("chains="):
+                keep = [c for c in chains if c[1] != 3][:len(o) - 7]
+                chains = keep
+        if "membrane" in options:
+            turn_to_membrane(chains)
+        elif name == "virus":
+            # The file has one of 60 equal parts. The operators of the file give the places of all parts.
+            ops = cif_table(text, "_pdbx_struct_oper_list")
+            # The middle of the shell is the origin. Thus each operator is a pure rotation.
+            ops = [o for o in ops if o["id"].isdigit()]
+            if len(ops) != 60 or any(abs(float(o[f"vector[{i}]"])) > .01 for o in ops for i in (1, 2, 3)):
+                raise RuntimeError("the file of the virus does not have 60 pure rotations")
+            with new_file("virus.csv") as f:
+                w = csv.writer(f)
+                w.writerow("xx xy xz yx yy yz zx zy zz".split())
+                w.writerows([o[f"matrix[{i}][{j}]"] for i in (1, 2, 3) for j in (1, 2, 3)] for o in ops)
+        else:  # put the centre of mass at the origin
+            p = [q[1:4] for c in chains for r in c[2] for q in r[1]]
+            mid = [sum(v[i] for v in p) / len(p) for i in range(3)]
+            chains = [[c[0], c[1], [(l, [(q[0], *(q[i + 1] - mid[i] for i in range(3)), q[4]) for q in atoms]) for l, atoms in c[2]]]
+                      for c in chains]
+        todo.append((name, chains))
+        print("structure", name, entry, sum(len(r[1]) for c in chains for r in c[2]), "atoms", len(chains), "chains", flush=True)
+    todo += base_pairs() + lipids()
+    text = lambda t, n: t.encode("ascii", "replace")[:n - 1].ljust(n, b"\0")
+    with new_file("molecules.bin", True) as f:
+        f.write(b"QCM1" + struct.pack("<I", len(todo)))
+        for name, chains in todo:
+            res = [(k, r) for k, c in enumerate(chains) for r in c[2]]
+            f.write(text(name, 20) + struct.pack("<III", len(chains), len(res), sum(len(r[1]) for _, r in res)))
+            for c in chains:
+                f.write(text(c[0], 47) + bytes([c[1]]))
+            for k, r in res:  # chain, letter, number of atoms
+                f.write(struct.pack("<HBB", k, ord(r[0]), len(r[1])))
+            for _, r in res:  # position in 0.01 angstrom, element, role
+                for a in r[1]:
+                    f.write(struct.pack("<hhhBB", *(round(v * 100) for v in a[1:4]), a[0], a[4]))
+
+
+# ---------------------------------------------------------------- the worm C. elegans
+WORM = "https://zenodo.org/api/records/6460375/files/nih_ls.zip/content"
+# Type of a cell and the names in the anatomy list that select it. The first line that fits is the correct one.
+TISSUES = [
+    ("gut", ["intestinal cell"]), ("throat", ["pharyngeal cell"]), ("muscle", ["muscle cell"]), ("nerve", ["neuron"]),
+    ("support", ["neuronal sheath cell", "socket cell", "accessory cell", "glial cell"]),
+    ("skin", ["hypodermal cell", "hypodermis", "seam cell", "epithelial cell", "interfacial epithelial cell"]),
+]
+
+
+class RemoteFile(io.RawIOBase):
+    """A file on a web server that looks like a local file. It loads only the blocks that a reader asks for."""
+
+    def __init__(self, url):
+        self.url, self.at, self.block = url, 0, {}
+        with self.ask(0, 0) as r:
+            self.size = int(r.headers["Content-Range"].split("/")[1])
+
+    def ask(self, first, last):
+        for k in range(6):
+            try:
+                req = urllib.request.Request(self.url, headers={"User-Agent": "QuantumCosmos-fetch/1.0",
+                                                                "Range": f"bytes={first}-{last}"})
+                r = urllib.request.urlopen(req, timeout=120)
+                if r.status != 206:
+                    raise RuntimeError("the server does not send parts of a file")
+                return r
+            except urllib.error.HTTPError as err:
+                if err.code != 429 or k == 5:
+                    raise
+                # 429 = too many requests. Wait as long as the server asks for.
+                time.sleep(min(int(err.headers.get("Retry-After") or 60), 300) + 2)
+
+    def seekable(self):
+        return True
+
+    def readable(self):
+        return True
+
+    def tell(self):
+        return self.at
+
+    def seek(self, offset, whence=0):
+        self.at = offset + (0, self.at, self.size)[whence]
+        return self.at
+
+    def readinto(self, out):
+        n = min(len(out), self.size - self.at)
+        if n <= 0:
+            return 0
+        k = self.at >> 18  # blocks of 256 kB
+        if k not in self.block:
+            with self.ask(k << 18, min((k + 1 << 18) - 1, self.size - 1)) as r:
+                self.block[k] = r.read()
+        part = self.block[k][self.at - (k << 18):][:n]
+        out[:len(part)] = part
+        self.at += len(part)
+        return len(part)
+
+
+def worm_files():
+    """Return {minute: text} with the positions of all cells of one embryo.
+
+    The archive has 26 GB, because it also has the pictures of the microscope. The tables that we need are next to
+    each other in it. Thus one request for 41 MB is sufficient.
+    """
+    folder = os.path.join(RAW, "worm")
+    os.makedirs(folder, exist_ok=True)
+    if len(os.listdir(folder)) < 379:
+        src = RemoteFile(WORM)
+        items = [i for i in zipfile.ZipFile(io.BufferedReader(src, 1 << 16)).infolist()
+                 if "nih_diSPIM_deconv_1/tracks/nuclei/t" in i.filename]
+        first = min(i.header_offset for i in items)
+        last = max(i.header_offset + 30 + len(i.filename) + 400 + i.file_size for i in items)
+        with src.ask(first, last) as r:
+            data = r.read()
+        for i in items:
+            head = data[i.header_offset - first:]
+            n, extra = struct.unpack("<HH", head[26:30])
+            body = head[30 + n + extra:][:i.compress_size]
+            if i.compress_type:
+                body = zlib.decompress(body, -15)
+            if zlib.crc32(body) != i.CRC:
+                raise RuntimeError(f"{i.filename}: the data have an error")
+            with open(os.path.join(folder, os.path.basename(i.filename)), "wb") as f:
+                f.write(body)
+    out = {}
+    for name in sorted(os.listdir(folder)):
+        with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as f:
+            out[int(name[1:4])] = f.read()
+    return out
+
+
+def anatomy():
+    """Read the list of all cells of the worm (WormBase). Return {name in the family tree: (type, name, text)}."""
+    terms, cur = {}, {}
+    for line in cached("http://purl.obolibrary.org/obo/wbbt.obo", "wbbt.obo").decode().split("\n"):
+        key, _, value = line.partition(": ")
+        if line.startswith("["):
+            cur = {"up": [], "name": "", "text": "", "tree": ""}
+        elif key == "id":
+            terms[value] = cur
+        elif key == "name":
+            cur["name"] = value
+        elif key == "def":
+            cur["text"] = value.split('"')[1]
+        elif key == "synonym" and "lineage name: " in value:
+            cur["tree"] = re.search(r"lineage name: ([\w.]+)", value)[1]
+        elif key == "is_a" or key == "relationship" and value.startswith("part_of"):
+            cur["up"].append(value.split(" ! ")[0].split(" ")[-1])
+
+    def above(ident, seen):
+        for u in terms.get(ident, {"up": []})["up"]:
+            if u not in seen:
+                seen.add(u)
+                above(u, seen)
+        return seen
+
+    out = {}
+    for ident, t in terms.items():
+        tree = t["tree"] or (t["name"][:-8] if t["name"].endswith(" nucleus") else "")
+        if not tree:
+            continue
+        groups = {terms[u]["name"] for u in above(ident, set()) if u in terms}
+        kind = next((k for k, names in TISSUES if groups & set(names)), "")
+        # The nucleus of a cell is "part of" the cell. The entry of the cell has the short name and the better text.
+        cell = next((terms[u] for u in t["up"] if u in terms and not t["tree"] and terms[u]["name"] != "Nucleus"), t)
+        old = out.get(tree)
+        if not old or t["tree"] or not old[0]:
+            out[tree] = (kind or (old[0] if old else ""), cell["name"], cell["text"])
+    return out
+
+
+def embryo():
+    """Write data/worm_cells.csv (family tree and type of each cell) and data/worm_tracks.bin (its positions)."""
+    track = {}
+    for minute, text in worm_files().items():
+        for line in text.split("\n"):
+            c = [v.strip() for v in line.split(",")]
+            if len(c) > 9 and c[1] == "1":  # column 1 = the cell is valid; 0.1625 micrometres for each pixel
+                track.setdefault(c[9], {})[minute] = tuple(float(v) * .1625 for v in c[5:8])
+    kinds = anatomy()
+
+    def mother(name):
+        """The names are the family tree: each letter is one division (a = front, p = back, l = left, r = right ...)."""
+        special = {"AB": "P0", "P1": "P0", "EMS": "P1", "P2": "P1", "MS": "EMS", "E": "EMS", "C": "P2", "P3": "P2",
+                   "D": "P3", "P4": "P3", "Z2": "P4", "Z3": "P4"}
+        return special.get(name) or name[:-1]
+
+    names = sorted(track, key=lambda n: (min(track[n]), n))
+    index = {n: k for k, n in enumerate(names)}
+    children = {}
+    for n in names:
+        children.setdefault(mother(n), []).append(n)
+    end = max(max(t) for t in track.values())
+    lost = [n for n in names if mother(n) not in index and mother(n) != "P0"]
+    if lost:
+        raise RuntimeError(f"cells without a mother: {lost}")
+    with new_file("worm_cells.csv") as f, new_file("worm_tracks.bin", True) as g:
+        w = csv.writer(f)
+        w.writerow("tree mother first last kind name text".split())
+        for n in names:
+            t = track[n]
+            first, last = min(t), max(t)
+            # Fill the few minutes without a measurement, then remove the noise of one pixel with a mean of 5 minutes.
+            p = []
+            for m in range(first, last + 1):
+                if m in t:
+                    p.append(t[m])
+                else:
+                    a, b = max(q for q in t if q < m), min(q for q in t if q > m)
+                    p.append(tuple(t[a][i] + (t[b][i] - t[a][i]) * (m - a) / (b - a) for i in range(3)))
+            weight = (1, 3, 4, 3, 1)
+            for k in range(len(p)):
+                q = [(p[k + d], weight[d + 2]) for d in range(-2, 3) if 0 <= k + d < len(p)]
+                s = sum(v for _, v in q)
+                g.write(struct.pack("<hhh", *(round(100 * sum(a[i] * v for a, v in q) / s) for i in range(3))))
+            kind, name, text = kinds.get(n, ("", "", ""))
+            if n in ("P2", "P3", "P4", "Z2", "Z3"):
+                kind = "germ"
+            if n in ("AB", "MS", "E", "C", "D", "EMS", "P1", "P2", "P3", "P4"):
+                name, text = n, "One of the first cells"
+            if n not in children and last < end - 8:
+                kind = "dies"
+            elif n in children:
+                kind = "" if kind != "germ" else kind
+            w.writerow([n, index.get(mother(n), -1), first, last, kind or ("other" if n not in children else ""),
+                        name if name != n + " nucleus" else "", text[:110].replace("\n", " ")])
+    print("worm:", len(names), "cells,", end, "minutes", flush=True)
+
+
 if __name__ == "__main__":
     os.makedirs(TEX, exist_ok=True)
     os.makedirs(DATA, exist_ok=True)
     parts = {"planets": planets, "moons": moons, "small": small, "stars": stars, "atoms": atoms, "textures": textures,
-             "maps": maps, "tectonics": tectonics}
+             "maps": maps, "tectonics": tectonics, "molecules": structures, "worm": embryo}
     for part in (sys.argv[1:] or parts):
         parts[part]()
