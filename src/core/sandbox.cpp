@@ -42,6 +42,7 @@ static double planetRadius(double mass, const Layers &mix) {
 // Calculates the values that follow from the mass: type, radius, light and temperature.
 void measure(Thing &t) {
     double suns = t.mass / k::Msun;
+    Kind before = t.kind;
     // Hydrogen gas under high pressure starts nuclear fusion. Then the planet becomes a brown dwarf or a
     // star.
     if (t.kind == Kind::Planet && suns > .0124 && t.mix.gas > .3) t.kind = Kind::BrownDwarf;
@@ -51,11 +52,13 @@ void measure(Thing &t) {
     // Light (Sun = 1) of a sphere with the radius (km) and the temperature of the object. Stefan-Boltzmann
     // law.
     auto power = [&] { return std::pow(t.radius / 695700, 2) * std::pow(t.temperature / 5772, 4); };
+    // After a small change of the mass, the measured size of a real object is better than a new calculation.
+    // Only very dense objects need the exact mass.
+    double change = t.sized > 0 ? std::abs(t.mass / t.sized - 1) : 1;
+    if (before == t.kind && change < (t.kind < Kind::WhiteDwarf ? .02 : 1e-6)) return;
     t.light = t.temperature = 0;
     switch (t.kind) {
     case Kind::Planet:
-        // A small change of the mass changes the radius by less than 1 %. Do not calculate it again.
-        if (t.sized > 0 && std::abs(t.mass / t.sized - 1) < .02) return;
         t.radius = planetRadius(t.mass, t.mix);
         break;
     case Kind::BrownDwarf:
@@ -174,6 +177,24 @@ static double contactDistance(const Thing &a, const Thing &b) {
     return D;
 }
 
+// Radius (km) of a piece with this mass (kg).
+float pieceRadius(double mass, uint8_t stuff) {
+    static const double density[] = {3e12, 1e12, 7.8e12, 5e11}; // kg/km^3: rock, ice, iron, gas
+    return float(std::cbrt(3 * mass / (4 * k::pi * density[stuff])));
+}
+
+// A hot surface loses heat with the fourth power of its temperature (law of Stefan & Boltzmann). 1 kg of rock
+// loses 1200 J when it becomes 1 K colder.
+double cooled(const Thing &t, double seconds) {
+    if (t.heat <= 0) return 0;
+    double R = t.radius * 1000, K = 4 * k::pi * R * R * k::sigmaSB / (t.mass * 1200);
+    double T = std::pow(std::pow(t.heat, -3.) + 3 * K * seconds, -1. / 3);
+    return T < 300 ? 0 : T;
+}
+
+// Time (s) in which the hot disc of a black hole becomes empty: 1000 / (speed of the inner orbit in rad/s).
+double feedTime(const Thing &t) { return 1000 * std::sqrt(std::pow(3 * t.radius, 3) / (kmG * t.mass)); }
+
 // ------------------------------------------------------------------ Simple functions of the sandbox
 
 double Sandbox::random() { return double(hash64(s.dice++) >> 11) * 0x1.0p-53; }
@@ -221,6 +242,54 @@ uint32_t Sandbox::add(Thing t) {
     return s.things.back().id;
 }
 
+// Adds an object of the player, and remembers how its journey starts.
+uint32_t Sandbox::launch(Thing t) {
+    t.player = true;
+    t.born = s.t;
+    t.bornGap = 1e300;
+    for (auto &o : s.things) t.bornGap = std::min(t.bornGap, glm::distance(o.r, t.r) - o.radius);
+    t.bornEnergy = bond(t.r, t.v);
+    std::string name = t.name;
+    uint32_t id = add(std::move(t));
+    tell(Event::Launch, id, dvec3(0), 0, 0, "Launch: %s", name.c_str());
+    before = s;
+    return id;
+}
+
+// Each body of the belt gets an orbit that is almost a circle, in the plane of the other planets.
+void Sandbox::belt(uint32_t host, double inner, double outer, double mass, int count, Layers mix) {
+    const Thing *h = find(host);
+    count = std::min(count, opt.maxPieces - int(s.pieces.size()));
+    if (!h || count < 1) return;
+    double mu = kmG * opt.gravity * h->mass, all = mix.iron + mix.rock + mix.water + mix.gas;
+    for (int i = 0; i < count; ++i) {
+        Piece p;
+        double pick = random() * all;
+        p.stuff = pick < mix.iron              ? Piece::Iron
+                  : pick < mix.iron + mix.rock ? Piece::Rock
+                  : pick < all - mix.gas       ? Piece::Ice
+                                               : Piece::Gas;
+        p.mass = mass / count;
+        p.radius = pieceRadius(p.mass, p.stuff);
+        p.born = s.t;
+        p.id = s.next++;
+        // The square root gives the same number of bodies on each square kilometre.
+        double a = std::sqrt(inner * inner + random() * (outer * outer - inner * inner));
+        Elements e{a,
+                   .03 * random(),
+                   .02 * random(),
+                   random() * 2 * k::pi,
+                   random() * 2 * k::pi,
+                   random() * 2 * k::pi};
+        stateFromElements(mu, e, p.r, p.v);
+        p.r += h->r;
+        p.v += h->v;
+        s.pieces.push_back(p);
+    }
+    before = s;
+    changed();
+}
+
 bool Sandbox::remove(uint32_t id) {
     size_t n = s.things.size();
     std::erase_if(s.things, [&](const Thing &t) { return t.id == id; });
@@ -230,10 +299,11 @@ bool Sandbox::remove(uint32_t id) {
     return s.things.size() < n;
 }
 
-// Adds a line to the log. Only the last 60 lines stay.
-void Sandbox::tell(Event::Type type, uint32_t id, dvec3 at, double energy, double size, const char *text,
-                   ...) {
-    if (quiet) return;
+// Adds a line to the log. Only the last 60 lines stay. The result is the new entry, or null if the log is
+// quiet now.
+Event *Sandbox::tell(Event::Type type, uint32_t id, dvec3 at, double energy, double size, const char *text,
+                     ...) {
+    if (quiet) return nullptr;
     char b[256];
     va_list a;
     va_start(a, text);
@@ -241,6 +311,7 @@ void Sandbox::tell(Event::Type type, uint32_t id, dvec3 at, double energy, doubl
     va_end(a);
     s.events.push_back({type, s.t, b, id, at, energy, size});
     if (s.events.size() > 60) s.events.erase(s.events.begin());
+    return &s.events.back();
 }
 
 double Sandbox::totalMass() const {
@@ -283,24 +354,158 @@ double Sandbox::energy() const {
     return e;
 }
 
-// The thing that this one orbits: the heavier thing with the strongest tides that also holds it.
-int Sandbox::parent(size_t i) const {
-    int best = -1;
+// The thing number j together with the heavy things that are near to it, seen from the place `p`. Example:
+// two stars that orbit each other are one centre for a planet that is far away. The index of the result is -1
+// if a different thing of this group is heavier than j. The thing number `except` does not count.
+Home Sandbox::group(size_t j, dvec3 p, size_t except) const {
+    auto &b = s.things[j];
+    double d = glm::distance(p, b.r);
+    Home h{int(j), 1, b.mass, b.mass * b.r, b.mass * b.v};
+    for (size_t q = 0; q < s.things.size(); ++q) {
+        auto &c = s.things[q];
+        if (q == except || q == j || c.mass < .01 * b.mass || glm::distance(c.r, b.r) > .5 * d) continue;
+        if (c.mass > b.mass || (c.mass == b.mass && q < j)) return {};
+        h.mass += c.mass;
+        h.r += c.mass * c.r;
+        h.v += c.mass * c.v;
+        ++h.members;
+    }
+    h.r /= h.mass;
+    h.v /= h.mass;
+    return h;
+}
+
+// Finds the centre of the orbit of one thing. A heavier thing is a possible centre if its gravity holds the
+// object. The strongest tides decide: the Moon orbits the Earth and not the Sun, although the Sun pulls it
+// more.
+Home Sandbox::home(size_t i) const {
+    Home best;
     double strongest = 0;
     auto &a = s.things[i];
     for (size_t j = 0; j < s.things.size(); ++j) {
         auto &b = s.things[j];
         if (j == i || b.mass < a.mass || (b.mass == a.mass && j > i)) continue;
-        double d = glm::distance(a.r, b.r), mu = kmG * opt.gravity * (a.mass + b.mass);
-        dvec3 u = a.v - b.v;
-        if (.5 * glm::dot(u, u) - mu / d >= 0) continue; // too fast: it does not stay
-        double tide = b.mass / (d * d * d);
+        Home h = group(j, a.r, i);
+        if (h.index < 0) continue;
+        dvec3 u = a.v - h.v;
+        double D = glm::distance(a.r, h.r), tide = h.mass / (D * D * D);
+        if (.5 * glm::dot(u, u) >= kmG * opt.gravity * (h.mass + a.mass) / D) continue; // it does not stay
         if (tide > strongest) {
             strongest = tide;
-            best = int(j);
+            best = h;
         }
     }
     return best;
+}
+
+// The rule of Hill: a light thing holds objects only if they are nearer to it than d (m / 3M)^(1/3). M is the
+// heavy thing at the distance d. The loop goes from heavy to light things.
+Home Sandbox::around(dvec3 p) const {
+    std::vector<Home> list;
+    for (size_t j = 0; j < s.things.size(); ++j)
+        if (Home h = group(j, p, s.things.size()); h.index >= 0) list.push_back(h);
+    std::stable_sort(list.begin(), list.end(), [](const Home &a, const Home &b) { return a.mass > b.mass; });
+    Home best;
+    auto tide = [&](const Home &h) { return h.mass / std::pow(std::max(1e-3, glm::distance(p, h.r)), 3); };
+    for (auto &h : list)
+        if (best.index < 0 || tide(h) / 3 > tide(best)) best = h;
+    return best;
+}
+
+double Sandbox::bond(dvec3 r, dvec3 v, uint32_t except) const {
+    double e = 0, mass = 0;
+    dvec3 p(0);
+    for (auto &t : s.things)
+        if (t.id != except) {
+            e -= kmG * opt.gravity * t.mass / std::max(glm::distance(t.r, r), t.radius);
+            mass += t.mass;
+            p += t.mass * t.v;
+        }
+    dvec3 u = mass > 0 ? v - p / mass : v; // the speed relative to the centre of mass of the others
+    return e + .5 * glm::dot(u, u);
+}
+
+// Adds the angle that each thing moved around the centre of its orbit in the last step.
+void Sandbox::countTurns() {
+    for (size_t i = 0; i < s.things.size(); ++i) {
+        auto &t = s.things[i];
+        if (t.minor) continue;
+        Home h = home(i);
+        uint32_t id = h.index < 0 ? 0 : s.things[h.index].id;
+        dvec3 x = h.index < 0 ? dvec3(0) : t.r - h.r;
+        if (id && id == t.host)
+            t.turned += std::atan2(glm::length(glm::cross(t.way, x)), glm::dot(t.way, x));
+        else
+            t.turned = 0;
+        t.host = id;
+        t.way = x;
+    }
+}
+
+// Orbits need years, but a collision needs minutes. This function finds the next interesting event. The
+// clock (simulated seconds in one second of the player) must then not be faster than the result.
+double Sandbox::watchRate(double time) const {
+    double limit = 1e300;
+    const auto &T = before.things;
+    size_t n = T.size();
+    std::vector<dvec3> r(n), v(n);
+    for (size_t i = 0; i < n; ++i) between(i, time, r[i], v[i]);
+    for (size_t i = 0; i < n; ++i)
+        for (size_t j = i + 1; j < n; ++j) {
+            const Thing &a = T[i], &b = T[j];
+            bool dense = isCompact(a) && isCompact(b), one = isCompact(a) || isCompact(b);
+            double part = std::min(a.radius, b.radius) / std::max(a.radius, b.radius);
+            bool star = std::max(a.light, b.light) > 0 && one;
+            if ((a.minor || b.minor || part < .03) && !dense && !star) continue; // too small to be important
+            dvec3 x = r[j] - r[i], u = v[j] - v[i];
+            double D = contactDistance(a, b), d = std::max(glm::length(x), D * .1), V2 = glm::dot(u, u);
+            double mu = kmG * opt.gravity * (a.mass + b.mass);
+            // Time in which the objects pass each other during the contact
+            double pass = D / std::sqrt(std::max(V2 + 2 * mu * (1 / D - 1 / std::max(d, D)), 1e-30));
+            if (d <= D) {
+                limit = std::min(limit, .4 * pass);
+                continue;
+            }
+            if (dense && opt.relativity) { // two dense objects come nearer because of gravitational waves
+                double c5 = std::pow(k::c_km, 5), g = kmG * opt.gravity;
+                double left =
+                    5. / 256 * c5 * std::pow(d, 4) / (g * g * g * a.mass * b.mass * (a.mass + b.mass));
+                double turn = 2 * k::pi * std::sqrt(d * d * d / mu);
+                if (left < 50 * turn) limit = std::min(limit, std::max(left / 2.5, .4 * turn));
+            }
+            double closing = -glm::dot(x, u) / d;
+            if (closing <= 0) continue;
+            // If the lighter object will pass inside of the Roche limit, this is also an event.
+            const Thing &light = a.mass < b.mass ? a : b, &heavy = a.mass < b.mass ? b : a;
+            double roche = opt.tides && !isCompact(light) ? rocheLimit(light, heavy.mass) : 0;
+            if (roche > D && d > roche) D = roche;
+            // The nearest point of the orbit of the two objects around each other
+            double h2 = glm::dot(glm::cross(x, u), glm::cross(x, u)), E = .5 * V2 - mu / d;
+            double e = std::sqrt(std::max(0., 1 + 2 * E * h2 / (mu * mu))), nearest = h2 / (mu * (1 + e));
+            if (nearest < D) limit = std::min(limit, std::max((d - D) / closing / 1.5, .4 * pass));
+        }
+    // A body inside of the Roche limit breaks apart during a part of one turn.
+    if (opt.tides)
+        for (size_t i = 0; i < n; ++i)
+            for (size_t j = 0; j < n; ++j) {
+                if (i == j || T[j].mass <= T[i].mass || T[i].minor || isCompact(T[i])) continue;
+                double d = glm::distance(r[i], r[j]), roche = rocheLimit(T[i], T[j].mass);
+                if (d < 1.1 * roche && roche > T[j].radius + T[i].radius)
+                    limit = std::min(limit, 1.5 * std::sqrt(d * d * d / (kmG * opt.gravity * T[j].mass)));
+            }
+    // After an event, the clock starts slowly and becomes faster and faster: the time since the event grows
+    // by a factor of 2.7 every 1.5 seconds. Thus the player sees the first minutes and also the next months.
+    for (auto &e : s.events)
+        if (e.span > 0 && e.time <= time)
+            limit = std::min(limit, std::max(.4 * e.span, (time - e.time) / 1.5));
+    // The gas of an exploded star needs 6 seconds to the farthest object.
+    for (auto &b : before.blasts) {
+        double far = 0;
+        for (size_t i = 0; i < n; ++i) far = std::max(far, glm::distance(r[i], b.r + b.v * (time - b.time)));
+        far = std::max(far, 100 * b.size);
+        if (b.radius(time) < 1.3 * far) limit = std::min(limit, far / b.speed / 6);
+    }
+    return limit;
 }
 
 // Temperature of a grey ground that receives the light of all stars and radiates it again as heat.
@@ -489,7 +694,10 @@ void Sandbox::findDiscs() {
     size_t n = s.pieces.size(), N = s.things.size();
     if (!n || !N) return;
     std::vector<float> rate(n); // speed of the orbit in radians for each second
-    std::vector<int> host(n), planet(N);
+    std::vector<int> host(n), planet(N), strongestOf(n);
+    std::vector<char> busy(N, 0), calm(n, 0);
+    for (auto &c : s.touches)
+        for (size_t j = 0; j < N; ++j) busy[j] |= s.things[j].id == c.a || s.things[j].id == c.b;
     // Debris near a moonlet belongs to the disc of the planet that the moonlet orbits.
     for (size_t j = 0; j < N; ++j) {
         int up = s.things[j].minor ? parent(j) : -1;
@@ -499,38 +707,75 @@ void Sandbox::findDiscs() {
         int(n),
         [&](int b, int e) {
             for (int i = b; i < e; ++i) {
-                double strongest = 0;
-                host[i] = -1;
+                double strongest = 0, second = 0;
+                host[i] = strongestOf[i] = -1;
                 for (size_t j = 0; j < N; ++j) {
                     dvec3 x = s.pieces[i].r - s.things[j].r;
                     double d2 = glm::dot(x, x), w = gm[j] / (d2 * std::sqrt(d2));
+                    if (w <= strongest) second = std::max(second, w);
                     if (w > strongest) {
+                        second = strongest;
                         strongest = w;
+                        strongestOf[i] = int(j);
                         // 10 Roche limits. Farther away, the pieces are too far from each other.
                         double roche = 2.456 * std::cbrt(3 * s.things[j].mass / (4 * k::pi * 3e12));
                         host[i] = d2 < 100 * roche * roche ? planet[j] : -1;
                     }
                 }
                 rate[i] = float(std::sqrt(strongest));
+                // Is this piece calm? Then its complete orbit is near to one thing, it does not touch this
+                // thing, and the tides of all other things are 100 000 times weaker than the attraction.
+                int j = strongestOf[i];
+                if (j < 0 || busy[j] || !s.blasts.empty()) continue;
+                const Thing &t = s.things[j];
+                dvec3 x = s.pieces[i].r - t.r, u = s.pieces[i].v - t.v;
+                double d = glm::length(x), E = .5 * glm::dot(u, u) - gm[j] / d;
+                if (E >= 0) continue;
+                double a = -gm[j] / (2 * E), h2 = glm::dot(glm::cross(x, u), glm::cross(x, u));
+                double e = std::sqrt(std::max(0., 1 - h2 / (gm[j] * a))), near = a * (1 - e),
+                       far = a * (1 + e);
+                double surface = 1.02 * t.radius;
+                if (t.kind == Kind::BlackHole)
+                    surface = 50 * t.radius;
+                else if (isCompact(t))
+                    surface = 4e5 * std::cbrt(t.mass / k::Msun);
+                calm[i] = near > surface + s.pieces[i].radius && second < 1e-5 * gm[j] / (far * far * far);
             }
         },
         256);
+    // Heavy discs are never calm: their pieces attract each other and collide. But the rules for discs are
+    // correct only if the debris is much lighter than the thing. After a body breaks completely, its pieces
+    // fly apart.
+    std::vector<double> around(N, 0.);
+    for (size_t i = 0; i < n; ++i)
+        if (host[i] >= 0 && s.pieces[i].mass > 0 && s.pieces[i].stuff != Piece::Gas)
+            around[host[i]] += s.pieces[i].mass;
+    for (size_t i = 0; i < n; ++i) {
+        bool heavy = host[i] >= 0 && around[host[i]] >= (opt.discs ? 1e-5 : .3) * s.things[host[i]].mass;
+        s.pieces[i].calm = calm[i] && !heavy ? s.things[strongestOf[i]].id : 0;
+    }
     // 0.35 radians for each step. A few very fast pieces do not count, because they would stop everything.
-    std::vector<float> sorted = rate;
-    auto nth = sorted.begin() + std::min(n - 1, size_t(n * .96));
-    std::nth_element(sorted.begin(), nth, sorted.end());
-    if (*nth > 0) pieceStep = .35 / *nth;
+    std::vector<float> sorted;
+    for (size_t i = 0; i < n; ++i)
+        if (!s.pieces[i].calm) sorted.push_back(rate[i]);
+    if (!sorted.empty()) {
+        auto nth = sorted.begin() + std::min(sorted.size() - 1, size_t(sorted.size() * .96));
+        std::nth_element(sorted.begin(), nth, sorted.end());
+        if (*nth > 0) pieceStep = .35 / *nth;
+    }
     if (!opt.discs) return;
     for (size_t j = 0; j < N; ++j) {
         Disc D{int(j), 0, {}};
         float fastest = 0;
         for (size_t i = 0; i < n; ++i)
-            if (host[i] == int(j) && s.pieces[i].mass > 0 && s.pieces[i].stuff != Piece::Gas) {
+            if (host[i] == int(j) && s.pieces[i].mass > 0 && s.pieces[i].stuff != Piece::Gas &&
+                !s.pieces[i].calm) {
                 D.pieces.push_back(int(i));
                 D.mass += s.pieces[i].mass;
                 fastest = std::max(fastest, rate[i]);
             }
-        if (D.pieces.size() < 2 || D.mass < 1e-5 * s.things[j].mass) continue;
+        if (D.pieces.size() < 2 || around[j] < 1e-5 * s.things[j].mass || around[j] > .3 * s.things[j].mass)
+            continue;
         pieceStep = std::min(pieceStep, .2 / fastest); // collisions between pieces need smaller steps
         discs.push_back(std::move(D));
     }
@@ -603,10 +848,14 @@ void Sandbox::drift(double H) {
     constexpr double xi = .1786178958448091, lambda = -.2123418310626054, chi = -.06626458266981849;
     constexpr double go[5] = {xi, chi, 1 - 2 * (chi + xi), chi, xi};
     constexpr double push[4] = {(1 - 2 * lambda) / 2, lambda, lambda, (1 - 2 * lambda) / 2};
-    std::vector<double> swallow(N), inner(N, 0.);
+    std::vector<double> swallow(N), inner(N, 0.), gasDisc(N, 0.);
+    std::vector<dvec3> speed(N);
     for (size_t j = 0; j < N; ++j) {
         auto &t = s.things[j];
         swallow[j] = t.radius;
+        speed[j] = before.things[j].v;
+        // The distance at which this dense object breaks a star like the Sun
+        if (isCompact(t)) gasDisc[j] = 1.3 * std::cbrt(3 * t.mass / (4 * k::pi * 1.4e12));
         // Near a black hole, the formula of Paczynski & Wiita gives the correct last stable orbit.
         if (t.kind == Kind::BlackHole) {
             inner[j] = t.radius;
@@ -626,6 +875,7 @@ void Sandbox::drift(double H) {
             for (int q = b; q < e; ++q)
                 for (size_t i = q * size_t(64); i < std::min(n, (q + 1) * size_t(64)); ++i) {
                     auto &p = s.pieces[i];
+                    if (p.calm) continue; // see driftCalm()
                     double t = 0;
                     while (t < H && hitBy[i] < 0) {
                         // The strongest attraction decides the length of the small step: 0.2 radians of an
@@ -646,6 +896,14 @@ void Sandbox::drift(double H) {
                             for (size_t j = 0; j < N; ++j) {
                                 dvec3 x = p.r - path[j].at(at / H);
                                 double d = glm::length(x);
+                                // Gas of a broken star comes back to the dense object some weeks later. The
+                                // streams of gas hit each other and lose their speed. Then the gas falls in.
+                                if (p.stuff == Piece::Gas && d < gasDisc[j] &&
+                                    glm::dot(x, p.v - speed[j]) < 0 &&
+                                    before.t - p.born > 5 * std::sqrt(d * d * d / gm[j])) {
+                                    hitBy[i] = int(j);
+                                    break;
+                                }
                                 if (d < swallow[j] + p.radius) {
                                     // Gas passes a planet, but a star or a black hole collects it.
                                     if (p.stuff != Piece::Gas || s.things[j].kind != Kind::Planet) {
@@ -677,20 +935,75 @@ void Sandbox::drift(double H) {
         1);
     for (int q = 0; q < groups; ++q)
         for (size_t j = 0; j < N; ++j)
-            if (s.things[j].mass > 0) {
-                s.things[j].v += kick[q * N + j] / s.things[j].mass;
-                s.things[j].r += shift[q * N + j] / s.things[j].mass;
+            if (gm[j] > 0) { // gm includes the calm debris that moves together with the thing
+                s.things[j].v += kick[q * N + j] * (g / gm[j]);
+                s.things[j].r += shift[q * N + j] * (g / gm[j]);
             }
+    driftCalm(H);
+}
+
+// Moves the calm pieces: each one follows an ellipse around its thing. This is correct for steps of any
+// length, thus a ring does not make the simulation slow, also if it turns 1000 times in one step.
+void Sandbox::driftCalm(double H) {
+    size_t n = s.pieces.size(), N = s.things.size();
+    std::vector<int> host(n, -1);
+    int count = 0;
+    for (size_t i = 0; i < n; ++i)
+        for (size_t j = 0; j < N && s.pieces[i].calm; ++j)
+            if (s.things[j].id == s.pieces[i].calm) host[i] = int(j), ++count;
+    if (!count) return;
+    std::vector<dvec3> x1(n), v1(n); // place and velocity relative to the thing at the end of the step
+    parallelFor(
+        int(n),
+        [&](int b, int e) {
+            for (int i = b; i < e; ++i)
+                if (host[i] >= 0) {
+                    const Thing &t = before.things[host[i]];
+                    propagate(kmG * opt.gravity * t.mass, before.pieces[i].r - t.r, before.pieces[i].v - t.v,
+                              H, x1[i], v1[i]);
+                }
+        },
+        256);
+    // The thing moves a little in the opposite direction, thus the total momentum does not change.
+    std::vector<dvec3> dr(N, dvec3(0)), dv(N, dvec3(0));
+    std::vector<double> ring(N, 0.);
+    for (size_t i = 0; i < n; ++i)
+        if (host[i] >= 0) {
+            const Thing &t = before.things[host[i]];
+            const Piece &p = before.pieces[i];
+            dr[host[i]] += p.mass * (p.r - t.r + H * (p.v - t.v) - x1[i]);
+            dv[host[i]] += p.mass * (p.v - t.v - v1[i]);
+            ring[host[i]] += p.mass;
+        }
+    for (size_t j = 0; j < N; ++j) {
+        s.things[j].r += dr[j] / (s.things[j].mass + ring[j]);
+        s.things[j].v += dv[j] / (s.things[j].mass + ring[j]);
+    }
+    for (size_t i = 0; i < n; ++i)
+        if (host[i] >= 0) {
+            s.pieces[i].r = s.things[host[i]].r + x1[i];
+            s.pieces[i].v = s.things[host[i]].v + v1[i];
+        }
 }
 
 // ------------------------------------------------------------------ The step
+
+// Calculates G * mass for each thing. Calm pieces of debris move together with their thing. Thus their mass
+// counts for the attraction of this thing.
+void Sandbox::weigh() {
+    gm.assign(s.things.size(), 0.);
+    for (size_t i = 0; i < gm.size(); ++i) gm[i] = s.things[i].mass;
+    for (auto &p : s.pieces)
+        for (size_t i = 0; i < gm.size() && p.calm; ++i)
+            if (s.things[i].id == p.calm) gm[i] += p.mass;
+    for (auto &x : gm) x *= kmG * opt.gravity;
+}
 
 void Sandbox::step(double until) {
     if (until <= s.t) return;
     before = s;
     size_t N = s.things.size();
-    gm.resize(N);
-    for (size_t i = 0; i < N; ++i) gm[i] = kmG * opt.gravity * s.things[i].mass;
+    weigh();
     pairTouch.assign(N * N, 0);
     for (size_t c = 0; c < s.touches.size(); ++c) {
         size_t i = 0, j = 0;
@@ -757,16 +1070,22 @@ void Sandbox::step(double until) {
     }
     s.t = H >= until - s.t ? until : s.t + H;
 
-    // 3. Rotation and cooling. A hot surface loses heat with the fourth power of its temperature.
+    // 3. Rotation and cooling.
     for (auto &t : s.things) {
         double I0 = inertia(t);
         if (I0 > 0) t.turn = std::fmod(t.turn + glm::length(t.spin) / I0 * H, 2 * k::pi);
-        if (t.heat > 0) {
-            double R = t.radius * 1000, K = 4 * k::pi * R * R * k::sigmaSB / (t.mass * 1200);
-            t.heat = std::pow(std::pow(t.heat, -3.) + 3 * K * H, -1. / 3);
-            if (t.heat < 300) t.heat = 0;
-        }
+        t.heat = cooled(t, H);
     }
+    // The gas around a black hole is a hot disc. It shines with 10 % of the energy m c^2 of the mass that
+    // falls in, but not more than the Eddington limit: then the light pushes the gas away.
+    for (auto &t : s.things)
+        if (t.kind == Kind::BlackHole) {
+            t.feed *= std::exp(-H / feedTime(t));
+            double watts = std::min(.1 * t.feed * k::c * k::c, 1.26e31 * t.mass / k::Msun);
+            t.light = watts / k::Lsun > 1e-6 ? watts / k::Lsun : 0;
+            double R = 10 * t.radius * 1000; // the light comes from about 10 radii
+            t.temperature = std::pow(watts / (4 * k::pi * R * R * k::sigmaSB), .25);
+        }
     for (auto &p : s.pieces) // the surface of a small piece becomes dark after some hours to days
         if (p.heat > 0) p.heat = float(std::pow(std::pow(double(p.heat), -3.) + 1e-15 * H, -1. / 3));
 
@@ -783,11 +1102,10 @@ void Sandbox::step(double until) {
     endTouches();
     if (opt.tides) tides(H);
     sweep();
+    countTurns();
 
     // 5. Find the discs again, and give the debris the second half of the push.
-    N = s.things.size();
-    gm.resize(N);
-    for (size_t i = 0; i < N; ++i) gm[i] = kmG * opt.gravity * s.things[i].mass;
+    weigh();
     findDiscs();
     discGravity();
     for (auto &D : discs)
@@ -812,6 +1130,15 @@ dvec3 Sandbox::pieceBetween(size_t i, double t) const {
     auto &p = before.pieces[i];
     double H = s.t - before.t;
     if (i >= pieceR.size() || H <= 0) return p.r;
+    if (p.calm)
+        for (size_t j = 0; j < before.things.size(); ++j)
+            if (before.things[j].id == p.calm) {
+                const Thing &o = before.things[j];
+                dvec3 r, v, x, u;
+                between(j, t, r, v);
+                propagate(kmG * opt.gravity * o.mass, p.r - o.r, p.v - o.v, t - before.t, x, u);
+                return r + x;
+            }
     double x = std::clamp((t - before.t) / H, 0., 1.), y = 1 - x;
     return y * y * (1 + 2 * x) * p.r + x * x * (3 - 2 * x) * pieceR[i] +
            x * y * H * (y * p.v - x * pieceV[i]);

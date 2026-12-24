@@ -38,6 +38,27 @@ struct Thing {
     bool minor = false; // a moonlet or a fragment that the program made, not the player
     std::array<Scar, 6> scars;
     float seed = 0; // selects the random shapes of its surface
+
+    // The way around the centre of its orbit, see Sandbox::home(). The menu and the missions use these
+    // values.
+    uint32_t host = 0; // number of the thing that it orbits. 0 = none
+    double turned = 0; // angle that it moved around this thing, in radians
+    dvec3 way{0};      // direction from the centre of the orbit at the end of the last step
+    // The start of its journey, if the player launched it
+    bool player = false;
+    double born = 0;       // time of the launch in s
+    double bornGap = 0;    // free distance to the nearest object at the launch, km
+    double bornEnergy = 0; // see Sandbox::bond()
+    double struck = 0;     // largest `bornGap` of all objects of the player that hit this thing
+    double feed = 0;       // black hole: mass that falls into it now, kg/s
+};
+
+// The centre of an orbit: one thing, or a group. A planet can orbit two stars that are near to each other.
+struct Home {
+    int index = -1;   // the heaviest thing of the group. -1 = nothing holds the object
+    int members = 0;  // number of things in the group
+    double mass = 0;  // of the complete group, kg
+    dvec3 r{0}, v{0}; // centre of mass
 };
 
 struct Piece {
@@ -51,6 +72,9 @@ struct Piece {
 
     uint8_t stuff = Rock;
     uint32_t id = 0;
+    // Number of the thing that this piece orbits on a fixed ellipse, or 0. No other object disturbs such a
+    // piece. Thus the program can calculate its place for any time with one formula, without small steps.
+    uint32_t calm = 0;
 };
 
 // Two things that are in contact now. A collision of planets needs some minutes. During this time the lighter
@@ -85,6 +109,7 @@ struct Event { // one line for the log, and the data for a flash in the picture
     uint32_t id = 0;             // the thing that the event belongs to
     dvec3 at{0};                 // position relative to this thing, or absolute if id = 0
     double energy = 0, size = 0; // J, km
+    double span = 0; // s. The event is interesting for at least this time. 0 = it is not important
 };
 
 class Sandbox {
@@ -116,10 +141,18 @@ public:
     State before; // the state at the start of the last step
     Options opt;
 
-    uint32_t add(Thing t); // puts an object into space and returns its number
+    uint32_t add(Thing t);    // puts an object into space and returns its number
+    uint32_t launch(Thing t); // the same for an object of the player
+    // Puts a belt of small bodies around a thing. The distances are in km, `mass` is the mass of all bodies.
+    void belt(uint32_t host, double inner, double outer, double mass, int count, Layers mix);
     bool remove(uint32_t id);
     void explode(uint32_t id); // the core of the star collapses, or the white dwarf burns in one second
-    void step(double until);   // calculates one step. The step does not go beyond the time `until`.
+    // Replaces each heavy disc of debris by its final state. Use this if the calculation is too slow.
+    void finishDiscs();
+
+    bool hasDiscs() const { return !discs.empty(); }
+
+    void step(double until); // calculates one step. The step does not go beyond the time `until`.
     void clear();
     void load(const State &x); // continues from a saved state
 
@@ -130,7 +163,17 @@ public:
 
     Thing *find(uint32_t id);
     const Thing *find(uint32_t id) const;
-    int parent(size_t thing) const; // the thing that it orbits, or -1
+    // The thing and the heavy things that are near to it, seen from a place. See the function.
+    Home group(size_t thing, dvec3 place, size_t except) const;
+    Home home(size_t thing) const;  // the centre of its orbit
+    Home around(dvec3 place) const; // the centre for an object that starts at this place
+
+    int parent(size_t thing) const { return home(thing).index; } // the thing that it orbits, or -1
+
+    // Energy of the motion and of gravity for 1 kg at this place. Negative: it can never leave the system.
+    double bond(dvec3 r, dvec3 v, uint32_t except = 0) const;
+    // The highest speed of the clock at which a person can still see what happens. See the function.
+    double watchRate(double time) const;
     // Temperature of a dark ground at this place in the light of all stars, K
     double warmth(dvec3 place) const;
     double energy() const; // energy of motion + energy of gravity
@@ -157,6 +200,7 @@ private:
     };
 
     void forces(const std::vector<dvec3> &r, const std::vector<dvec3> &v, std::vector<dvec3> &a) const;
+    void weigh();
     double longestStep() const;
     std::vector<Curve> curves(double length, const std::vector<dvec3> &r, const std::vector<dvec3> &v) const;
     bool nextContact(double length, double &when, int &i, int &j) const;
@@ -164,6 +208,7 @@ private:
     void findDiscs();
     void discGravity();
     void drift(double length);
+    void driftCalm(double length);
     void discCollisions(double length);
     void swallowPieces();
     void beginTouch(int i, int j);
@@ -178,10 +223,12 @@ private:
     void breakApart(int i, int host);
     void collapse(uint32_t id);
     void burst(const Thing &t, double mass, double energy);
+    bool roomForMinor() const;
     void promote(size_t piece, const char *name);
     void nameMoons();
+    void countTurns();
     void sweep();
-    void tell(Event::Type type, uint32_t id, dvec3 at, double energy, double size, const char *text, ...);
+    Event *tell(Event::Type type, uint32_t id, dvec3 at, double energy, double size, const char *text, ...);
     double random();
     dvec3 randomDirection();
 
@@ -200,9 +247,12 @@ private:
 // Makes an object. The function calculates radius, light and temperature from the mass.
 Thing makeThing(Kind kind, double mass, Layers mix, const std::string &name);
 void measure(Thing &t); // calculates radius, light and temperature again after a change of the mass
-const char *typeName(const Thing &t); // "Rocky planet", "Gas giant", "Star"...
-double inertia(const Thing &t);       // moment of inertia, kg km^2
-dmat3 orientation(const Thing &t);    // from the axes of the turning object to the axes of space
+const char *typeName(const Thing &t);          // "Rocky planet", "Gas giant", "Star"...
+double inertia(const Thing &t);                // moment of inertia, kg km^2
+double cooled(const Thing &t, double seconds); // value of `heat` after this time, K
+double feedTime(const Thing &t);               // time in which the hot disc of a black hole becomes empty, s
+float pieceRadius(double mass, uint8_t stuff); // radius (km) of a piece of debris with this mass (kg)
+dmat3 orientation(const Thing &t);             // from the axes of the turning object to the axes of space
 double rocheLimit(const Thing &t, double hostMass); // km. Nearer to the host, tides break the thing apart.
 // Inner and outer edge of the habitable zone in km. Kopparapu and others (2014).
 void habitableZone(const Thing &star, double &inner, double &outer);

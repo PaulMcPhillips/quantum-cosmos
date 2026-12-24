@@ -41,6 +41,21 @@ public:
         return &frames.back().second;
     }
 
+    // Returns the last state at or before t. Later states stay in the list.
+    const State *find(double t, double &found) const {
+        auto it = std::upper_bound(frames.begin(), frames.end(), t,
+                                   [](double x, const std::pair<double, State> &f) { return x < f.first; });
+        if (it == frames.begin()) return nullptr;
+        found = (--it)->first;
+        return &it->second;
+    }
+
+    // Removes all states for which the function `wrong(time, state)` is true.
+    template <class F>
+    void removeIf(F wrong) {
+        std::erase_if(frames, [&](const auto &f) { return wrong(f.first, f.second); });
+    }
+
     double last() const { return frames.empty() ? 0 : frames.back().first; }
 
 private:

@@ -45,8 +45,10 @@ Elements elementsFromState(double mu, dvec3 r, dvec3 v) {
     el.e = glm::length(ev);
     el.a = 1 / (2 / R - glm::dot(v, v) / mu);
     el.i = std::acos(h.z / glm::length(h));
-    el.node = std::atan2(h.x, -h.y);
+    // If the orbit lies in the plane z = 0, it has no node. Then the x axis is the start of all angles.
+    // (Do not use atan2(h.x, -h.y) here: atan2(0, -0) is 180 degrees.)
     dvec3 nh = glm::length(n) > 0 ? glm::normalize(n) : dvec3(1, 0, 0), m = glm::cross(glm::normalize(h), nh);
+    el.node = std::atan2(nh.y, nh.x);
     el.peri = std::atan2(glm::dot(ev, m), glm::dot(ev, nh));
     double nu = std::atan2(glm::dot(r, m), glm::dot(r, nh)) - el.peri; // true anomaly
     double E = 2 * std::atan(std::sqrt((1 - el.e) / (1 + el.e)) * std::tan(nu / 2));

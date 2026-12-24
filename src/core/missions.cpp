@@ -1,0 +1,262 @@
+// The rules of the mini-game, part 3: the missions. Each mission looks only at the present state of the
+// sandbox. Thus it does not matter how the player solves it.
+#include "constants.h"
+#include "game.h"
+#include <cstdarg>
+
+namespace qc {
+namespace {
+constexpr double turn = 2 * k::pi;
+
+// Writes a text like printf.
+std::string print(const char *f, ...) {
+    char b[256];
+    va_list a;
+    va_start(a, f);
+    vsnprintf(b, sizeof b, f, a);
+    va_end(a);
+    return b;
+}
+
+// The orbit of a thing around its centre. false: it does not orbit anything.
+bool orbitOf(const Sandbox &w, size_t i, Elements &e, Home *centre = nullptr) {
+    Home h = w.home(i);
+    if (h.index < 0) return false;
+    auto &t = w.s.things[i];
+    e = elementsFromState(kmG * w.opt.gravity * (h.mass + t.mass), t.r - h.r, t.v - h.v);
+    if (centre) *centre = h;
+    return true;
+}
+
+bool firstOrbit(const Sandbox &w, std::string &text) {
+    const Thing *best = nullptr;
+    for (auto &t : w.s.things)
+        if (t.player && t.host && (!best || t.turned > best->turned)) best = &t;
+    text = best ? print("%s: %.2f of 1 turn", best->name.c_str(), std::min(1., best->turned / turn))
+                : "No object of yours orbits the star.";
+    return best && best->turned >= turn;
+}
+
+bool homeForLife(const Sandbox &w, std::string &text) {
+    text = "Launch a planet with 0.5 to 5 Earths.";
+    for (size_t i = 0; i < w.s.things.size(); ++i) {
+        auto &t = w.s.things[i];
+        double m = t.mass / k::Mearth, inner, outer;
+        Elements e;
+        Home h;
+        if (!t.player || t.kind != Kind::Planet || m < .5 || m > 5 || t.mix.gas > .02) continue;
+        if (!orbitOf(w, i, e, &h) || !zoneAround(w, h, inner, outer)) continue;
+        double lo = e.a * (1 - e.e), hi = e.a * (1 + e.e);
+        bool inside = lo > inner && hi < outer;
+        text = print("%s: orbit %.2f to %.2f au, zone %.2f to %.2f au, %.2f of 1 turn", t.name.c_str(),
+                     lo / k::au_km, hi / k::au_km, inner / k::au_km, outer / k::au_km,
+                     inside ? std::min(1., t.turned / turn) : 0);
+        if (inside && t.turned >= turn) return true;
+    }
+    return false;
+}
+
+bool moonOfGiant(const Sandbox &w, std::string &text) {
+    text = "No object of yours orbits the giant.";
+    for (auto &t : w.s.things) {
+        const Thing *h = w.find(t.host);
+        if (!t.player || !h || h->kind != Kind::Planet) continue;
+        text = print("%s: %.1f of 3 turns around %s", t.name.c_str(), std::min(3., t.turned / turn),
+                     h->name.c_str());
+        if (t.turned >= 3 * turn) return true;
+    }
+    return false;
+}
+
+bool twoSuns(const Sandbox &w, std::string &text) {
+    int stars = 0;
+    double most = 0;
+    for (auto &t : w.s.things) {
+        if (!t.player || t.kind != Kind::Star || t.mass < .3 * k::Msun) continue;
+        ++stars;
+        const Thing *h = w.find(t.host);
+        if (h && h->player && h->kind == Kind::Star) most = std::max(most, t.turned / turn);
+    }
+    text = stars < 2 ? print("%d of 2 stars", stars) : print("%.1f of 5 turns", std::min(5., most));
+    return most >= 5;
+}
+
+bool planetWithTwoSuns(const Sandbox &w, std::string &text) {
+    text = "No planet of yours orbits both stars.";
+    for (size_t i = 0; i < w.s.things.size(); ++i) {
+        auto &t = w.s.things[i];
+        if (!t.player || t.kind != Kind::Planet || t.mass < .01 * k::Mearth) continue;
+        Home h = w.home(i);
+        if (h.members < 2 || w.s.things[h.index].kind != Kind::Star) continue;
+        text = print("%s: %.1f of 5 turns", t.name.c_str(), std::min(5., t.turned / turn));
+        if (t.turned >= 5 * turn) return true;
+    }
+    return false;
+}
+
+bool bullseye(const Sandbox &w, std::string &text) {
+    double best = 0;
+    for (auto &t : w.s.things)
+        if (t.name == "Moon") best = t.struck;
+    text = best > 0 ? print("Hit from %.0f km", best) : "No hit";
+    return best >= 2e5;
+}
+
+bool defence(const Sandbox &w, std::string &text) {
+    const Thing *home = nullptr, *intruder = nullptr;
+    for (auto &t : w.s.things) {
+        if (t.name == "Home planet") home = &t;
+        if (t.name == "Intruder") intruder = &t;
+    }
+    double days = w.s.t / k::day;
+    if (!home || home->hits > 0) {
+        text = "An object hit the planet. Use Undo or Restart.";
+        return false;
+    }
+    text = print("Day %.1f of 20. The planet has no impact.%s", std::min(days, 20.),
+                 intruder ? "" : " The asteroid is broken.");
+    return days >= 20;
+}
+
+bool slingshot(const Sandbox &w, std::string &text) {
+    text = "Launch a small object that is slower than the escape speed of the system.";
+    for (auto &t : w.s.things) {
+        if (!t.player || t.bornEnergy >= 0 || t.mass > 1e-3 * k::Mjup) continue;
+        // Speed (km/s) that is missing until the escape, or that remains far away
+        double e = w.bond(t.r, t.v, t.id), v = std::sqrt(2 * std::abs(e));
+        bool free = true; // it is not near to a planet any more
+        for (auto &o : w.s.things)
+            if (o.id != t.id && o.kind == Kind::Planet) free &= glm::distance(o.r, t.r) > 200 * o.radius;
+        if (e > 0 && free) {
+            text = print("%s leaves the system for ever with %.1f km/s", t.name.c_str(), v);
+            return true;
+        }
+        text = print("%s is still bound to the star", t.name.c_str());
+    }
+    return false;
+}
+
+bool rings(const Sandbox &w, std::string &text) {
+    const Thing *p = nullptr;
+    for (auto &t : w.s.things)
+        if (t.name == "Giant planet") p = &t;
+    int n = 0;
+    for (auto &q : w.s.pieces) {
+        if (!p || q.mass <= 0) break;
+        Elements e;
+        dvec3 r = q.r - p->r, v = q.v - p->v;
+        if (.5 * glm::dot(v, v) >= kmG * w.opt.gravity * p->mass / glm::length(r)) continue;
+        e = elementsFromState(kmG * w.opt.gravity * p->mass, r, v);
+        n += e.a * (1 - e.e) > p->radius && e.a * (1 + e.e) < 6 * p->radius;
+    }
+    text = print("%d of 300 pieces in the ring", std::min(n, 300));
+    return n >= 300;
+}
+
+bool birthOfMoon(const Sandbox &w, std::string &text) {
+    double debris = 0;
+    for (auto &t : w.s.things) {
+        if (t.name.rfind("New moon", 0) == 0) {
+            text = print("A new moon with %.2f times the mass of our Moon", t.mass / 7.342e22);
+            return true;
+        }
+        if (t.minor) debris += t.mass;
+    }
+    for (auto &p : w.s.pieces) debris += p.mass;
+    text = debris > 0 ? print("Debris: %.2f times the mass of our Moon", debris / 7.342e22)
+                      : "The planet has no debris around it.";
+    return false;
+}
+
+bool lightAStar(const Sandbox &w, std::string &text) {
+    for (auto &t : w.s.things) {
+        if (t.name != "Brown dwarf") continue;
+        text = print("%.1f of 78.6 Jupiters", t.mass / k::Mjup);
+        return t.kind == Kind::Star;
+    }
+    text = "The brown dwarf is gone. Use Undo or Restart.";
+    return false;
+}
+
+bool supernova(const Sandbox &w, std::string &text) {
+    for (auto &b : w.s.blasts)
+        if (b.mass > 1.4 * k::Msun) {
+            text = "The white dwarf exploded.";
+            return true;
+        }
+    double heaviest = 0;
+    for (auto &t : w.s.things)
+        if (t.kind == Kind::WhiteDwarf) heaviest = std::max(heaviest, t.mass / k::Msun);
+    text = heaviest > 0 ? print("%.2f of 1.44 Suns", heaviest) : "There is no white dwarf. Use Undo.";
+    return false;
+}
+
+bool family(const Sandbox &w, std::string &text) {
+    int n = 0, all = 0;
+    for (auto &t : w.s.things) {
+        const Thing *h = w.find(t.host);
+        if (!t.player || t.kind != Kind::Planet || t.mass < .05 * k::Mearth || !h || h->kind != Kind::Star)
+            continue;
+        ++all;
+        n += t.turned >= 3 * turn;
+    }
+    text = print("%d planets, %d of 5 with 3 complete turns", all, std::min(n, 5));
+    return n >= 5;
+}
+} // namespace
+
+const std::vector<Mission> &missions() {
+    static const std::vector<Mission> list{
+        {"First orbit", "Launch an object that goes around the star one time.",
+         "Click without a pull of the mouse: the program then uses the speed of a circular orbit.",
+         "One star", 1, firstOrbit},
+        {"A home for life",
+         "Launch a planet with 0.5 to 5 Earths. Its complete orbit must be in the habitable "
+         "zone. There, water is liquid.",
+         "Switch on \"Radiation\". The green ring shows the habitable zone.", "One star", 1, homeForLife},
+        {"A moon for the giant", "Launch an object that goes around the giant planet 3 times.",
+         "Zoom to the giant. The launch plane then belongs to this planet. Stay inside of the Hill circle.",
+         "A star and a giant", 1, moonOfGiant},
+        {"Two suns", "Launch two stars with at least 0.3 Suns. They must go around each other 5 times.",
+         "Launch the first star without speed. Launch the second one with a click beside it.", "Empty space",
+         2, twoSuns},
+        {"Planet with two suns", "Launch a planet that goes around both stars 5 times.",
+         "The orbit must be at least 3 times larger than the orbit of the stars. Otherwise it is not stable.",
+         "Two stars", 1, planetWithTwoSuns},
+        {"Bullseye",
+         "Hit the Moon. The object must start at least 200 000 km away from the Moon and the "
+         "Earth.",
+         "The blue line is the forecast. The text at its end tells what the object will hit.",
+         "Earth and Moon", 1, bullseye},
+        {"Planet defence",
+         "An asteroid will hit the planet in 12 days. Prevent this. The planet must have no "
+         "impact for 20 days.",
+         "Hit the asteroid from the side, or launch something heavy that pulls it to a different path.",
+         "An asteroid comes", 1, defence},
+        {"Slingshot",
+         "Launch an object that is slower than the escape speed. A passage of the giant planet "
+         "must throw it out of the system.",
+         "Put the object into the way of the planet, almost without speed. It must pass near, but not hit.",
+         "A star and a giant", 1, slingshot},
+        {"Lord of the rings", "Give the giant planet a ring with 300 pieces.",
+         "Tides break a moon that is nearer than the Roche limit. Switch on \"Gravity\" to see this limit.",
+         "A giant without rings", 1, rings},
+        {"Birth of a moon", "Hit the young Earth with a planet so that a moon grows from the debris.",
+         "A planet with the mass of Mars (0.13 Earths), slow, at an angle of 45 degrees. Then wait some "
+         "weeks.",
+         "The young Earth", 1, birthOfMoon},
+        {"Light a star", "Make the brown dwarf so heavy that fusion starts. You must not launch a star.",
+         "The limit is 78.6 Jupiters. A gas giant or a second brown dwarf must hit it.", "A brown dwarf", 1,
+         lightAStar},
+        {"Supernova", "Make the white dwarf heavier than 1.44 Suns.",
+         "Two white dwarfs become one if they collide.", "A heavy white dwarf", 1, supernova},
+        {"A family of planets",
+         "Give the star 5 planets. All of them must complete 3 turns at the same time.",
+         "Leave enough space between the orbits. Heavy planets disturb each other.", "One star", 5, family}};
+    return list;
+}
+
+int starsFor(const Mission &m, int launches) {
+    return launches <= m.par ? 3 : launches <= 2 * m.par + 1 ? 2 : 1;
+}
+} // namespace qc

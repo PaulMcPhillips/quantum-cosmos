@@ -5,11 +5,13 @@
 #include "../src/core/constants.h"
 #include "../src/core/cosmic.h"
 #include "../src/core/life.h"
+#include "../src/core/game.h"
 #include "../src/core/sandbox.h"
 #include "../src/core/solar.h"
 #include "../src/core/tdse.h"
 #include "../src/core/tectonics.h"
 #include <algorithm>
+#include <filesystem>
 #include <thread>
 #include <chrono>
 #include <cstdio>
@@ -1101,8 +1103,8 @@ static void moonbirth() {
     dvec3 L = w.angularMomentum();
     double disc = 0, spin = 0;
     const Thing *moon = nullptr;
-    while (w.s.t < 120 * 86400. && !moon) {
-        w.step(120 * 86400.);
+    while (w.s.t < 40 * 86400.) {
+        w.step(40 * 86400.);
         if (disc == 0 && !w.s.pieces.empty()) {
             const Thing &e = w.s.things[0];
             double roche = 2.456 * std::cbrt(3 * e.mass / (4 * k::pi * 3e12));
@@ -1113,16 +1115,19 @@ static void moonbirth() {
             }
             spin = glm::length(l) / disc / std::sqrt(kmG * e.mass * roche);
         }
-        for (auto &t : w.s.things)
-            if (t.name.rfind("New moon", 0) == 0) moon = &t;
     }
+    for (auto &t : w.s.things) // the heaviest moon. Sometimes there are two
+        if (t.name.rfind("New moon", 0) == 0 && (!moon || t.mass > moon->mass)) moon = &t;
     check("Mass of the disc in lunar masses", disc > 7e22 && disc < 1.6e23, disc / 7.342e22);
     check("Angular momentum of the disc (published: 0.8 to 1.1)", spin > .8 && spin < 1.1, spin);
     check("Mass is constant", std::abs((w.totalMass() + w.s.lostMass) / M - 1) < 1e-11,
           (w.totalMass() + w.s.lostMass) / M - 1);
     check("Angular momentum is constant", glm::distance(w.angularMomentum(), L) < 1e-4 * glm::length(L),
           glm::distance(w.angularMomentum(), L) / glm::length(L));
-    check("A moon grew, days", moon, w.s.t / 86400);
+    double named = 0;
+    for (auto &e : w.s.events)
+        if (e.type == Event::Moon && named == 0) named = e.time / 86400;
+    check("A moon grew. The program found it after days", moon, named);
     if (!moon) return;
     // Ida, Canup & Stewart (1997) give the mass of the moon for a disc with this angular momentum.
     double expected = moonFraction(spin, 0) * disc;
@@ -1132,6 +1137,409 @@ static void moonbirth() {
     auto el = elementsFromState(kmG * (e.mass + moon->mass), moon->r - e.r, moon->v - e.v);
     double roche = 2.456 * std::cbrt(3 * e.mass / (4 * k::pi * 3e12));
     near("Distance of the moon in Roche limits", el.a / roche, 1.3, .3);
+}
+
+// All start systems of the mini-game: they must run, the sums must stay constant, and the expected event must
+// happen.
+static void systems() {
+    auto play = [](const char *name, double until, auto stop) { // runs until the time or until stop() is true
+        Sandbox w = startSystem(setups()[findSetup(name)]);
+        while (w.s.t < until && !stop(w)) w.step(until);
+        return w;
+    };
+    auto never = [](const Sandbox &) { return false; };
+    auto has = [](Event::Type type) {
+        return [type](const Sandbox &w) {
+            for (auto &e : w.s.events)
+                if (e.type == type) return true;
+            return false;
+        };
+    };
+    char b[96];
+    int broken = 0;
+    double worst = 0, pushed = 0;
+    std::string slowest;
+    double longest = 0;
+    for (auto &q : setups()) {
+        auto t0 = std::chrono::steady_clock::now();
+        Sandbox w = startSystem(q);
+        double M = w.totalMass(), P = 0;
+        for (auto &t : w.s.things) P += t.mass * glm::length(t.v);
+        dvec3 start = w.momentum();
+        // As in the game: if a disc needs too many steps, the program replaces it by its final state.
+        for (int n = 0; w.s.t < 8 * q.rate; n = w.hasDiscs() ? n + 1 : 0) {
+            w.step(8 * q.rate);
+            if (n > 1500) w.finishDiscs();
+        }
+        for (auto &t : w.s.things) {
+            broken += !std::isfinite(glm::length(t.r) + glm::length(t.v) + t.mass + t.radius) || t.mass <= 0;
+        }
+        for (auto &p : w.s.pieces) broken += !std::isfinite(glm::length(p.r) + glm::length(p.v));
+        if (M > 0) worst = std::max(worst, std::abs((w.totalMass() + w.s.lostMass) / M - 1));
+        if (P > 0) pushed = std::max(pushed, glm::length(w.momentum() - start) / P);
+        double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        if (sec > longest) longest = sec, slowest = q.name;
+    }
+    snprintf(b, 96, "All %d systems run without errors", int(setups().size()));
+    check(b, broken == 0, broken);
+    check("  largest change of the total mass", worst < 1e-10, worst);
+    check("  largest change of the momentum / sum of all momenta", pushed < 1e-8, pushed);
+    snprintf(b, 96, "  slowest: %s, seconds for 8 s of the game", slowest.c_str());
+    check(b, longest < 8, longest);
+
+    { // The solar system: the sandbox and the ephemeris use different programs for the same laws
+        Sandbox w = play("Solar system", 3 * k::year, never);
+        NBody n;
+        n.bodies = loadPlanets(dataDir());
+        n.init();
+        while (n.t < 3 * k::year) {
+            n.maxStep = std::min(2 * k::day, 3 * k::year - n.t);
+            n.step(1);
+        }
+        double error = 0, moon = 0;
+        for (size_t i = 1; i < n.bodies.size(); ++i) {
+            double d = glm::distance(w.s.things[i].r - w.s.things[0].r, n.bodies[i].r - n.bodies[0].r);
+            (n.bodies[i].name == "Moon" ? moon : error) =
+                std::max(n.bodies[i].name == "Moon" ? moon : error, d);
+        }
+        check("Solar system after 3 years, difference to the ephemeris, km", error < 50 && moon < 200, error);
+        const Thing &earth = w.s.things[3];
+        dmat3 axes = bodyRotation(*infoFor("Earth"), k::epoch);
+        Sandbox start = startSystem(setups()[findSetup("Solar system")]);
+        check("The Earth turns as in reality: angle at the start",
+              glm::distance(orientation(start.s.things[3])[0], axes[0]) < 1e-6 && earth.name == "Earth",
+              glm::distance(orientation(start.s.things[3])[0], axes[0]));
+        check("The Moon orbits the Earth, and the Earth orbits the Sun", w.parent(4) == 3 && w.parent(3) == 0,
+              w.parent(4));
+    }
+    { // TRAPPIST-1: the angles 2 L(b) - 5 L(c) + 3 L(d) and so on stay near fixed values (resonance)
+        Sandbox w = startSystem(setups()[findSetup("TRAPPIST-1")]);
+        const int sets[5][4] = {{1, 2, -5, 3}, {2, 1, -3, 2}, {3, 2, -5, 3}, {4, 1, -3, 2}, {5, 1, -2, 1}};
+        double lo[5], hi[5], first[5], turns = 0;
+        bool begin = true;
+        for (double t = 0; t < 400 * k::day; t += 2 * k::day) {
+            while (w.s.t < t) w.step(t);
+            double L[8];
+            for (int i = 1; i < 8; ++i) { // mean longitude = place on the orbit for a constant speed
+                Home h = w.home(i);
+                auto &p = w.s.things[i];
+                Elements e = elementsFromState(kmG * (h.mass + p.mass), p.r - h.r, p.v - h.v);
+                L[i] = e.node + e.peri + e.M;
+            }
+            for (int q = 0; q < 5; ++q) {
+                double a = 0;
+                for (int c = 0; c < 3; ++c) a += sets[q][c + 1] * L[sets[q][0] + c];
+                if (begin) first[q] = a, lo[q] = hi[q] = 0;
+                double d = std::remainder(a - first[q], 2 * k::pi) * 180 / k::pi;
+                lo[q] = std::min(lo[q], d);
+                hi[q] = std::max(hi[q], d);
+            }
+            begin = false;
+            turns = w.s.things[1].turned / (2 * k::pi);
+        }
+        double widest = 0;
+        for (int q = 0; q < 5; ++q) widest = std::max(widest, hi[q] - lo[q]);
+        // Without the resonance, the angles go through all values up to 360 degrees.
+        check("TRAPPIST-1: the resonance angles stay together, degrees", widest < 90, widest);
+        near("  turns of planet b in 398 days", turns, 398 / 1.510826, .002);
+    }
+    {
+        Sandbox w = play("Kepler-16", 40 * k::year, never);
+        Home h = w.home(2);
+        near("Kepler-16: the planet orbits both stars. Turns in 40 years", w.s.things[2].turned / (2 * k::pi),
+             40 * 365.25 / 228.776, .03);
+        check("  number of stars in its centre", h.members == 2, h.members);
+    }
+    {
+        Sandbox w = play("Shoemaker-Levy 9", 2 * k::day, never);
+        check("Shoemaker-Levy 9 breaks into a chain of pieces",
+              has(Event::Tides)(w) && w.s.pieces.size() > 300, double(w.s.pieces.size()));
+        double lo = 1e300, hi = 0;
+        for (auto &p : w.s.pieces) {
+            double d = glm::distance(p.r, w.s.things[0].r);
+            lo = std::min(lo, d);
+            hi = std::max(hi, d);
+        }
+        // The length grows with the power 4/3 of the time: 1.5 km (2 days / 43 minutes)^(4/3) = 400 km
+        check("  length of the chain after 2 days, km", hi - lo > 100 && hi - lo < 1000, hi - lo);
+        w = play("Gravitational waves", 60, has(Event::Waves));
+        near("GW150914: mass after the merger, Suns", w.s.things[0].mass / k::Msun, 62, .02);
+        check("  time until the merger, s", w.s.t > 1 && w.s.t < 10, w.s.t);
+    }
+    {
+        Sandbox w = play("Birth of the Moon", 2 * k::day, never);
+        double debris = 0;
+        for (auto &p : w.s.pieces) debris += p.mass / 7.342e22;
+        check("Birth of the Moon: debris after 2 days, lunar masses", debris > .7, debris);
+        w = play("A moon too near", 6 * k::day, never);
+        check("A moon too near: it is a ring now", w.s.things.size() == 1 && w.s.pieces.size() > 300,
+              double(w.s.pieces.size()));
+        w = play("Star and black hole", 200 * k::day,
+                 [](const Sandbox &x) { return x.s.things[0].light > 0; });
+        // The gas that is bound most strongly comes back after about 41 days (Rees 1988).
+        check("Star and black hole: the gas comes back after days",
+              w.s.things[0].light > 0 && w.s.t > 8 * k::day && w.s.t < 80 * k::day, w.s.t / k::day);
+        w = play("Two suns collide", 5 * k::day, has(Event::Merge));
+        check("Two suns collide: mass of the new star, Suns",
+              w.s.things.size() == 1 && w.s.things[0].mass > 1.7 * k::Msun, w.s.things[0].mass / k::Msun);
+    }
+    {
+        Sandbox w = play("Two neutron stars", 60, has(Event::Waves));
+        check("Two neutron stars: a black hole, time in s",
+              w.s.things.size() == 1 && w.s.things[0].kind == Kind::BlackHole && !w.s.blasts.empty(), w.s.t);
+        w = play("Two white dwarfs", 600, has(Event::Nova));
+        check("Two white dwarfs: a supernova, and nothing remains", w.s.things.empty() && !w.s.blasts.empty(),
+              w.s.t);
+        w = startSystem(setups()[findSetup("Supernova")]);
+        auto &q = setups()[findSetup("Supernova")];
+        while (w.s.t < q.later) w.step(q.later);
+        q.event(w);
+        while (w.s.t < 30 * k::year) w.step(30 * k::year);
+        int gone = 0;
+        for (size_t i = 0; i < w.s.things.size(); ++i)
+            gone += w.s.things[i].kind == Kind::Planet &&
+                    w.bond(w.s.things[i].r, w.s.things[i].v, w.s.things[i].id) > 0;
+        check("Supernova: planets that leave the neutron star", gone == 3, gone);
+        w = play("Too near to each other", 3000 * k::year, [](const Sandbox &x) {
+            int planets = 0; // that orbit the star
+            for (size_t i = 1; i < x.s.things.size(); ++i) planets += x.parent(i) == 0;
+            return planets < 6;
+        });
+        int bound = 0;
+        for (size_t i = 1; i < w.s.things.size(); ++i) bound += w.parent(i) == 0;
+        check("Six giants: the system loses planets, years", bound < 6, w.s.t / k::year);
+    }
+    {
+        Sandbox w = play("Trojan asteroids", 300 * k::year, never);
+        int stay = 0;
+        dvec3 sun = w.s.things[0].r, giant = w.s.things[1].r - sun;
+        for (auto &p : w.s.pieces) {
+            dvec3 x = p.r - sun;
+            double angle = std::acos(glm::dot(x, giant) / glm::length(x) / glm::length(giant)) * 180 / k::pi;
+            stay += angle > 15 && angle < 130 && std::abs(glm::length(x) / glm::length(giant) - 1) < .25;
+        }
+        check("Trojans after 300 years: part that stays", stay > .9 * 900, stay / 900.);
+    }
+}
+
+// The rules of the mini-game: the timeline, the forecast, the files, and a solution for each mission.
+static void game() {
+    auto launch = [](Timeline &g, int type, double amount, dvec3 r, dvec3 v) {
+        Thing t = makeLaunch(type, amount, "Object " + std::to_string(g.launches() + 1));
+        t.r = r;
+        t.v = v;
+        g.act("Launch", [t](Sandbox &w) { w.launch(t); }, true);
+    };
+    auto type = [](const char *name) {
+        for (size_t i = 0; i < launchTypes().size(); ++i)
+            if (!strcmp(launchTypes()[i].name, name)) return int(i);
+        return 0;
+    };
+    // Plays with pictures of irregular length, because the result must not depend on them.
+    auto play = [](Timeline &g, double until, double dt) {
+        for (int i = 0; g.now < until; ++i)
+            g.run(std::min(until, g.now + dt * (.3 + i * 37 % 11 / 10.)), 1e9);
+    };
+    auto same = [](const Sandbox &a, const Sandbox &b) {
+        bool ok = a.s.t == b.s.t && a.s.things.size() == b.s.things.size() &&
+                  a.s.pieces.size() == b.s.pieces.size();
+        for (size_t i = 0; ok && i < a.s.things.size(); ++i)
+            ok = a.s.things[i].r == b.s.things[i].r && a.s.things[i].v == b.s.things[i].v &&
+                 a.s.things[i].mass == b.s.things[i].mass;
+        for (size_t i = 0; ok && i < a.s.pieces.size(); ++i) ok = a.s.pieces[i].r == b.s.pieces[i].r;
+        return ok;
+    };
+    double au = k::au_km, V = std::sqrt(kmG * k::Msun / au);
+    { // Three launches, and a moon that breaks. Then the player goes back and forward again.
+        Timeline g;
+        auto &s = setups()[findSetup("A star and a giant")];
+        g.begin(s);
+        play(g, 30 * k::day, .7 * k::day);
+        launch(g, type("Rocky planet"), 1, {au, 0, 0}, {0, V, 0});
+        play(g, 100.3 * k::day, 1.1 * k::day);
+        const Thing giant = *g.at(g.now).find(2);
+        double close = .7 * rocheLimit(makeLaunch(type("Moon"), .1, ""), giant.mass);
+        launch(g, type("Moon"), .1, giant.r + dvec3(close, 0, 0),
+               giant.v + dvec3(0, std::sqrt(kmG * giant.mass / close), 0));
+        play(g, 160 * k::day, .4 * k::day);
+        launch(g, type("Star"), .3, {0, -9 * au, 0}, {4, 12, 0});
+        double when = g.now;
+        play(g, 260 * k::day, 2 * k::day);
+        Sandbox end = g.at(260 * k::day);
+        check("A moon broke during this game: pieces", end.s.pieces.size() > 100,
+              double(end.s.pieces.size()));
+        g.seek(70 * k::day, 1e9);
+        check("The slider goes back: time in days, one launch", g.now == 70 * k::day && g.launches() == 1,
+              g.now / k::day);
+        check("  two launches come later", g.laterActions() == 2, g.laterActions());
+        g.seek(260 * k::day, 1e9);
+        check("Forward again: exactly the same result", same(end, g.at(260 * k::day)));
+        g.undo();
+        check("Undo goes to the time of the last launch",
+              g.now == when && g.launches() == 2 && g.at(g.now).s.things.size() == 3, g.now / k::day);
+        play(g, 200 * k::day, k::day);
+        g.seek(110 * k::day, 1e9);
+        launch(g, type("Asteroid"), 1, {3 * au, 0, 0}, {0, 0, 0});
+        check("A launch in the past removes later actions", g.launches() == 3 && g.laterActions() == 0,
+              g.launches());
+    }
+    { // The forecast must be equal to the simulation
+        Timeline g;
+        g.begin(setups()[findSetup("Earth and Moon")]);
+        play(g, 3 * k::day, .1 * k::day);
+        Sandbox w = g.at(g.now);
+        const Thing earth = *w.find(2), moon = *w.find(3);
+        Thing t = makeLaunch(type("Asteroid"), 1, "Probe");
+        dvec3 out = glm::normalize(moon.r - earth.r);
+        t.r = earth.r + 2e5 * out;
+        t.v = earth.v + glm::cross(dvec3(0, 0, 1), out) * std::sqrt(kmG * earth.mass / 2e5);
+        Forecast f = forecast(w, t, 10);
+        check("Forecast: the probe orbits the Earth", f.orbits && f.host == earth.id, f.host);
+        near("  period in days", f.period / k::day, 2 * k::pi * std::sqrt(8e15 / (kmG * earth.mass)) / k::day,
+             .01);
+        Sandbox run = w;
+        uint32_t id = run.launch(t);
+        double when = run.s.t + f.time.back();
+        while (run.s.t < when) run.step(when);
+        dvec3 real = run.find(id)->r - run.find(earth.id)->r;
+        check("  difference to the simulation at the end, km", glm::distance(real, f.path.back()) < 1,
+              glm::distance(real, f.path.back()));
+        // A fast probe that must hit the Moon
+        t.r = moon.r + 2.5e5 * out;
+        t.v = moon.v - 10. * out;
+        f = forecast(w, t, 10);
+        check("Forecast: the probe hits the Moon after some hours", f.hits == moon.id, f.hitTime / 3600);
+        t.v = earth.v + 15. * out;
+        f = forecast(w, t, 10);
+        check("Forecast: a fast probe leaves the Earth", !f.orbits && !f.hits);
+    }
+    { // Files
+        Sandbox w = startSystem(setups()[findSetup("Kepler-16")]), x;
+        w.belt(3, 1.5e5, 2e5, 1e19, 50, {0, .5, .5, 0});
+        std::string file = (std::filesystem::temp_directory_path() / "qc_test_system.csv").string();
+        check("Save a system", saveSystem(w, file));
+        check("Load it again: exactly the same", loadSystem(file, x) && same(w, x),
+              double(x.s.pieces.size()));
+        FILE *f = fopen(file.c_str(), "a");
+        fprintf(f, "thing,Bad,0,nan,1\n");
+        fclose(f);
+        Sandbox y;
+        check("A damaged file does not load", !loadSystem(file, y) && y.s.things.empty());
+        std::filesystem::remove(file);
+    }
+    // ---- One solution for each mission
+    auto solve = [&](const char *name, double dt, double limit, auto first, auto later) {
+        const Mission *m = nullptr;
+        for (auto &q : missions())
+            if (!strcmp(q.name, name)) m = &q;
+        Timeline g;
+        g.begin(setups()[findSetup(m->setup)]);
+        std::string text;
+        bool early = m->check(g.sim, text);
+        first(g);
+        bool ok = false;
+        while (!ok && g.now < limit) {
+            g.run(g.now + dt, 1e9);
+            later(g);
+            ok = m->check(g.sim, text);
+        }
+        char b[96];
+        snprintf(b, 96, "Mission \"%s\": days, 3 stars", name);
+        check(b, ok && !early && starsFor(*m, g.launches()) == 3, g.now / k::day);
+        if (!ok) printf("      %s\n", text.c_str());
+    };
+    auto nothing = [](Timeline &) {};
+    int rock = type("Rocky planet"), star = type("Star"), stone = type("Asteroid"), moon = type("Moon");
+    solve(
+        "First orbit", 5 * k::day, 5 * k::year,
+        [&](Timeline &g) { launch(g, rock, 1, {au, 0, 0}, {0, V, 0}); }, nothing);
+    solve(
+        "A home for life", 5 * k::day, 5 * k::year,
+        [&](Timeline &g) { launch(g, rock, 1, {1.2 * au, 0, 0}, {0, V / std::sqrt(1.2), 0}); }, nothing);
+    solve(
+        "A moon for the giant", k::day, k::year,
+        [&](Timeline &g) {
+            const Thing p = g.sim.s.things[1];
+            launch(g, moon, 1, p.r + dvec3(1.5e6, 0, 0), p.v + dvec3(0, std::sqrt(kmG * p.mass / 1.5e6), 0));
+        },
+        nothing);
+    solve(
+        "Two suns", 5 * k::day, 20 * k::year,
+        [&](Timeline &g) {
+            launch(g, star, 1, {0, 0, 0}, {0, 0, 0});
+            launch(g, star, .5, {au, 0, 0}, {0, V * std::sqrt(1.5), 0});
+        },
+        nothing);
+    solve(
+        "Planet with two suns", 5 * k::day, 20 * k::year,
+        [&](Timeline &g) { launch(g, rock, 1, {au, 0, 0}, {0, V * std::sqrt(1.5), 0}); }, nothing);
+    solve(
+        "Bullseye", 3600, 5 * k::day,
+        [&](Timeline &g) {
+            const Thing e = *g.sim.find(2), m = *g.sim.find(3);
+            dvec3 out = glm::normalize(m.r - e.r);
+            launch(g, stone, 1, m.r + 2.5e5 * out, m.v - 10. * out);
+        },
+        nothing);
+    solve(
+        "Planet defence", .2 * k::day, 25 * k::day,
+        [&](Timeline &g) {
+            const Thing a = *g.sim.find(2);
+            dvec3 side = glm::normalize(glm::cross(a.v, dvec3(0, 0, 1)));
+            launch(g, stone, 5e5, a.r + 20000. * side, a.v - 4. * side);
+        },
+        nothing);
+    solve(
+        "Slingshot", 5 * k::day, 30 * k::year,
+        [&](Timeline &g) { // tries different distances from the path of the giant, as a player would do it
+            const Thing p = g.sim.s.things[1];
+            dvec3 out = glm::normalize(p.r), way = glm::normalize(p.v);
+            for (double d = 2e5; d < 6e6; d *= 1.15)
+                for (double sign : {-1., 1.}) {
+                    Thing t = makeLaunch(stone, 1, "Probe");
+                    t.r = p.r + 3e7 * way + sign * d * out;
+                    t.v = -2. * out;
+                    Forecast f = forecast(g.sim, t, .3);
+                    if (g.sim.bond(t.r, t.v) < 0 && f.leaves) {
+                        launch(g, stone, 1, t.r, t.v);
+                        return;
+                    }
+                }
+        },
+        nothing);
+    solve(
+        "Lord of the rings", 7200, 20 * k::day,
+        [&](Timeline &g) {
+            const Thing p = g.sim.s.things[0];
+            double d = .8 * rocheLimit(makeLaunch(moon, .01, ""), p.mass);
+            launch(g, moon, .01, p.r + dvec3(d, 0, 0), dvec3(0, std::sqrt(kmG * p.mass / d), 0));
+        },
+        nothing);
+    solve(
+        "Birth of a moon", 7200, 120 * k::day,
+        [&](Timeline &g) {
+            const Thing p = g.sim.s.things[0];
+            double M = 1.02 * k::Mearth, D = p.radius + makeLaunch(rock, .133, "").radius, d = 60000;
+            double v = 1.02 * std::sqrt(2 * kmG * M / D),
+                   u = std::sqrt(v * v - 2 * kmG * M * (1 / D - 1 / d));
+            double side = D * v * .72 / u;
+            launch(g, rock, .133, p.r + dvec3(std::sqrt(d * d - side * side), side, 0), {-u, 0, 0});
+        },
+        nothing);
+    solve(
+        "Light a star", 1800, 20 * k::day,
+        [&](Timeline &g) { launch(g, type("Brown dwarf"), 20, {2e6, 1e4, 0}, {0, 0, 0}); }, nothing);
+    solve(
+        "Supernova", 5, k::day,
+        [&](Timeline &g) { launch(g, type("White dwarf"), .5, {1e5, 1e3, 0}, {0, 0, 0}); }, nothing);
+    solve(
+        "A family of planets", 10 * k::day, 40 * k::year,
+        [&](Timeline &g) {
+            for (double a : {.5, .75, 1.1, 1.6, 2.3})
+                launch(g, rock, 1, dvec3(std::cos(9 * a), std::sin(9 * a), 0) * (a * au),
+                       dvec3(-std::sin(9 * a), std::cos(9 * a), 0) * (V / std::sqrt(a)));
+        },
+        nothing);
 }
 
 // Runs the group with the given name, or all groups.
@@ -1146,7 +1554,8 @@ int main(int argc, char **argv) {
                                                {"life", life},           {"lipids", lipids},
                                                {"accretion", accretion}, {"plates", plates},
                                                {"drift", drift},         {"collide", collide},
-                                               {"sandbox", sandbox},     {"moonbirth", moonbirth}};
+                                               {"sandbox", sandbox},     {"moonbirth", moonbirth},
+                                               {"systems", systems},     {"game", game}};
     for (auto &[n, f] : g)
         if (argc < 2 || !strcmp(argv[1], n)) {
             printf("--- %s\n", n);
