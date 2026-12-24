@@ -662,14 +662,18 @@ int main(int argc, char **argv) {
                     ImGui::SetNextWindowPos({W / 2, H / 2}, ImGuiCond_Appearing, {.5f, .5f});
                     ImGui::Begin("Help", &help,
                                  ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse);
-                    ImGui::TextUnformatted(
-                        "Drag: turn the camera\nWheel: zoom. At the limit, the wheel goes to the next "
-                        "scale.\nClick: select an object\nSpace: play or pause\n, and . : slower or "
-                        "faster\nR G M P L: radiation, gravity, magnetic, paths, labels\nT: plate "
-                        "tectonics\nH: hide the menu    "
-                        " F11: full screen     F5: load the shaders again\n\nTime slider: drag it to go to "
-                        "any time. If the time is not calculated yet,\nthe program calculates all steps up "
-                        "to it.");
+                    const bool next = s.zoomIn() >= 0 || s.zoomOut() >= 0; // not all scenes have one
+                    ImGui::Text("Drag: turn the camera\n"
+                                "Wheel: zoom%s\n"
+                                "Click: select an object\n"
+                                "Space: play or pause\n"
+                                ", and . : slower or faster\n"
+                                "R G M P L: radiation, gravity, magnetic, paths, labels\n"
+                                "T: plate tectonics\n"
+                                "H: hide the menu     F11: full screen     F5: load the shaders again\n\n"
+                                "Time slider: drag it to go to any time. If the time is not calculated yet,\n"
+                                "the program calculates all steps up to it.",
+                                next ? ". At the limit, the wheel goes to the next scale." : "");
                     if (*s.keyHelp()) {
                         ImGui::Separator();
                         ImGui::TextUnformatted(s.keyHelp());
