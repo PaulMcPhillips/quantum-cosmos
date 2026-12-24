@@ -1,16 +1,17 @@
 // Unit tests of the physics. Each test compares the simulation with measured data, JPL data or
 // an exact solution. Usage: qc_tests <group>. CTest runs the groups in parallel.
-#include "../src/core/nucleus.h"
-#include "../src/core/chem.h"
-#include "../src/core/constants.h"
-#include "../src/core/cosmic.h"
-#include "../src/core/formation.h"
-#include "../src/core/life.h"
-#include "../src/core/game.h"
-#include "../src/core/sandbox.h"
-#include "../src/core/solar.h"
-#include "../src/core/tdse.h"
-#include "../src/core/tectonics.h"
+#include "engine/physics/nucleus.h"
+#include "engine/physics/chem.h"
+#include "engine/core/constants.h"
+#include "engine/physics/cosmic.h"
+#include "engine/physics/formation.h"
+#include "engine/physics/life.h"
+#include "engine/physics/timeline.h"
+#include "game/missions.h"
+#include "engine/physics/sandbox.h"
+#include "engine/physics/solar.h"
+#include "engine/physics/tdse.h"
+#include "engine/physics/tectonics.h"
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -2782,6 +2783,7 @@ static void damage() {
 
 // Runs the group with the given name, or all groups.
 int main(int argc, char **argv) {
+    addMissionSystems(); // the tests also use the start systems of the game
     std::pair<const char *, void (*)()> g[] = {{"orbits", orbits},       {"relativity", relativity},
                                                {"ephemeris", ephemeris}, {"moons", moons},
                                                {"quantum", quantum},     {"tdse", tdse},

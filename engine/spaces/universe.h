@@ -1,0 +1,197 @@
+// The real solar system, 109 000 real stars and the Milky Way.
+// All positions are double precision, in kilometres, relative to the centre of mass of the solar system.
+#pragma once
+#include "../render/draw.h"
+#include "../render/planet.h"
+#include "../render/plates.h"
+
+namespace qc {
+// One continuous scene from the surface of a moon to the full galaxy. Near the Sun, the clock is a
+// calendar. Farther away than 120 pc, the clock counts millions of years. The third clock is for the plate
+// tectonics of one planet. While it runs, the calendar stands still.
+
+class UniverseSpace : public Space {
+public:
+    // The three clocks: calendar (days per second), plates and galaxy (million years per second)
+    enum Clock { Calendar, Geology, Galaxy };
+
+    // What the camera looks at: the type of object and its number in the list of this type.
+    enum Kind { KBody, KMoon, KComet, KAsteroid, KStar, KGalaxy };
+
+    struct Focus {
+        Kind kind = KBody;
+        int index = 3;
+    };
+
+    PlanetPainter planet;
+    Shader sun{"planet.vert", "sun.frag"}, astS{"asteroids.vert", "stars.frag"},
+        galS{"galaxy.vert", "stars.frag"};
+    StarField sky; // the real stars and the glow of the Milky Way
+    // Buffers on the GPU: asteroids and the sample stars of the galaxy model.
+    Mesh astM{48, {{4, 0}, {4, 16}, {4, 32}}, 0}, galM{48, {{4, 0}, {4, 16}, {4, 32}}, 0};
+    GLuint vao = 0;
+    // The first `known` bodies come from the JPL file. The objects of the user are after them.
+    std::vector<Body> bodies;
+    int known = 0;
+    std::vector<CustomBody> custom;
+    std::optional<CustomBody> toAdd; // update() adds this object when the calculation is ready
+    std::vector<Moon> moons;
+    std::vector<SmallBody> asteroids, comets;
+    std::vector<StarName> names;
+    Ephemeris eph;
+    // The state at the present date: places, speeds, collisions and masses. locate() fills these lists.
+    std::vector<dvec3> R, V, moonPos;
+    std::vector<int> host;         // -1, or the number of the body that swallowed this body
+    std::vector<double> gms;       // G x mass with all swallowed bodies, km^3/s^2. 0: the body is gone
+    std::vector<std::string> past; // the collisions from before the last start of the calculation, as text
+    GravityOptions grav;
+    double sunMass = 1;
+    // What the player wants to change. update() does it when the state at the present date is ready.
+    bool newLaws = false;
+    int toRemove = -1; // number in the list `custom`
+    // The values that the running calculation uses
+    double usedSunMass = 1, usedScale = 1;
+    double usedGm = k::gmSun_km; // G x mass of the Sun for the comets and the asteroids
+    GalaxyModel gal;
+    // jd = Julian date. gyr = time in the galaxy, in thousands of millions of years.
+    // lo and hi limit the calendar to the years 1800 to 2200.
+    // The calendar starts at 14 h Universal Time, because the Sun is then above the Atlantic Ocean. Thus the
+    // first view shows Africa, Europe and the city lights of Asia.
+    static constexpr double firstDate = k::epoch + 14 / 24.;
+    double jd = firstDate, gyr = 0, lo = 2378496.5, hi = 2524593.5;
+    int clock = Calendar;
+    double rates[3] = {.02, 5, 5};
+    Tectonics tect{engine};
+    bool deep = false, showAst = true, showComets = true, showGalaxy = true, starNames = false,
+         ready_ = false, late = false;
+    Focus focus;
+    // The difference between the old and the new target. It becomes smaller, thus the camera glides.
+    dvec3 shift{0};
+    double glide = 5; // how fast it becomes smaller, 1/s
+    double starBright = 1, galBright = 1, arms = 1, sizeBoost = 1, fillLight = 0;
+    bool showClouds = true;
+    LightMeter eye;
+    dvec3 sunG{-8.178, 0, .0208};
+    using Space::Space;
+
+    // A star in the sky of a body
+    struct Lamp {
+        dvec3 to{1, 0, 0};                          // from the body to the star, km
+        double radius = 695700, temperature = 5772; // km, K
+        double light = 0;                           // 1 = as the Earth gets from the Sun
+    };
+
+    // The two brightest stars in the sky of this place, and the light of all stars. Usually the Sun is the
+    // only star, but the player can add stars with the Forge.
+    struct Sky {
+        Lamp first, second;
+        double light = 0;
+    };
+
+    // The lunar module of Apollo 11 landed on 20 July 1969 at 20:17 Universal Time, at the latitude 0.674 and
+    // the longitude 23.473 degrees. The result is the direction from the centre of the Moon.
+    static inline const double landingDate = julianDate(1969, 7, 20.845);
+
+    const char *name() const override { return "Universe"; }
+
+    const char *scale() const override { return "10\u2076 - 10\u00b2\u00b9 m"; }
+
+    // Units: km. The clock counts days, or million years.
+    double metre() const override { return 1000; }
+
+    double second() const override { return clock == Calendar && !deep ? k::day : 1e6 * k::year; }
+
+    const char *info() const override;
+    void start() override;
+    void restart() override;
+    void backToReality();
+    void realSystem();
+
+    // The present date in seconds, as the N-body calculation counts them.
+    double time() const { return (jd - k::epoch) * k::day; }
+
+    void launch(double t);
+    void locate();
+
+    // The dates that the clock can show. If two objects are very near to each other, the calculation needs
+    // very short steps. It then ends before the year 2200, because the memory is not unlimited.
+    double dateMin() const { return std::max(lo, k::epoch + eph.firstTime() / k::day); }
+
+    double dateMax() const { return std::min(hi, k::epoch + eph.lastTime() / k::day); }
+
+    // The body with the mass of the Sun: the Sun, or an object that swallowed it.
+    int centre() const { return host[0] < 0 ? 0 : host[0]; }
+
+    void changeSystem();
+    void erase(int i, int heir);
+    void addCustom(const CustomBody &c);
+    void answerPlates();
+    static std::string the(const std::string &n);
+    std::string story(const Ephemeris::Collision &c) const;
+    void showAsteroids();
+
+    // ---- The objects of the player and the real bodies
+    // The name for the tables with the data of the real bodies: maps, text, plates. An own object can have
+    // the name "Mars", but it must not get the maps and the moons of Mars.
+    std::string key(int body) const { return body < known ? bodies[body].name : "own: " + bodies[body].name; }
+
+    std::string key(Focus f) const { return f.kind == KBody ? key(f.index) : focusName(f); }
+
+    // The own object with this body number, or null.
+    const CustomBody *own(int body) const { return body >= known ? &custom[body - known] : nullptr; }
+
+    bool moonExists(int m) const;
+    Sky skyAt(dvec3 p) const;
+    void buildGalaxy();
+
+    // ---- time
+    double now() const override { return deep ? gyr * 1000 : clock == Geology ? tect.time : jd; }
+
+    double tMin() const override { return deep ? -1000 : clock == Geology ? tect.tMin() : dateMin(); }
+
+    double tMax() const override { return deep ? 1000 : clock == Geology ? tect.tMax() : dateMax(); }
+
+    void selectClock();
+    void choose(int number) override;
+    void turnCamera();
+    void seek(double t) override;
+    std::string timeText(double t) const override;
+    std::string rateText() const override;
+
+    double rateMin() const override { return clock == Calendar ? 1 / 86400. : .1; }
+
+    double rateMax() const override { return clock == Calendar ? 3652.5 : clock == Geology ? 100 : 500; }
+
+    bool busy() const override;
+    dvec3 bodyPos(int i) const;
+    int bodyIndex(const std::string &n) const;
+    dvec3 position(Focus f) const;
+    double radius(Focus f) const;
+    std::string focusName(Focus f) const;
+    void setFocus(Focus f, bool jump = false);
+    bool focusByName(std::string q, bool jump = false);
+
+    // The near plane must be in front of the surface of the object that you look at.
+    float nearPlane() const override { return float(std::clamp((cam.dist - radius(focus)) * .1, .05, 1e8)); }
+
+    vec3 background() const override { return {0, 0, 0}; }
+
+    void update(double dt) override;
+    mat3 rotationOf(const BodyInfo *b, int moon) const;
+    void drawBody(const View &v, const std::string &nm, dvec3 pos, double rad, const BodyInfo *b, int moon,
+                  const CustomBody *cb);
+    void meter(const View &v);
+    void tag(const View &v, dvec3 p, const std::string &text, Ink colour, float dy = 0) const;
+    void draw(const View &v) override;
+    void bodiesDraw(const View &v);
+    dvec3 landingPlace() const;
+    void comet(const View &v, int id);
+    void paths(const View &v);
+    void flyby(const View &v, int body, vec4 colour);
+    int focusPlanet() const;
+    void overlays(const View &v);
+    void deepOverlays(const View &v, dvec3);
+    void click(const View &v, vec2 m) override;
+    static bool readDate(const char *text, double &t);
+};
+} // namespace qc

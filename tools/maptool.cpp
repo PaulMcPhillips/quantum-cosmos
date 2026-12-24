@@ -20,8 +20,8 @@
 #include <vector>
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_WRITE_IMPLEMENTATION
-#include "stb_image.h"
-#include "stb_image_write.h"
+#include "../third_party/stb_image.h"
+#include "../third_party/stb_image_write.h"
 
 // A picture with any number of channels. Floats prevent rounding errors between the steps.
 struct Image {
