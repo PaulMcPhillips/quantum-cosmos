@@ -37,6 +37,9 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Run
 The first build downloads the source code of GLFW, GLM and Dear ImGui into the build folder. It installs
 nothing. When the path of the project is long, the build folder is `%TEMP%\QuantumCosmos-build`.
 
+Each build also writes two shortcuts on the desktop: **Quantum Cosmos** and **Cosmos Editor**. They always
+point to the newest build, thus one click starts the program. The option `-NoShortcut` stops this.
+
 The first start of a scene can need up to 10 seconds, because the graphics driver must translate the shaders.
 It keeps the result, thus all later starts are fast.
 
