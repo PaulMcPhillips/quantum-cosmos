@@ -3,7 +3,9 @@
 // The engine has the simulations and the pictures (see engine/world/space.h). The game adds the rest: the
 // menus, the texts, the tools of the player, the missions, and the way from one scale to the next.
 #pragma once
+#include "engine/ui/inspector.h"
 #include "engine/ui/menu.h"
+#include "engine/ui/widgets.h"
 #include "engine/world/stepped.h"
 
 namespace qc {
@@ -61,6 +63,30 @@ public:
     virtual int zoomOut() const { return -1; } // the next scene when the mouse wheel reaches the limit
 
     virtual bool hasPlates() const { return false; } // the button "Plates" has a function in this scene
+
+    // Draws all settings, measurements and actions of the space. The space says what it has (describe()),
+    // and the inspector makes the controls. The editor uses the same function.
+    void inspectSpace() {
+        Properties p;
+        space().describe(p);
+        ui::inspect(p);
+    }
+
+    // Draws the list of experiments. `names` gives the name and the explanation of each one.
+    template <class List>
+    void experiments(const List &list, int now, const std::function<void(int)> &pick) {
+        ui::heading("Experiments");
+        for (int i = 0; i < int(list.size()); ++i) {
+            const bool on = i == now;
+            if (ImGui::Selectable(list[i].name, on)) pick(i);
+            if (on) {
+                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(ui::col::soft));
+                ImGui::TextWrapped("%s", list[i].info);
+                ImGui::PopStyleColor();
+                ImGui::Dummy({0, 4 * ui::unit()});
+            }
+        }
+    }
 };
 
 // A scene that adds a menu to a space of the engine. Example:

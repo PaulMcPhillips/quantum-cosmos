@@ -4,8 +4,8 @@
 namespace qc {
 // ---------------------------------------------------------------- names and colours
 const char *CellSpace::groupName(int g) {
-    static const char *n[] = {"Reads the genes", "Builds proteins", "Makes energy", "Helps other proteins",
-                              "Works in the membrane", "Other"};
+    static const char *n[] = {"Reads the genes",      "Builds proteins",       "Makes energy",
+                              "Helps other proteins", "Works in the membrane", "Other"};
     return n[std::clamp(g, 0, 5)];
 }
 
@@ -17,16 +17,22 @@ vec3 CellSpace::groupColour(int g) { // linear light
 
 const std::vector<CellSpace::Preset> &CellSpace::presets() {
     static const std::vector<Preset> p{
-        {"A living cell", "A bacterium with only 493 genes: JCVI-syn3A. It grows and divides each 105 minutes. The cell "
-                          "is open, thus you can see its molecules at their true size."},
-        {"Before the division", "The cell has copied its DNA. Each copy goes to its own half, and the neck closes."},
-        {"The molecules come together", "The cell from its parts: first the DNA, then the machines, then the membrane. "
-                                        "In nature, this never happens: each cell comes from an older cell."},
-        {"The DNA", "Only the DNA: one ring with 543 379 letter pairs. It is 0.18 mm long, and the cell has a diameter of "
+        {"A living cell",
+         "A bacterium with only 493 genes: JCVI-syn3A. It grows and divides each 105 minutes. The cell "
+         "is open, thus you can see its molecules at their true size."},
+        {"Before the division",
+         "The cell has copied its DNA. Each copy goes to its own half, and the neck closes."},
+        {"The molecules come together",
+         "The cell from its parts: first the DNA, then the machines, then the membrane. "
+         "In nature, this never happens: each cell comes from an older cell."},
+        {"The DNA", "Only the DNA: one ring with 543 379 letter pairs. It is 0.18 mm long, and the cell has "
+                    "a diameter of "
                     "0.0004 mm."},
-        {"Hunger", "There is nearly no glucose in the water. The pumps are too slow, and the cell grows slowly."},
+        {"Hunger",
+         "There is nearly no glucose in the water. The pumps are too slow, and the cell grows slowly."},
         {"An antibiotic", "Chloramphenicol stops the ribosomes. The cell cannot build proteins any more."},
-        {"Radiation", "Fast particles break the DNA. The cell repairs it, but the copy of the DNA must wait."}};
+        {"Radiation",
+         "Fast particles break the DNA. The cell repairs it, but the copy of the DNA must wait."}};
     return p;
 }
 
@@ -100,10 +106,14 @@ void CellSpace::choose(int i) {
 void CellSpace::start() {
     if (!pictures) {
         pictures = std::make_unique<Crowd>();
-        // The arrival of each kind in the build-up, 0 to 1: the parts of the DNA are first, the membrane is last.
+        // The arrival of each kind in the build-up, 0 to 1: the parts of the DNA are first, the membrane is
+        // last.
         const vec3 nucleic(.62f, .34f, .13f);
         for (auto &p : CellCrowd::parts()) {
-            const float when = p.membrane ? .72f : p.group == 0 ? .12f : p.group == 1 ? .2f + (p.count < 600 ? 0 : .1f) : .42f;
+            const float when = p.membrane     ? .72f
+                               : p.group == 0 ? .12f
+                               : p.group == 1 ? .2f + (p.count < 600 ? 0 : .1f)
+                                              : .42f;
             kindOf.push_back(pictures->add(biomolecule(p.molecule), groupColour(p.group), nucleic, when, 260,
                                            std::max(64, p.count * 5)));
         }
@@ -122,8 +132,8 @@ void CellSpace::start() {
             ++i;
         }
         pictures->ready();
-        // The area that each membrane protein needs between the fats: look at the atoms in the outer and in the
-        // inner layer.
+        // The area that each membrane protein needs between the fats: look at the atoms in the outer and in
+        // the inner layer.
         for (auto &p : CellCrowd::parts()) {
             Mask m;
             if (p.membrane) {
@@ -138,7 +148,8 @@ void CellSpace::start() {
                             for (int x = -1; x <= 1; ++x) {
                                 int px = int(std::floor(a.pos.x / m.side + .5f)) + m.n / 2 + x,
                                     py = int(std::floor(a.pos.y / m.side + .5f)) + m.n / 2 + y;
-                                if (px >= 0 && py >= 0 && px < m.n && py < m.n) m.at[l][size_t(py) * m.n + px] = 1;
+                                if (px >= 0 && py >= 0 && px < m.n && py < m.n)
+                                    m.at[l][size_t(py) * m.n + px] = 1;
                             }
                     }
             }
@@ -179,8 +190,8 @@ CellSpace::Shot CellSpace::work(CellMoment m, bool create, double ns, uint64_t s
 }
 
 // The direction of the DNA at each node, without a sudden turn around its own axis.
-void CellSpace::frame(std::vector<CrowdNode> &out, const std::vector<vec3> &path, const std::vector<uint8_t> *has,
-                      vec3 shift) {
+void CellSpace::frame(std::vector<CrowdNode> &out, const std::vector<vec3> &path,
+                      const std::vector<uint8_t> *has, vec3 shift) {
     const int n = int(path.size());
     const size_t base = out.size();
     out.resize(base + n + 1);
@@ -194,7 +205,8 @@ void CellSpace::frame(std::vector<CrowdNode> &out, const std::vector<vec3> &path
             const vec3 old = turn * vec3(0, 0, 1);
             d /= l;
             const float c = glm::dot(old, d);
-            const glm::quat q = c < -.9999f ? glm::quat(0, 1, 0, 0) : glm::normalize(glm::quat(1 + c, glm::cross(old, d)));
+            const glm::quat q =
+                c < -.9999f ? glm::quat(0, 1, 0, 0) : glm::normalize(glm::quat(1 + c, glm::cross(old, d)));
             turn = glm::normalize(q * turn);
         }
         const bool here = !has || (*has)[i];
@@ -206,7 +218,8 @@ void CellSpace::frame(std::vector<CrowdNode> &out, const std::vector<vec3> &path
 // Marks the area of the proteins in the membrane, so that no fats are there.
 void CellSpace::place(Shot &s) {
     for (auto &f : s.full) f.assign(size_t(Crowd::fullW) * Crowd::fullH, 0);
-    const float way = float(crowd.shape.ball + crowd.shape.half) * float(k::pi); // length from pole to pole, roughly
+    const float way =
+        float(crowd.shape.ball + crowd.shape.half) * float(k::pi); // length from pole to pole, roughly
     for (auto &b : crowd.body) {
         auto &m = masks[b.kind];
         if (!m.n) continue;
@@ -255,7 +268,8 @@ void CellSpace::fill(Shot &s) {
     if (!crowd.dna[1].empty()) frame(s.nodes, crowd.dna[1], &crowd.has, vec3(0));
     CrowdMembrane skin;
     skin.ring = crowd.shape.ring;
-    // One fat molecule needs 0.55 nm^2 on average. The inner layer of a small ball is smaller than the outer one.
+    // One fat molecule needs 0.55 nm^2 on average. The inner layer of a small ball is smaller than the outer
+    // one.
     const double inside = std::pow(1 - 2 / crowd.shape.ball, 2);
     skin.outer = crowd.shape.surface / .55 * (2 - inside);
     skin.inner = crowd.shape.surface / .55 * inside;
@@ -473,7 +487,8 @@ void CellSpace::click(const View &v, vec2 m) {
         if (!group[parts[k].group]) continue;
         const auto &b = now_.bodies[i];
         const glm::quat turn(b.turn.w, b.turn.x, b.turn.y, b.turn.z);
-        const float t = test(b.pos + turn * vec3(0, 0, parts[k].inside), biomolecule(parts[k].molecule).solid);
+        const float t =
+            test(b.pos + turn * vec3(0, 0, parts[k].inside), biomolecule(parts[k].molecule).solid);
         if (t < best) best = t, id = now_.id[i];
     }
     if (dna)
@@ -513,7 +528,8 @@ void CellSpace::draw(const View &v) {
     r.contrast = 1.12f;
     r.vignette = .4f;
     if (next.bodies.empty() || !pictures) return;
-    // The cut: a plane that looks to the front side of the first view. It goes through the middle of the cell.
+    // The cut: a plane that looks to the front side of the first view. It goes through the middle of the
+    // cell.
     const vec3 front = glm::normalize(vec3(.55f, -.72f, .42f));
     const float size = float(now_.ball + now_.half) + 14;
     plane = vec4(front, cutShown > .985 ? 1e9f : float(cutShown) * size);
@@ -588,7 +604,8 @@ void CellSpace::draw(const View &v) {
     if (engine.ov.paths && trail.size() > 1)
         for (size_t i = 1; i < trail.size(); ++i) {
             const float a = float(i) / trail.size();
-            r.line(v.rel(trail[i - 1]), v.rel(trail[i]), vec4(1, .85f, .3f, a * .9f), vec4(1, .85f, .3f, a * .9f), 1.8f);
+            r.line(v.rel(trail[i - 1]), v.rel(trail[i]), vec4(1, .85f, .3f, a * .9f),
+                   vec4(1, .85f, .3f, a * .9f), 1.8f);
         }
     if (engine.ov.labels) {
         struct Name {
@@ -621,7 +638,9 @@ void CellSpace::draw(const View &v) {
                 engine.label(v, dvec3(now_.nodes[node].pos), "gene " + (g.name.empty() ? g.product : g.name),
                              ink(255, 225, 130));
         }
-        if (twinWay > 0) engine.label(v, dvec3(0, twinWay, now_.ball + 20), "second daughter cell", ink(200, 225, 255, 220));
+        if (twinWay > 0)
+            engine.label(v, dvec3(0, twinWay, now_.ball + 20), "second daughter cell",
+                         ink(200, 225, 255, 220));
     }
     if (engine.ov.radiation) tracks(v);
     r.flush();
@@ -632,7 +651,8 @@ void CellSpace::tracks(const View &v) {
     for (auto &t : rays) {
         const double age = engine.wall - t.start;
         const float light = float(std::exp(-age * 1.8));
-        const float head = float(std::min(1., age / .12)); // the particle itself is much faster than the picture
+        const float head =
+            float(std::min(1., age / .12)); // the particle itself is much faster than the picture
         const vec3 c(.45f, .75f, 1.f);
         Rng g{t.seed};
         for (int i = 0; i < 170; ++i) {
@@ -649,8 +669,13 @@ void CellSpace::tracks(const View &v) {
 void CellSpace::describe(Properties &p) {
     p.group("Conditions");
     p.number("food", "Glucose in the water", live.food,
-             {.unit = "mmol/l", .least = .001, .most = 40, .log = true, .help = "The pumps work at half speed at 0.02"});
-    p.number("temperature", "Temperature", live.temperature, {.unit = "\u00b0C", .least = 5, .most = 50, .format = "%.1f"});
+             {.unit = "mmol/l",
+              .least = .001,
+              .most = 40,
+              .log = true,
+              .help = "The pumps work at half speed at 0.02"});
+    p.number("temperature", "Temperature", live.temperature,
+             {.unit = "\u00b0C", .least = 5, .most = 50, .format = "%.1f"});
     p.number("antibiotic", "Antibiotic", live.antibiotic,
              {.unit = "\u00b5mol/l", .least = 0, .most = 100, .help = "Chloramphenicol stops the ribosomes"});
     p.toggle("radiation", "Radiation", engine.ov.radiation);
@@ -663,17 +688,21 @@ void CellSpace::describe(Properties &p) {
     static const char *ids[] = {"genes", "builders", "energyMakers", "helpers", "membraneProteins"};
     for (int i = 0; i < 5; ++i) p.toggle(ids[i], groupName(i), group[i]);
     p.toggle("elements", "Colours of the elements", elements);
-    p.number("microseconds", "Speed of the molecules", microseconds, {.unit = "\u00b5s per second", .least = 0, .most = 2.5});
+    p.number("microseconds", "Speed of the molecules", microseconds,
+             {.unit = "\u00b5s per second", .least = 0, .most = 2.5});
     p.group("Measurements");
     p.measure("energy", "Energy (ATP)", [this] { return moment.energy; }, {.unit = "mmol/l"});
     p.measure("proteins", "Proteins", [this] { return moment.protein * 1e6 / 330; });
     p.measure("ribosomes", "Ribosomes", [this] { return moment.ribosomes; }, {.format = "%.0f"});
-    p.measure("copied", "Part of the DNA that is copied", [this] { return moment.copied * 100; }, {.unit = "%"});
-    p.measure("growth", "Doubling time", [this] { return moment.rate > 0 ? std::log(2.) / moment.rate : 0; }, {.unit = "min"});
+    p.measure("copied", "Part of the DNA that is copied", [this] { return moment.copied * 100; },
+              {.unit = "%"});
+    p.measure("growth", "Doubling time", [this] { return moment.rate > 0 ? std::log(2.) / moment.rate : 0; },
+              {.unit = "min"});
     p.measure("divisions", "Divisions", [this] { return double(moment.divisions); }, {.format = "%.0f"});
     p.measure("breaks", "Breaks in the DNA", [this] { return moment.breaks; });
     p.measure("volume", "Volume", [this] { return moment.volume * 1e-9; }, {.unit = "\u00b5m\u00b3"});
-    p.measure("diffusion", "Diffusion of small proteins", [this] { return measured; }, {.unit = "\u00b5m\u00b2/s"});
+    p.measure("diffusion", "Diffusion of small proteins", [this] { return measured; },
+              {.unit = "\u00b5m\u00b2/s"});
     p.action("buildUp", "Let the molecules come together", [this] {
         build = 0;
         building = true;

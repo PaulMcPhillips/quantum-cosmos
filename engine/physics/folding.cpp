@@ -11,14 +11,22 @@ using glm::vec2;
 // ---------------------------------------------------------------- folding
 const std::vector<FoldProtein> &foldProteins() {
     static const std::vector<FoldProtein> p{
-        {"protein_g", "Protein G", "56 amino acids. One helix lies on a sheet of four strands. Bacteria use it to hold "
-                                   "antibodies.", 87, .98},
-        {"ubiquitin", "Ubiquitin", "76 amino acids. All animals, plants and fungi have it. It marks proteins that the "
-                                   "cell must break down.", 95, 1.02},
-        {"myoglobin", "Myoglobin", "151 amino acids in eight helices. It stores oxygen in muscles. It was the first "
-                                   "protein with a known structure (Kendrew 1958).", 80, .905},
-        {"gfp", "Green fluorescent protein", "225 amino acids. Eleven strands make a barrel. When it is folded, it "
-                                             "makes green light.", 78, 1.02}};
+        {"protein_g", "Protein G",
+         "56 amino acids. One helix lies on a sheet of four strands. Bacteria use it to hold "
+         "antibodies.",
+         87, .98},
+        {"ubiquitin", "Ubiquitin",
+         "76 amino acids. All animals, plants and fungi have it. It marks proteins that the "
+         "cell must break down.",
+         95, 1.02},
+        {"myoglobin", "Myoglobin",
+         "151 amino acids in eight helices. It stores oxygen in muscles. It was the first "
+         "protein with a known structure (Kendrew 1958).",
+         80, .905},
+        {"gfp", "Green fluorescent protein",
+         "225 amino acids. Eleven strands make a barrel. When it is folded, it "
+         "makes green light.",
+         78, 1.02}};
     return p;
 }
 
@@ -35,7 +43,8 @@ glm::mat3 Folding::frame(const std::vector<vec3> &x, int i, int n) const {
     s -= t * glm::dot(s, t);
     l = glm::length(s);
     // A straight piece has no outer side. Take any direction that is not parallel to the chain.
-    s = l > 1e-5f ? s / l : glm::normalize(glm::cross(t, std::abs(t.x) < .8f ? vec3(1, 0, 0) : vec3(0, 1, 0)));
+    s = l > 1e-5f ? s / l
+                  : glm::normalize(glm::cross(t, std::abs(t.x) < .8f ? vec3(1, 0, 0) : vec3(0, 1, 0)));
     return glm::mat3(t, s, glm::cross(t, s));
 }
 
@@ -57,8 +66,8 @@ void Folding::make(int protein) {
             }
     }
     const int n = size();
-    // Two amino acids touch if two of their atoms are nearer than 0.45 nm. Neighbours in the chain do not count:
-    // the angles already hold them.
+    // Two amino acids touch if two of their atoms are nearer than 0.45 nm. Neighbours in the chain do not
+    // count: the angles already hold them.
     touch.assign(size_t(n) * n, 0);
     for (int i = 0; i < n; ++i)
         for (int j = i; j < n; ++j) {
@@ -91,8 +100,8 @@ void Folding::make(int protein) {
         const float l = glm::length(a) * glm::length(b);
         twist[i] = vec2(glm::dot(a, b), glm::length(kj) * glm::dot(ij, b)) / l;
     }
-    // The atoms, in the frame of their amino acid. Atoms without a ball (for example the red heme of myoglobin)
-    // follow the nearest ball.
+    // The atoms, in the frame of their amino acid. Atoms without a ball (for example the red heme of
+    // myoglobin) follow the nearest ball.
     atomIn.resize(mol->atoms.size());
     atomBall.assign(mol->atoms.size(), -1);
     for (int i = 0; i < n; ++i) {
@@ -138,8 +147,8 @@ void Folding::unfold(uint64_t seed) {
     native();
     Rng g{hash64(seed * 77 + 5)};
     const int n = size();
-    // Build the chain ball by ball with the correct lengths and angles, but with random turns. A place that is too
-    // near to an older ball is not allowed.
+    // Build the chain ball by ball with the correct lengths and angles, but with random turns. A place that
+    // is too near to an older ball is not allowed.
     s.x[0] = vec3(0);
     if (n > 1) s.x[1] = vec3(bond[0], 0, 0);
     for (int i = 2; i < n; ++i) {
@@ -219,7 +228,7 @@ void Folding::forces() {
         const vec3 a = x[i] - x[i + 1], b = x[i + 2] - x[i + 1];
         const float la = std::max(glm::length(a), 1e-6f), lb = std::max(glm::length(b), 1e-6f),
                     // In a straight piece, the force would be infinite. The limit is 8 degrees.
-                    c = std::clamp(glm::dot(a, b) / (la * lb), -.99f, .99f);
+            c = std::clamp(glm::dot(a, b) / (la * lb), -.99f, .99f);
         const float u = std::acos(c) - bend[i], w = 2 * 20 * u / std::sqrt(1 - c * c);
         const vec3 fa = (b / lb - a / la * c) * (w / la), fb = (a / la - b / lb * c) * (w / lb);
         f[i] += fa;
@@ -227,13 +236,16 @@ void Folding::forces() {
         f[i + 1] -= fa + fb;
         e += 20 * u * u;
     }
-    for (int i = 0; i + 3 < n; ++i) { // turns: E = (1 - cos t) + 0.5 (1 - cos 3t), t = difference to the native turn
+    for (int i = 0; i + 3 < n;
+         ++i) { // turns: E = (1 - cos t) + 0.5 (1 - cos 3t), t = difference to the native turn
         const vec3 ij = x[i] - x[i + 1], kj = x[i + 2] - x[i + 1], kl = x[i + 2] - x[i + 3];
         const vec3 a = glm::cross(ij, kj), b = glm::cross(kj, kl);
         const float aa = glm::dot(a, a), bb = glm::dot(b, b), kk = glm::dot(kj, kj);
         if (aa < 1.5e-4f || bb < 1.5e-4f) continue; // a straight piece has no turn
-        const float lk = std::sqrt(kk), l = 1 / std::sqrt(aa * bb), c = glm::dot(a, b) * l, si = lk * glm::dot(ij, b) * l;
-        const float sd = si * twist[i].x - c * twist[i].y, cd = c * twist[i].x + si * twist[i].y; // sin t, cos t
+        const float lk = std::sqrt(kk), l = 1 / std::sqrt(aa * bb), c = glm::dot(a, b) * l,
+                    si = lk * glm::dot(ij, b) * l;
+        const float sd = si * twist[i].x - c * twist[i].y,
+                    cd = c * twist[i].x + si * twist[i].y; // sin t, cos t
         const float dv = sd + 1.5f * (3 * sd - 4 * sd * sd * sd);
         e += 1 - cd + .5f * (1 - (4 * cd * cd * cd - 3 * cd));
         const vec3 fi = a * (-dv * lk / aa), fl = b * (dv * lk / bb);
@@ -243,7 +255,8 @@ void Folding::forces() {
         f[i + 2] -= fl + sv;
         f[i + 3] += fl;
     }
-    for (auto &c : contacts) { // E = 5 (r0/r)^12 - 6 (r0/r)^10: a well with the depth 1 at the native distance
+    for (auto &c :
+         contacts) { // E = 5 (r0/r)^12 - 6 (r0/r)^10: a well with the depth 1 at the native distance
         if (c.j >= n) continue;
         const vec3 d = x[c.i] - x[c.j];
         const float q = 1 / glm::dot(d, d), t = std::min(c.length2 * q, 4.f), t2 = t * t, t5 = t2 * t2 * t;
@@ -264,8 +277,8 @@ void Folding::forces() {
         e += t6;
     }
     if (chainGrows) {
-        // The ribosome holds the end of the chain. It moves the last amino acid to the exit (the origin) until the
-        // next one arrives.
+        // The ribosome holds the end of the chain. It moves the last amino acid to the exit (the origin)
+        // until the next one arrives.
         const bool held = n < size();
         if (held) {
             const float phase = std::clamp(float((s.time - (n - 1) * pace) / pace), 0.f, 1.f);
@@ -293,8 +306,9 @@ static const std::vector<float> &normalTable() {
     return t;
 }
 
-// Moves the chain ("Langevin dynamics"): the forces, the friction of the water, and random pushes of the water
-// molecules. The order of the parts of a step (BAOAB, Leimkuhler and Matthews 2013) keeps the temperature exact.
+// Moves the chain ("Langevin dynamics"): the forces, the friction of the water, and random pushes of the
+// water molecules. The order of the parts of a step (BAOAB, Leimkuhler and Matthews 2013) keeps the
+// temperature exact.
 void Folding::step(int count) {
     auto &table = normalTable();
     const float h = float(dt), friction = .25f, c1 = std::exp(-friction * h),
@@ -314,7 +328,8 @@ void Folding::step(int count) {
         for (int i = 0; i < n; ++i) s.v[i] += force[i] * (h * .5f);
         ++s.steps;
         s.time += dt;
-        if (!chainGrows && s.steps % 64 == 0) { // the picture follows the chain: its middle stays at the origin
+        if (!chainGrows &&
+            s.steps % 64 == 0) { // the picture follows the chain: its middle stays at the origin
             vec3 mid(0);
             for (int i = 0; i < n; ++i) mid += s.x[i] / float(n);
             for (int i = 0; i < n; ++i) s.x[i] -= mid, listed[i] -= mid;
@@ -383,14 +398,14 @@ double Folding::distance() const {
     return std::sqrt(std::max(0., (sum - 2 * value) / n));
 }
 
-// Finds helices and strands from the distances of the balls: in a helix the chain rises 0.15 nm for each amino
-// acid, in a strand 0.33 nm.
+// Finds helices and strands from the distances of the balls: in a helix the chain rises 0.15 nm for each
+// amino acid, in a strand 0.33 nm.
 std::vector<Folding::Shape> Folding::shapes() const {
     const int n = s.grown;
     std::vector<Shape> out(size(), Coil);
     auto d = [&](int i, int k) { return glm::distance(s.x[i], s.x[i + k]); };
-    // One turn of the chain is not a helix. Thus two pieces of five amino acids, one after the other, must have
-    // the correct lengths.
+    // One turn of the chain is not a helix. Thus two pieces of five amino acids, one after the other, must
+    // have the correct lengths.
     auto coil = [&](int i) { return std::abs(d(i, 3) - .52f) < .08f && std::abs(d(i, 4) - .62f) < .09f; };
     for (int i = 0; i + 5 < n; ++i)
         if (coil(i) && coil(i + 1))
@@ -432,17 +447,27 @@ void Folding::sides(std::vector<vec3> &out) const {
 // ---------------------------------------------------------------- self-assembly
 const std::vector<KitInfo> &kits() {
     static const std::vector<KitInfo> k{
-        {"haemoglobin", "Haemoglobin", "Four proteins join. The result carries oxygen in the blood. Each one holds a "
-                                       "ring with one iron atom.", 1},
-        {"nucleosome", "Nucleosome", "Eight proteins (histones) and 147 letter pairs of DNA. The DNA of humans is 2 m "
-                                     "long in each cell. It fits into the cell because it winds around 30 million "
-                                     "of these.", 1},
-        {"atp_synthase", "ATP synthase", "A motor with 22 proteins. Protons flow through the ring and turn it. Each "
-                                         "turn makes three ATP molecules.", 1},
-        {"ribosome", "Ribosome", "The machine that makes all proteins: three RNA chains, 50 proteins, a message and a "
-                                 "tRNA. It has 142 000 atoms without hydrogen.", 1},
-        {"virus", "Virus shell", "60 equal proteins make a closed shell around the RNA: the satellite tobacco mosaic "
-                                 "virus. It is one of the smallest viruses (17 nm).", 60}};
+        {"haemoglobin", "Haemoglobin",
+         "Four proteins join. The result carries oxygen in the blood. Each one holds a "
+         "ring with one iron atom.",
+         1},
+        {"nucleosome", "Nucleosome",
+         "Eight proteins (histones) and 147 letter pairs of DNA. The DNA of humans is 2 m "
+         "long in each cell. It fits into the cell because it winds around 30 million "
+         "of these.",
+         1},
+        {"atp_synthase", "ATP synthase",
+         "A motor with 22 proteins. Protons flow through the ring and turn it. Each "
+         "turn makes three ATP molecules.",
+         1},
+        {"ribosome", "Ribosome",
+         "The machine that makes all proteins: three RNA chains, 50 proteins, a message and a "
+         "tRNA. It has 142 000 atoms without hydrogen.",
+         1},
+        {"virus", "Virus shell",
+         "60 equal proteins make a closed shell around the RNA: the satellite tobacco mosaic "
+         "virus. It is one of the smallest viruses (17 nm).",
+         60}};
     return k;
 }
 
@@ -456,8 +481,8 @@ void Assembly::make(int number) {
     bonds.clear();
     size.clear();
     equal = info.copies > 1;
-    // ---- Cut the molecule into parts. The two strands of DNA are one part. Small molecules, for example a heme,
-    // belong to the chain that has the nearest atom.
+    // ---- Cut the molecule into parts. The two strands of DNA are one part. Small molecules, for example a
+    // heme, belong to the chain that has the nearest atom.
     std::vector<int> partOf(m.chains.size(), -1);
     int parts = 0, dna = -1;
     for (size_t c = 0; c < m.chains.size(); ++c) {
@@ -565,14 +590,17 @@ void Assembly::make(int number) {
             int(turns.size()),
             [&](int a, int e) {
                 for (int i = std::max(1, a); i < e; ++i)
-                    if (glm::distance(turns[i] * mid[0], mid[0]) < 9) n[i] = touching(cloud[0], cloud[0], turns[i]);
+                    if (glm::distance(turns[i] * mid[0], mid[0]) < 9)
+                        n[i] = touching(cloud[0], cloud[0], turns[i]);
             },
             4);
         shell = glm::length(mid[0]);
         outward = mid[0] / shell;
         for (size_t i = 1; i < turns.size(); ++i)
-            if (n[i] >= 12) bonds.push_back({0, int(i), home[i].pos - mid[0], home[i].turn, strength(n[i]), 0});
-        // Some spare proteins. The last hole of the shell closes slowly if there is only one protein left for it.
+            if (n[i] >= 12)
+                bonds.push_back({0, int(i), home[i].pos - mid[0], home[i].turn, strength(n[i]), 0});
+        // Some spare proteins. The last hole of the shell closes slowly if there is only one protein left for
+        // it.
         Rng g{77};
         for (int i = 0; i < 14; ++i) {
             home.push_back({vec3(g.direction()) * (shell + 6.5f), glm::quat(vec3(g.direction()) * 2.f)});
@@ -726,8 +754,8 @@ void Assembly::step(int count) {
             return f;
         };
         if (equal) {
-            // Each type of bond is two times in the list: from a to b and from b to a. Thus one test for each pair
-            // is sufficient.
+            // Each type of bond is two times in the list: from a to b and from b to a. Thus one test for each
+            // pair is sufficient.
             const int types = int(bonds.size());
 
             struct Held {
@@ -737,8 +765,8 @@ void Assembly::step(int count) {
 
             std::vector<Held> held(size_t(n) * types);
             for (int i = 0; i < n; ++i) {
-                // The inner side of the protein has a positive charge, and the RNA has a negative charge. Thus the
-                // RNA pulls each protein to a ball around it, with the correct side to the outside.
+                // The inner side of the protein has a positive charge, and the RNA has a negative charge.
+                // Thus the RNA pulls each protein to a ball around it, with the correct side to the outside.
                 const vec3 p = s.part[i].pos, out = s.part[i].turn * outward;
                 const float l = std::max(.1f, glm::length(p));
                 const vec3 up = p / l, turn = glm::cross(out, up);
@@ -819,7 +847,8 @@ void Assembly::step(int count) {
         for (int i = 0, m = int(s.rna.size()); i < m; ++i) {
             const uint64_t u = hash64(s.steps * 0xD1B54A32D192ED03ull + i);
             vec3 &p = s.rna[i];
-            p += vec3(table[u & 65535], table[u >> 16 & 65535], table[u >> 32 & 65535]) * (.05f * std::sqrt(warm));
+            p += vec3(table[u & 65535], table[u >> 16 & 65535], table[u >> 32 & 65535]) *
+                 (.05f * std::sqrt(warm));
             const float l = glm::length(p), most = shell - 2.f;
             if (l > most) p *= most / l;
             if (i) {
@@ -852,7 +881,8 @@ double Assembly::built() const {
                 const vec3 want = s.part[i].pos + s.part[i].turn * k.place;
                 for (int j = 0; j < n; ++j) {
                     vec3 d, w;
-                    if (i != j && glm::distance(want, s.part[j].pos) < 2) best = std::max(best, fit(s.part[i], s.part[j], k, d, w));
+                    if (i != j && glm::distance(want, s.part[j].pos) < 2)
+                        best = std::max(best, fit(s.part[i], s.part[j], k, d, w));
                 }
                 sum += best > .45f;
             }
@@ -876,7 +906,9 @@ std::vector<std::vector<int>> Assembly::group() const {
         for (int i = 0; i < n; ++i)
             for (int j = 0; j < n; ++j)
                 for (auto &k : bonds)
-                    if (i != j && glm::distance(s.part[i].pos, s.part[j].pos) < longest + 2 && fit(s.part[i], s.part[j], k, d, w) > .45f) root[top(i)] = top(j);
+                    if (i != j && glm::distance(s.part[i].pos, s.part[j].pos) < longest + 2 &&
+                        fit(s.part[i], s.part[j], k, d, w) > .45f)
+                        root[top(i)] = top(j);
     } else
         for (auto &k : bonds)
             if (fit(s.part[k.a], s.part[k.b], k, d, w) > .45f) root[top(k.a)] = top(k.b);

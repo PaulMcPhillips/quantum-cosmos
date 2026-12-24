@@ -4,25 +4,43 @@
 namespace qc {
 const std::vector<ProteinSpace::Preset> &ProteinSpace::presets() {
     static const std::vector<Preset> p{
-        {"A chain folds into a protein", "Protein G. A chain of 56 amino acids moves because of heat. It finds its shape by "
-                                         "itself: one helix on a sheet of four strands. The order of the amino acids "
-                                         "decides the shape.", 0, -1, false},
-        {"A ribosome makes a protein", "The ribosome reads a message and adds one amino acid after the other. The chain "
-                                       "comes out of a tunnel and folds outside. The machine is cut open.", 1, -1, true},
-        {"The store for oxygen", "Myoglobin: 151 amino acids make eight helices around a ring with iron. The ring holds "
-                                 "one oxygen molecule. Muscles are red because of it.", 2, -1, false},
-        {"A protein that glows", "The green fluorescent protein of a jellyfish. Its strands make a barrel. Only the "
-                                 "complete barrel makes light.", 3, -1, false},
-        {"Four proteins carry oxygen", "Haemoglobin: two pairs of proteins find each other in the water. One red blood "
-                                       "cell has 270 million of these machines.", -1, 0, false},
-        {"DNA winds around proteins", "The nucleosome: eight proteins hold 147 letter pairs of DNA. Thus 2 m of DNA fit "
-                                      "into a cell nucleus of 0.006 mm.", -1, 1, false},
-        {"A motor builds itself", "ATP synthase: the ring turns in the membrane, and the head makes ATP, the energy "
-                                  "for nearly all work of a cell.", -1, 2, false},
-        {"A ribosome builds itself", "50 proteins and three RNA chains make the machine that builds all proteins. Its "
-                                     "complete structure needed 40 years of research.", -1, 3, false},
-        {"A virus builds itself", "60 equal proteins close to a shell. There is no plan and no builder: the shape of "
-                                  "the protein is sufficient.", -1, 4, false}};
+        {"A chain folds into a protein",
+         "Protein G. A chain of 56 amino acids moves because of heat. It finds its shape by "
+         "itself: one helix on a sheet of four strands. The order of the amino acids "
+         "decides the shape.",
+         0, -1, false},
+        {"A ribosome makes a protein",
+         "The ribosome reads a message and adds one amino acid after the other. The chain "
+         "comes out of a tunnel and folds outside. The machine is cut open.",
+         1, -1, true},
+        {"The store for oxygen",
+         "Myoglobin: 151 amino acids make eight helices around a ring with iron. The ring holds "
+         "one oxygen molecule. Muscles are red because of it.",
+         2, -1, false},
+        {"A protein that glows",
+         "The green fluorescent protein of a jellyfish. Its strands make a barrel. Only the "
+         "complete barrel makes light.",
+         3, -1, false},
+        {"Four proteins carry oxygen",
+         "Haemoglobin: two pairs of proteins find each other in the water. One red blood "
+         "cell has 270 million of these machines.",
+         -1, 0, false},
+        {"DNA winds around proteins",
+         "The nucleosome: eight proteins hold 147 letter pairs of DNA. Thus 2 m of DNA fit "
+         "into a cell nucleus of 0.006 mm.",
+         -1, 1, false},
+        {"A motor builds itself",
+         "ATP synthase: the ring turns in the membrane, and the head makes ATP, the energy "
+         "for nearly all work of a cell.",
+         -1, 2, false},
+        {"A ribosome builds itself",
+         "50 proteins and three RNA chains make the machine that builds all proteins. Its "
+         "complete structure needed 40 years of research.",
+         -1, 3, false},
+        {"A virus builds itself",
+         "60 equal proteins close to a shell. There is no plan and no builder: the shape of "
+         "the protein is sufficient.",
+         -1, 4, false}};
     return p;
 }
 
@@ -64,8 +82,8 @@ void ProteinSpace::choose(int i) {
 // A colour for each part. Neighbours in the list have very different colours.
 static vec3 partColour(int i, bool nucleic) {
     if (nucleic) return i % 2 ? vec3(.62f, .33f, .10f) : vec3(.72f, .46f, .14f);
-    static const uint32_t table[] = {0x4e8fc7, 0xe0605e, 0x4fb286, 0xe8b04a, 0x8f7ad6, 0x4cc3cf, 0xd977a8, 0x9bbf5a, 0xe28a4d,
-                                     0x6f86e0, 0x5aa79b, 0xc98bd9};
+    static const uint32_t table[] = {0x4e8fc7, 0xe0605e, 0x4fb286, 0xe8b04a, 0x8f7ad6, 0x4cc3cf,
+                                     0xd977a8, 0x9bbf5a, 0xe28a4d, 0x6f86e0, 0x5aa79b, 0xc98bd9};
     const uint32_t c = table[i % 12];
     const vec3 s = vec3(c >> 16, c >> 8 & 255, c & 255) / 255.f;
     return glm::pow(s, vec3(2.2f)) * .85f; // the table has screen colours, the renderer needs linear light
@@ -104,23 +122,27 @@ void ProteinSpace::start() {
                     auto &b = m.residues[q];
                     for (uint32_t i = a.first; i < a.first + a.count; ++i)
                         for (uint32_t j = std::max(b.first, i + 1); j < b.first + b.count; ++j) {
-                            const float most = m.atoms[i].element == 16 || m.atoms[j].element == 16 ? .22f : .19f;
-                            if (glm::distance(m.atoms[i].pos, m.atoms[j].pos) < most) bonds.push_back({int(i), int(j)});
+                            const float most =
+                                m.atoms[i].element == 16 || m.atoms[j].element == 16 ? .22f : .19f;
+                            if (glm::distance(m.atoms[i].pos, m.atoms[j].pos) < most)
+                                bonds.push_back({int(i), int(j)});
                         }
                 }
             }
         }
         if (p.grows) {
             fold.grow(seed);
-            // The tunnel of the ribosome: from the place where the amino acids join to the outer side. The proteins
-            // L22, L23, L24 and L29 stand around its exit.
+            // The tunnel of the ribosome: from the place where the amino acids join to the outer side. The
+            // proteins L22, L23, L24 and L29 stand around its exit.
             auto &m = biomolecule("ribosome");
             vec3 inside(0), outside(0);
             int ni = 0, no = 0;
             for (auto &c : m.chains) {
                 const bool peptide = c.name == "nascent peptide",
-                           gate = c.name.find("L22") != std::string::npos || c.name.find("L23") != std::string::npos ||
-                                  c.name.find("L24") != std::string::npos || c.name.find("L29") != std::string::npos;
+                           gate = c.name.find("L22") != std::string::npos ||
+                                  c.name.find("L23") != std::string::npos ||
+                                  c.name.find("L24") != std::string::npos ||
+                                  c.name.find("L29") != std::string::npos;
                 if (!peptide && !gate) continue;
                 for (uint32_t r = c.first; r < c.first + c.count; ++r)
                     for (int k = 0; k < m.residues[r].count; ++k) {
@@ -157,11 +179,13 @@ void ProteinSpace::start() {
         kit.make(p.kit);
         if (kit.equal) // the same protein with five colours, thus you can see the single parts
             for (int i = 0; i < 5; ++i)
-                kindOf.push_back(crowd->add(kit.kinds[0], partColour(i, false), {.72f, .46f, .14f}, 0, 0, 200));
+                kindOf.push_back(
+                    crowd->add(kit.kinds[0], partColour(i, false), {.72f, .46f, .14f}, 0, 0, 200));
         else
             for (size_t i = 0; i < kit.kinds.size(); ++i) {
                 const bool nucleic = kit.kinds[i].chains[0].kind != BioProtein;
-                kindOf.push_back(crowd->add(kit.kinds[i], partColour(int(i), nucleic), partColour(int(i), true), 0, 0, 8));
+                kindOf.push_back(
+                    crowd->add(kit.kinds[i], partColour(int(i), nucleic), partColour(int(i), true), 0, 0, 8));
             }
         crowd->ready();
         kit.scatter(seed);
@@ -242,8 +266,8 @@ void ProteinSpace::draw(const View &v) {
         for (int i = 0; i < 26; ++i) {
             const double f = std::fmod(engine.wall * .9 + i * .381966, 1.);
             const double R = folding() ? 5 : 14;
-            const dvec3 q(std::cos(i * 2.4) * R * std::sqrt(i / 26.), std::sin(i * 2.4) * R * std::sqrt(i / 26.),
-                          (1 - 2 * f) * R * 1.4);
+            const dvec3 q(std::cos(i * 2.4) * R * std::sqrt(i / 26.),
+                          std::sin(i * 2.4) * R * std::sqrt(i / 26.), (1 - 2 * f) * R * 1.4);
             r.line(v.rel(q), v.rel(q + dvec3(0, 0, R * .3)), {.45f, .25f, 1, 0}, {.6f, .4f, 1, .8f}, 2);
         }
     r.flush();
@@ -256,7 +280,11 @@ void ProteinSpace::drawChain(const View &v) {
     // The colour shows the place in the chain: blue is the start, red is the end.
     auto rainbow = [&](int i) {
         const float t = float(i) / std::max(1, fold.size() - 1);
-        const vec3 c[] = {{.05f, .16f, .75f}, {.03f, .52f, .62f}, {.10f, .60f, .16f}, {.85f, .60f, .05f}, {.80f, .08f, .06f}};
+        const vec3 c[] = {{.05f, .16f, .75f},
+                          {.03f, .52f, .62f},
+                          {.10f, .60f, .16f},
+                          {.85f, .60f, .05f},
+                          {.80f, .08f, .06f}};
         const float x = t * 3.999f;
         const int k = int(x);
         return c[k] + (c[k + 1] - c[k]) * (x - k);
@@ -270,7 +298,9 @@ void ProteinSpace::drawChain(const View &v) {
         std::vector<Ribbon::Node> node(n);
         for (int i = 0; i < n; ++i) {
             node[i] = {fold.s.x[i], side[i], int(shape[i]), rainbow(i), 0};
-            if (shine > 0) node[i].colour = glm::mix(node[i].colour, vec3(.05f, .62f, .16f), shine), node[i].glow = .22f * shine;
+            if (shine > 0)
+                node[i].colour = glm::mix(node[i].colour, vec3(.05f, .62f, .16f), shine),
+                node[i].glow = .22f * shine;
         }
         ribbon->add(node, v, drawn);
         ribbon->draw();
@@ -278,36 +308,49 @@ void ProteinSpace::drawChain(const View &v) {
     if (style == 3)
         for (int i = 0; i < n; ++i) {
             r.spheres.push_back({v.rel(fold.s.x[i]), .19f, vec4(rainbow(i), 1)});
-            if (i) r.cylinders.push_back({v.rel(fold.s.x[i - 1]), .06f, v.rel(fold.s.x[i]), 0, vec4(rainbow(i - 1), 1), vec4(rainbow(i), 1)});
+            if (i)
+                r.cylinders.push_back({v.rel(fold.s.x[i - 1]), .06f, v.rel(fold.s.x[i]), 0,
+                                       vec4(rainbow(i - 1), 1), vec4(rainbow(i), 1)});
         }
     // The atoms. Near the camera, they also appear in the ribbon view.
     std::vector<vec3> at;
     const bool helpers = style == 0;
     fold.atoms(at);
     auto colour = [&](int e, vec3 carbon) -> vec3 {
-        return e == 6 ? carbon : e == 7 ? vec3(.10f, .2f, .85f) : e == 8 ? vec3(.8f, .06f, .05f)
-             : e == 16 ? vec3(.9f, .72f, .06f) : e == 26 ? vec3(.85f, .30f, .05f) : vec3(.5f, .4f, .6f);
+        return e == 6    ? carbon
+               : e == 7  ? vec3(.10f, .2f, .85f)
+               : e == 8  ? vec3(.8f, .06f, .05f)
+               : e == 16 ? vec3(.9f, .72f, .06f)
+               : e == 26 ? vec3(.85f, .30f, .05f)
+                         : vec3(.5f, .4f, .6f);
     };
     std::vector<int> ball(m.atoms.size(), 0); // place of the amino acid in the chain, for the colour
     for (int i = 0; i < fold.size(); ++i)
-        for (int k = 0; k < m.residues[fold.residue[i]].count; ++k) ball[m.residues[fold.residue[i]].first + k] = i;
+        for (int k = 0; k < m.residues[fold.residue[i]].count; ++k)
+            ball[m.residues[fold.residue[i]].first + k] = i;
     if (style != 3) {
         std::vector<uint8_t> shown(m.atoms.size(), 0);
         for (auto &q : m.residues) {
-            const bool own = m.chains[q.chain].kind == BioProtein, special = !own || &q - m.residues.data() == light;
-            if (helpers && !special) continue; // the ribbon shows the chain. Only the ring with iron needs atoms
+            const bool own = m.chains[q.chain].kind == BioProtein,
+                       special = !own || &q - m.residues.data() == light;
+            if (helpers && !special)
+                continue; // the ribbon shows the chain. Only the ring with iron needs atoms
             if (!own && (q.count < 2 || m.chains[q.chain].name.find("FATE ION") != std::string::npos))
                 continue; // salt from the water of the crystal
             for (uint32_t i = q.first; i < q.first + q.count; ++i) {
                 if (std::isnan(at[i].x)) continue;
                 shown[i] = 1;
                 const int e = m.atoms[i].element;
-                const vec3 carbon = own ? glm::mix(vec3(.42f), rainbow(ball[i]), .75f) : vec3(.75f, .12f, .06f);
+                const vec3 carbon =
+                    own ? glm::mix(vec3(.42f), rainbow(ball[i]), .75f) : vec3(.75f, .12f, .06f);
                 const bool glows = &q - m.residues.data() == light;
                 vec3 c = colour(e, carbon);
                 if (glows) c = glm::mix(c, green, shine);
-                r.spheres.push_back({v.rel(at[i]), style == 2 ? vdwRadius(e) : special ? .075f : .045f, vec4(c, 1),
-                                     glows ? 2.6f * shine : 0});
+                r.spheres.push_back({v.rel(at[i]),
+                                     style == 2 ? vdwRadius(e)
+                                     : special  ? .075f
+                                                : .045f,
+                                     vec4(c, 1), glows ? 2.6f * shine : 0});
             }
         }
         if (style != 2)
@@ -315,9 +358,10 @@ void ProteinSpace::drawChain(const View &v) {
                 if (!shown[b.x] || !shown[b.y] || glm::distance(at[b.x], at[b.y]) > .4f) continue;
                 const bool own = m.chains[0].count && ball[b.x] >= 0;
                 (void)own;
-                r.cylinders.push_back({v.rel(at[b.x]), .022f, v.rel(at[b.y]), 0,
-                                       vec4(colour(m.atoms[b.x].element, glm::mix(vec3(.42f), rainbow(ball[b.x]), .75f)), 1),
-                                       vec4(colour(m.atoms[b.y].element, glm::mix(vec3(.42f), rainbow(ball[b.y]), .75f)), 1)});
+                r.cylinders.push_back(
+                    {v.rel(at[b.x]), .022f, v.rel(at[b.y]), 0,
+                     vec4(colour(m.atoms[b.x].element, glm::mix(vec3(.42f), rainbow(ball[b.x]), .75f)), 1),
+                     vec4(colour(m.atoms[b.y].element, glm::mix(vec3(.42f), rainbow(ball[b.y]), .75f)), 1)});
             }
     }
     if (shine > 0) { // the light around the barrel
@@ -332,7 +376,8 @@ void ProteinSpace::drawChain(const View &v) {
             if (c.j >= n) continue;
             const vec3 d = fold.s.x[c.i] - fold.s.x[c.j];
             if (glm::dot(d, d) > 1.44f * c.length2) continue;
-            r.line(v.rel(fold.s.x[c.i]), v.rel(fold.s.x[c.j]), {1, .85f, .35f, .5f}, {1, .85f, .35f, .5f}, 1.4f);
+            r.line(v.rel(fold.s.x[c.i]), v.rel(fold.s.x[c.j]), {1, .85f, .35f, .5f}, {1, .85f, .35f, .5f},
+                   1.4f);
         }
     if (fold.chainGrows && n < fold.size()) {
         // The part of the chain that is still in the tunnel: about 30 amino acids
@@ -342,7 +387,8 @@ void ProteinSpace::drawChain(const View &v) {
             const float f = float(k + 1) / 30;
             const vec3 q = tunnel * f + vec3(0, std::sin(f * 21.f), std::cos(f * 21.f)) * .16f;
             r.spheres.push_back({v.rel(q), .19f, vec4(rainbow(n + k), 1), .25f});
-            r.cylinders.push_back({v.rel(before), .06f, v.rel(q), .2f, vec4(rainbow(n + k), 1), vec4(rainbow(n + k), 1)});
+            r.cylinders.push_back(
+                {v.rel(before), .06f, v.rel(q), .2f, vec4(rainbow(n + k), 1), vec4(rainbow(n + k), 1)});
             before = q;
         }
     }
@@ -353,13 +399,16 @@ void ProteinSpace::drawChain(const View &v) {
         if (cam.dist < 4)
             for (int i = 1; i + 1 < n; ++i)
                 if (glm::distance(v.eye, dvec3(fold.s.x[i])) < 3.2)
-                    engine.label(v, fold.s.x[i], std::string(aminoName(m.residues[fold.residue[i]].letter)) + " " + std::to_string(i + 1),
+                    engine.label(v, fold.s.x[i],
+                                 std::string(aminoName(m.residues[fold.residue[i]].letter)) + " " +
+                                     std::to_string(i + 1),
                                  ink(220, 230, 245, 190));
     }
 }
 
 void ProteinSpace::drawRibosome(const View &v) {
-    std::vector<CrowdBody> b{{ribosomePos, uint32_t(kindOf[0]), vec4(ribosomeTurn.x, ribosomeTurn.y, ribosomeTurn.z, ribosomeTurn.w)}};
+    std::vector<CrowdBody> b{{ribosomePos, uint32_t(kindOf[0]),
+                              vec4(ribosomeTurn.x, ribosomeTurn.y, ribosomeTurn.z, ribosomeTurn.w)}};
     crowd->bodies(b);
     CrowdLook look;
     // The plane goes through the tunnel and faces the camera.
@@ -412,9 +461,14 @@ void ProteinSpace::drawKit(const View &v) {
 void ProteinSpace::describe(Properties &p) {
     p.group("Conditions");
     p.number("temperature", "Temperature", celsius,
-             {.unit = "\u00b0C", .least = 0, .most = 140, .help = "Above the melting point, the protein loses its shape", .format = "%.1f"});
+             {.unit = "\u00b0C",
+              .least = 0,
+              .most = 140,
+              .help = "Above the melting point, the protein loses its shape",
+              .format = "%.1f"});
     if (!folding())
-        p.number("bonds", "Strength of the bonds", glue, {.least = 0, .most = 2, .help = "0: the machine falls apart", .format = "%.2f"});
+        p.number("bonds", "Strength of the bonds", glue,
+                 {.least = 0, .most = 2, .help = "0: the machine falls apart", .format = "%.2f"});
     p.group("Picture");
     if (folding()) {
         p.choice("style", "Style", style, {"Ribbon", "Ribbon and atoms", "All atoms", "Amino acids"});
@@ -423,20 +477,29 @@ void ProteinSpace::describe(Properties &p) {
     }
     p.group("Measurements");
     if (folding()) {
-        p.fact("protein", "Protein", [this] { return std::string(foldProteins()[presets()[preset].protein].name); });
+        p.fact("protein", "Protein",
+               [this] { return std::string(foldProteins()[presets()[preset].protein].name); });
         p.measure("length", "Amino acids", [this] { return double(fold.s.grown); }, {.format = "%.0f"});
-        p.measure("folded", "Contacts that exist", [this] { return built * 100; }, {.unit = "%", .format = "%.0f"});
-        p.measure("distance", "Distance from the real structure", [this] { return rmsd; }, {.unit = "nm", .format = "%.2f"});
-        p.measure("size", "Radius of the chain", [this] { return fold.spread(); }, {.unit = "nm", .format = "%.2f"});
-        p.measure("energy", "Energy", [this] { return fold.energy() * Folding::energyUnit; }, {.unit = "kJ/mol", .format = "%.0f"});
-        p.measure("melting", "Melting temperature", [this] { return foldProteins()[presets()[preset].protein].melt; }, {.unit = "\u00b0C", .format = "%.0f"});
+        p.measure("folded", "Contacts that exist", [this] { return built * 100; },
+                  {.unit = "%", .format = "%.0f"});
+        p.measure("distance", "Distance from the real structure", [this] { return rmsd; },
+                  {.unit = "nm", .format = "%.2f"});
+        p.measure("size", "Radius of the chain", [this] { return fold.spread(); },
+                  {.unit = "nm", .format = "%.2f"});
+        p.measure("energy", "Energy", [this] { return fold.energy() * Folding::energyUnit; },
+                  {.unit = "kJ/mol", .format = "%.0f"});
+        p.measure("melting", "Melting temperature",
+                  [this] { return foldProteins()[presets()[preset].protein].melt; },
+                  {.unit = "\u00b0C", .format = "%.0f"});
         p.action("unfold", "Unfold the chain", [this] { unfold(); }, "Start again with a random chain");
         p.action("complete", "Show the real structure", [this] { complete(); });
     } else {
         p.fact("machine", "Machine", [this] { return std::string(kits()[presets()[preset].kit].name); });
         p.measure("parts", "Parts", [this] { return double(kit.s.part.size()); }, {.format = "%.0f"});
-        p.measure("joined", "Parts in the largest group", [this] { return double(group); }, {.format = "%.0f"});
-        p.measure("built", "Bonds that exist", [this] { return built * 100; }, {.unit = "%", .format = "%.0f"});
+        p.measure("joined", "Parts in the largest group", [this] { return double(group); },
+                  {.format = "%.0f"});
+        p.measure("built", "Bonds that exist", [this] { return built * 100; },
+                  {.unit = "%", .format = "%.0f"});
         p.action("scatter", "Take it apart", [this] { scatter(); }, "All parts go to random places");
         p.action("complete", "Show the complete machine", [this] { complete(); });
     }

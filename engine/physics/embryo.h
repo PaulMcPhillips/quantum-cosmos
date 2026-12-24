@@ -13,14 +13,14 @@ public:
     enum Kind { Divides, Dies, Germ, Gut, Muscle, Nerve, Other, Skin, Support, Throat, KindCount };
 
     struct Cell {
-        std::string tree;  // its place in the family: each letter is one division
-        std::string name;  // its name in the anatomy, for example "head muscle"
-        std::string text;  // what it does in the worm
-        int mother = -1;   // number in this list, or -1
+        std::string tree;        // its place in the family: each letter is one division
+        std::string name;        // its name in the anatomy, for example "head muscle"
+        std::string text;        // what it does in the worm
+        int mother = -1;         // number in this list, or -1
         int first = 0, last = 0; // the minutes with a measurement
         int kind = Divides;
-        int family = 0;    // number of its ancestor in the embryo with 8 cells
-        uint32_t at = 0;   // place of its first point in `track`
+        int family = 0;  // number of its ancestor in the embryo with 8 cells
+        uint32_t at = 0; // place of its first point in `track`
         std::vector<int> child;
     };
 
@@ -29,8 +29,8 @@ public:
     bool ready() const { return !cell.empty(); }
 
     std::vector<Cell> cell;
-    int minutes = 0;  // the last minute with a measurement
-    vec3 size{0};     // the egg, micrometres
+    int minutes = 0; // the last minute with a measurement
+    vec3 size{0};    // the egg, micrometres
 
     // The place of a cell in micrometres. Between two minutes, it moves in a straight line.
     vec3 place(int i, double minute) const;

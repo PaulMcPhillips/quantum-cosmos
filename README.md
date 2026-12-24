@@ -1,8 +1,8 @@
 # Quantum Cosmos
 
-A simulator and a game in C++20 and OpenGL 4.5. It goes from the quarks in a proton (10⁻¹⁵ m) to galaxies
-that collide (10²² m). Each scale uses the equations of its own physics, and public measured data where they
-exist.
+A simulator, a game and an editor in C++20 and OpenGL 4.5. It goes from the quarks in a proton (10⁻¹⁵ m) to
+galaxies that collide (10²² m). Each scale uses the equations of its own physics, and public measured data
+where they exist. The engine is a library: the game, the editor and your own programs use the same spaces.
 
 ![The Earth on 1 January 2025, with the menu of the scene Universe](docs/earth.jpg)
 
@@ -15,6 +15,9 @@ exist.
 | ![Black hole](docs/black_hole.jpg) The gravity of a black hole bends the light of its disc | ![Galaxies](docs/galaxies.jpg) The Milky Way and Andromeda after their first meeting |
 | ![Double slit](docs/double_slit.jpg) One electron goes through two slits | ![Salt](docs/salt.jpg) Water dissolves a salt crystal |
 | ![Electron cloud](docs/atom.jpg) The electron cloud of a 3d state. The colour is the sign of the wave | ![Protocell](docs/cell.jpg) A protocell, cut open, with the genomes inside |
+| ![A protein folds](docs/protein.jpg) A chain of 56 amino acids folds into protein G | ![A virus builds itself](docs/virus.jpg) 60 equal proteins close to the shell of a virus |
+| ![A living cell](docs/minicell.jpg) The cell JCVI-syn3A: 40 000 molecules and its DNA, at true scale | ![An embryo](docs/embryo.jpg) Cells follow three rules. The lower part folds in and becomes the gut |
+| ![The worm embryo](docs/worm.jpg) The measured embryo of *C. elegans*, with the colours of its tissues | ![The editor](docs/editor_small.jpg) The editor: the same spaces with panels, handles and charts |
 
 ## Start the program
 
@@ -52,9 +55,10 @@ continents.
 
 ## Scenes
 
-The buttons at the top select the scene. The mouse wheel connects Nucleus, Atom, Molecules, Life and Universe:
-turn it at the limit of the zoom to go to the next scale. Some scenes also have a button that gives an object to
-a different scene.
+The buttons at the top select the scene. The mouse wheel connects Nucleus, Atom, Molecules, Proteins, Life,
+Cell, Tissue, Worm and Universe: turn it at the limit of the zoom to go to the next scale. In this way you go
+from one quark to a whole animal in nine steps. Some scenes also have a button that gives an object to a
+different scene.
 
 | Scene | Size | What you can do |
 |---|---|---|
@@ -62,7 +66,11 @@ a different scene.
 | Atom | 10⁻¹⁰ m | Look at the electron clouds of all 118 elements. Mix two states: the cloud oscillates and sends out light. |
 | Wave | 10⁻⁹ m | Send an electron through a double slit, a barrier or a crystal. Measure its position. |
 | Molecules | 10⁻⁹ m | Atoms make and break chemical bonds. Burn hydrogen, dissolve salt, make minerals, start the primordial soup, or type a molecule as a SMILES text (for example `CCO` for ethanol). |
+| Proteins | 10⁻⁹ m | A chain of amino acids folds into a protein, a ribosome builds a new chain, and five large machines build themselves from their parts: haemoglobin, the nucleosome, ATP synthase, the ribosome and the shell of a virus. |
 | Life | 10⁻⁸ m | Lipids join and make membranes without help. Look into a protocell: a closed membrane with genomes. The genomes copy themselves with errors and evolve. |
+| Cell | 10⁻⁷ m | A complete living cell at true scale: the bacterium JCVI-syn3A with 493 genes. 40 000 molecules move because of heat, the DNA is copied, and the cell grows and divides each 105 minutes. |
+| Tissue | 10⁻⁴ m | Cells follow three rules about their neighbours. From these rules come a ball, a hollow ball, a tube, the first gut and the spinal cord. One cell can forget the rules: then a tumour grows. |
+| Worm | 10⁻⁴ m | The measured embryo of the worm *C. elegans*: every one of its 1332 cells on its real path, with its family and its work in the animal. |
 | Forge | 10⁴ to 10¹⁰ m | Select the elements and the mass. The equations decide if you get an asteroid, a planet, a star, a white dwarf, a neutron star or a black hole. The distance from the Sun decides about seas, ice and clouds. |
 | Planet formation | 10¹² m | A disc of rocks, ice and gas becomes a planetary system in some minutes. Send its planets to the Forge, and from there into the solar system. |
 | Universe | 10⁶ to 10²¹ m | The real solar system, 109 400 real stars and the Milky Way. This scene also has the plate tectonics. |
@@ -151,13 +159,54 @@ In a mission you can only launch objects. The tools that change or remove an obj
 
 The program saves your systems and results in the folder `saves`.
 
+## The editor
+
+`CosmosEditor.exe` opens the same spaces without the game. Use it to build a world, to run an experiment and to
+read the numbers.
+
+![The editor](docs/editor.jpg)
+
+| Panel | What it does |
+|---|---|
+| World | The tree of the spaces and their objects. Click an object to select it. |
+| Library | All 16 kinds of space, and the objects that the active space can hold |
+| View | The picture. Left button selects, right button turns, wheel zooms. The selected object has three arrows for its place and one arrow for its speed. |
+| Inspector | Every setting and every measurement of the space or of the object. The editor builds this panel from `describe()`, thus a new space needs no menu code. |
+| Time line | The clock of the space, and the list of the changes. Move the clock to a time, change a setting: the change belongs to this time. After a new start, the simulation repeats it. |
+| Charts | The measurements over the time. The button writes them as a CSV file. |
+| Console | What the editor did, with the time |
+
+| Key | Effect |
+|---|---|
+| Space, N | Play or pause, one step |
+| Ctrl+R | Back to the start |
+| F | Show the selected object |
+| Ctrl+S, Ctrl+O | Save, open |
+| Ctrl+Z, Ctrl+Y | Undo, redo |
+| Ctrl+D, Delete | Copy the object, remove the selection |
+| Ctrl+K | Find a command |
+| F1, F5 | Keys and mouse, read the shaders again |
+
+A world is a JSON file in `Documents\Quantum Cosmos`. It holds the kind of each space, its settings, its
+objects and its changes in the time, thus a file is small and a person can read it:
+
+```json
+{ "format": "quantum-cosmos-world", "version": 1,
+  "spaces": [ { "id": 1, "type": "gravity", "name": "My system",
+                "values": { "gravity": 1, "relativity": true },
+                "objects": [ { "id": 1, "type": "star", "name": "Star",
+                               "values": { "mass": 1, "place": [0,0,0], "speed": [0,0,0] } } ],
+                "changes": [ { "time": 3.15e7, "object": 1, "item": "mass", "value": 0.5 } ] } ],
+  "active": 1 }
+```
+
 ## Tests
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Test
 ```
 
-This starts 30 groups with 469 checks of the physics and of the game rules. They compare the results with
+This starts 36 groups with 555 checks of the physics and of the game rules. They compare the results with
 measured values, published papers or exact solutions. Some of them:
 
 | Check | Result | Reference |
@@ -176,6 +225,14 @@ measured values, published papers or exact solutions. Some of them:
 | Rocks in the gas of a disc: speed to the star | 5 % largest error | 144 single orbits |
 | Growth of a planet to 0.0048 Earth masses at 5 au | 1.03 million years | 1.09 million years (Ida & Lin 2004) |
 | Planets that remain after the giant impacts | 4.2 | 3.1 ± 0.6 (Kokubo & Genda 2010) |
+| Protein G folds from an open chain: contacts that exist | 0.95 | 1.0 in the measured structure |
+| Its distance from the measured structure after folding | 0.11 nm | 0.0 nm |
+| Haemoglobin builds itself from four parts in water | 100 ns | all bonds exist |
+| Virus shell: parts in the largest group | 60 of 60 | 60 (PDB 2BUK) |
+| Doubling time of the cell JCVI-syn3A | 107 min | 105 min (Thornburg 2022) |
+| Cells without arrows: neighbours of each cell | 11.3 | about 12 in a dense packing |
+| Cells with arrows: part of the cells on the surface | 0.96 | 1.0 (a hollow ball) |
+| Worm embryo: cells at the end of the measurement | 592 | 592 tracks |
 
 A robot can test the complete program. It presses the buttons, solves missions, reads the values in the menu
 and measures the brightness of the picture. This needs a graphics card:
@@ -184,7 +241,7 @@ and measures the brightness of the picture. This needs a graphics card:
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Robot
 ```
 
-The files in `tests/robot` are the lists of its steps. `src/app/robot.h` explains the commands.
+The files in `tests/robot` are the lists of its steps. `engine/platform/robot.h` explains the commands.
 
 ## Command line
 
@@ -192,7 +249,7 @@ The program is `QuantumCosmos.exe` in the build folder.
 
 | Option | Effect |
 |---|---|
-| `--scene NAME` | Start in a scene: nucleus, atom, wave, molecules, life, forge, formation, universe, blackhole, galaxies, sandbox |
+| `--scene NAME` | Start in a scene: nucleus, atom, wave, molecules, proteins, life, cell, tissue, worm, forge, formation, universe, blackhole, galaxies, sandbox |
 | `--preset N` | Start with experiment or system number N |
 | `--focus NAME` | Look at an object, for example Saturn |
 | `--time T`, `--rate R`, `--simulate S` | Set the time and the speed, or calculate S seconds before the first picture |
@@ -210,8 +267,21 @@ The program is `QuantumCosmos.exe` in the build folder.
 - **Nucleons move as classical particles** with a measured force law. The products of decays come from the
   table of measured masses. The sizes of nuclei are fitted.
 - **Molecules use classical reactive dynamics**, not a quantum calculation for each electron.
-- **Life means the first steps only**: membranes, protocells and genomes that evolve. The program does not
-  simulate a complete living cell.
+- **Life means the first steps only**: membranes, protocells and genomes that evolve.
+- **Proteins use the Go model** (Clementi and others 2000): one ball for each amino acid, and two balls attract
+  each other only if they touch in the measured structure. The model finds the correct way to the measured shape,
+  but it cannot say which shape a new chain gets. The ribosome adds one amino acid each 1.2 units of the model,
+  not with the real speed. The large machines move as rigid parts with Brownian motion. Their bonds are soft
+  wells with the measured geometry, thus the parts find their places in 100 nanoseconds instead of minutes.
+- **The living cell has two clocks**: the balance equations of the whole cell in minutes, and the crowd of
+  40 000 to 90 000 molecules in microseconds. The two do not react on each other. The numbers of the molecules,
+  the speed of the ribosomes and the copy of the DNA come from measurements of JCVI-syn3A.
+- **Tissues use the model of Nissen and others (2018)**: a cell is a point with two arrows, and three numbers
+  give the strength of its rules. There is no fluid, no cell wall and no gene in this model. The shapes are
+  correct, the times are not: the program shows one division in some seconds.
+- **The worm embryo is a measurement**, not a simulation. The program reads the measured path of each of the
+  1332 cells. After the end of the measurement (379 minutes), the body of the worm is a simple model of the
+  real shape.
 - **Asteroids, comets and moons** move on two-body orbits. Only Halley's comet has a separate orbit for each of
   its five passages from 1835 to 2134. The Sun, the planets, the Moon, the large asteroids and Apophis use the
   full N-body calculation. After 2029 the path of Apophis is not accurate. A planet from the Forge thus does not
@@ -237,19 +307,50 @@ The program is `QuantumCosmos.exe` in the build folder.
 
 ## Source code
 
-| Folder | Content |
-|---|---|
-| `src/core` | The physics and the rules of the mini-game. It has no graphics code, thus the tests need no window. |
-| `src/gfx` | OpenGL: shaders, textures, bloom, shadows, tone mapping |
-| `src/scenes` | One class for each scene. `scene.h` has the common base class. |
-| `src/app` | The main loop, the menu and the test robot |
-| `shaders` | GLSL. F5 loads them again while the program runs. |
-| `tests` | `tests.cpp` for the physics, `robot/` for the complete program |
-| `tools` | `fetch_data.py` downloads the public data, `maptool.cpp` converts maps |
+The code has three layers. A layer uses only the layers above it in this table.
 
-Good files to start with: `src/core/orbit.h` (gravity), `src/core/tdse.h` (Schrödinger equation),
-`src/core/sandbox.h` (collisions, tides), `src/core/formation.h` (growth of planets) and `shaders/planet.frag`
-(light on a planet).
+| Folder | Library | Content |
+|---|---|---|
+| `engine/core` | `qc_physics` | Numbers, random numbers, files, JSON, threads. No graphics. |
+| `engine/physics` | `qc_physics` | The physics of all scales: orbits, quantum states, nuclei, chemistry, proteins, cells, tissues, planets, stars. No graphics, thus the tests need no window. |
+| `engine/render` | `qc_engine` | OpenGL: shaders, textures, bloom, shadows, tone mapping, ribbons, crowds of molecules, soft cells |
+| `engine/platform` | `qc_engine` | Window, input, the test robot |
+| `engine/ui` | `qc_engine` | The controls: theme, widgets and the inspector that builds a menu from `describe()` |
+| `engine/world` | `qc_engine` | `Space`: one simulation with its own clock, its own camera and its own settings. `World` holds the spaces of a file. |
+| `engine/spaces` | `qc_engine` | The 16 kinds of space: nucleus, atom, wave, molecules, proteins, membrane, cell, tissue, worm, gravity, rocks, disc, forge, blackhole, galaxies, universe |
+| `game` | `QuantumCosmos` | The game: the scenes, the top bar, the missions and the story |
+| `editor` | `CosmosEditor` | The editor: panels, 3D view with handles, time line, charts |
+| `shaders` | | GLSL. F5 loads them again while the program runs. |
+| `tests` | | `tests.cpp` for the physics, `robot/` for the complete program |
+| `tools` | | `fetch_data.py` downloads the public data, `maptool.cpp` converts maps |
+
+Good files to start with: `engine/physics/orbit.h` (gravity), `engine/physics/tdse.h` (Schrödinger equation),
+`engine/physics/sandbox.h` (collisions, tides), `engine/physics/tissue.h` (how cells build an embryo),
+`engine/world/space.h` (what a space must do) and `shaders/planet.frag` (light on a planet).
+
+### Make your own space
+
+A space is one class. It gives its name, its size, its settings and its picture. The game and the editor need
+no code for it: the inspector builds the complete menu from `describe()`.
+
+```cpp
+class MySpace : public Space {           // engine/world/space.h
+public:
+    explicit MySpace(Engine &e) : Space(e) {}
+    const char *name() const override { return "My space"; }
+    double metre() const override { return 1e-9; }     // one unit of the space in metres
+    void start() override { ... }                      // build the first state from plan.values
+    void update(double dt) override { ... }            // one frame of the simulation
+    void draw(const View &v) override { ... }          // the picture
+    void describe(Properties &p) override {            // the menu, the file and the editor
+        p.number("heat", "Temperature", temperature, {.unit = "K", .least = 1, .most = 1000});
+        p.measure("energy", "Energy", [this] { return energy; }, {.unit = "J"});
+    }
+};
+```
+
+Add one line to `spaceTypes()` in `engine/world/world.cpp`, and the space is in the library of the editor, in
+the menu "New world" and in the file format.
 
 ## Data and licences
 
@@ -265,9 +366,13 @@ Good files to start with: `src/core/orbit.h` (gravity), `src/core/tdse.h` (Schr�
 | Plates of the last 1000 million years | Müller and others 2022, [doi 10.5281/zenodo.13636799](https://doi.org/10.5281/zenodo.13636799), and the GPlates Web Service | CC BY 4.0 |
 | Plates of today | PB2002, Bird 2003, digital version of H. Ahlenius | ODC-By |
 | Earthquakes, volcanoes | USGS, NOAA NCEI | Public domain |
+| 24 molecules and machines (proteins, DNA, virus) | RCSB Protein Data Bank | CC0 |
+| Genome of the cell JCVI-syn3A (CP016816.2) | GenBank, NCBI | Public domain |
+| Paths of the 1332 cells of the worm embryo | Moyle and others 2021, [Zenodo 6460375](https://zenodo.org/records/6460375) | CC BY 4.0 |
+| Names and work of the cells of the worm | WormBase anatomy (WBbt) | CC BY 4.0 |
 
 Libraries: [GLFW](https://www.glfw.org) (zlib), [GLM](https://github.com/g-truc/glm) (MIT),
 [Dear ImGui](https://github.com/ocornut/imgui) (MIT), [stb](https://github.com/nothings/stb) (public domain or
 MIT) and the OpenGL header of Khronos (MIT).
 
-The comments in `src/core` name the papers for each formula.
+The comments in `engine/physics` name the papers for each formula.

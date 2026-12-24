@@ -1,0 +1,65 @@
+# The way from a chain of amino acids to an embryo: the scenes Proteins, Cell, Tissue and Worm.
+click Proteins
+ready
+wait 400
+above Contacts that exist: 40
+below Distance from the real structure: 1.2
+below Radius of the chain: 2.5
+click A ribosome makes a protein
+wait 300
+above Amino acids: 10
+click Four proteins carry oxygen
+wait 400
+above Parts: 3
+above Bonds that exist: 30
+click A virus builds itself
+wait 600
+above Parts in the largest group: 20
+
+click Cell
+ready
+wait 120
+above Ribosomes: 300
+above Energy (ATP): 0.5
+above Doubling time: 60
+below Doubling time: 200
+click Hunger
+wait 60
+above Doubling time: 150
+click An antibiotic
+wait 60
+click The DNA
+wait 60
+click The molecules come together
+wait 400
+above Volume: 0.02
+
+click Tissue
+ready
+wait 900
+above Cells: 20
+above Neighbours of each cell: 3
+click Cells find a shape
+wait 1500
+above Hollow: 8
+click The embryo folds in
+wait 600
+set Random motion 0.01
+set Transparent 0.3
+click One cell forgets the rules
+wait 400
+above Tumour cells: 1
+
+click Worm
+ready
+wait 200
+above Cells that live: 2
+above Cells in the family tree: 1300
+click The kinds of cells appear
+wait 400
+above Cells that live: 300
+click The worm takes its shape
+wait 400
+above Length of the body: 40
+click From one cell to a worm
+wait 60

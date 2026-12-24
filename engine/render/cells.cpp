@@ -18,8 +18,8 @@ Cells::Cells() {
     glNamedFramebufferTexture(shadowF, GL_DEPTH_ATTACHMENT, shadowT, 0);
 }
 
-// All points on the wall have the same "power" for both balls: distance^2 - radius^2. For equal balls, this is
-// the middle between them.
+// All points on the wall have the same "power" for both balls: distance^2 - radius^2. For equal balls, this
+// is the middle between them.
 vec4 Cells::wall(vec3 d, float a, float b) {
     const float l = glm::length(d);
     return vec4(d / l, (l * l + a * a - b * b) / (2 * l));
@@ -37,7 +37,8 @@ static void send(GLuint buffer, size_t &room, const void *data, size_t n, size_t
 void Cells::draw(const View &v, const std::vector<CellBody> &cells, const std::vector<vec4> &walls,
                  const CellsLook &look, GLuint target, int w, int h) {
     if (cells.empty()) return;
-    // The near cells first: they hide most of the other cells, and the graphics card then skips the hidden pixels.
+    // The near cells first: they hide most of the other cells, and the graphics card then skips the hidden
+    // pixels.
     const vec3 eye = -v.rel(look.origin);
     static std::vector<std::pair<float, uint32_t>> order;
     static std::vector<CellBody> sorted;

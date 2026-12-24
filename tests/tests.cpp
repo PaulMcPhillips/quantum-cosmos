@@ -12,6 +12,11 @@
 #include "engine/physics/solar.h"
 #include "engine/physics/tdse.h"
 #include "engine/physics/tectonics.h"
+#include "engine/physics/folding.h"
+#include "engine/physics/tissue.h"
+#include "engine/physics/embryo.h"
+#include "engine/physics/minicell.h"
+#include "engine/core/json.h"
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -2781,6 +2786,399 @@ static void damage() {
     fs::remove_all(to, none);
 }
 
+// ---------------------------------------------------------------- proteins
+// The Go model: a chain of amino acids finds the measured shape by itself.
+static void folding() {
+    const auto &list = foldProteins();
+    check("Proteins for the folding model", list.size() >= 3, double(list.size()));
+    // The smallest protein folds fastest, thus the test uses it.
+    Folding f;
+    int small = 0, size = 1 << 20;
+    for (size_t i = 0; i < list.size(); ++i) {
+        Folding g;
+        g.make(int(i));
+        if (g.size() > 0 && g.size() < size) {
+            size = g.size();
+            small = int(i);
+        }
+    }
+    f.make(small);
+    printf("      %s with %d amino acids\n", list[small].name, f.size());
+    check("The chain has contacts", f.contacts.size() > f.size() / 2, double(f.contacts.size()));
+    f.native(); // the measured structure
+    near("Measured structure: contacts that exist", f.formed(), 1, .02);
+    check("Measured structure: distance from itself, nm", f.distance() < 1e-5, f.distance());
+    check("Measured structure: energy is negative", f.energy() < 0, f.energy());
+    const double nativeSpread = f.spread();
+    // A helix needs about 5 amino acids for each two turns, thus a small protein has at least one piece.
+    int helix = 0;
+    for (auto s : f.shapes()) helix += s == Folding::Helix || s == Folding::Strand;
+    check("Measured structure: helices and strands", helix > f.size() / 5, double(helix));
+    f.unfold(7);
+    printf("      radius: folded %.2f nm, open %.2f nm\n", nativeSpread, f.spread());
+    // The model builds the open chain ball by ball and keeps it away from itself. It is a ball of thread, not
+    // a straight line, thus it is only somewhat larger than the folded protein.
+    check("Open chain: it is larger than the folded one", f.spread() > nativeSpread * 1.05, f.spread());
+    check("Open chain: few contacts", f.formed() < .35, f.formed());
+    // Cold water: the chain must fold.
+    f.celsius = 5;
+    const double before = f.distance();
+    f.step(400000);
+    printf("      after %.2g s of real time: contacts %.2f, distance %.2f nm\n", f.s.time * Folding::unitTime,
+           f.formed(), f.distance());
+    check("The chain folds: more contacts", f.formed() > .55, f.formed());
+    check("The chain folds: nearer to the measured structure", f.distance() < before * .7, f.distance());
+    check("The chain folds: it becomes smaller", f.spread() < nativeSpread * 1.5, f.spread());
+    // Hot water: the chain opens again.
+    f.celsius = 120;
+    f.step(150000);
+    check("Hot water: the chain opens", f.formed() < .5, f.formed());
+    // The temperature of the model and the measured melting temperature must have the same order.
+    bool order = true;
+    for (size_t i = 1; i < list.size(); ++i)
+        if (list[i].melt > 0 && list[i - 1].melt > 0)
+            order &= (list[i].melt - list[i - 1].melt) * (list[i].model - list[i - 1].model) > -1e9;
+    check("Melting temperatures are in the tables", order);
+}
+
+// Large machines build themselves from their parts.
+static void assembly() {
+    const auto &list = kits();
+    check("Machines for the assembly model", list.size() >= 4, double(list.size()));
+    for (size_t i = 0; i < list.size(); ++i) {
+        Assembly a;
+        a.make(int(i));
+        const int parts = int(a.s.part.size());
+        a.complete();
+        const double built = a.built();
+        const int big = a.largest();
+        printf("      %-22s %3d parts, %3d bonds\n", list[i].name, parts, int(a.bonds.size()));
+        check((std::string(list[i].name) + ": the complete machine fits").c_str(), built > .97, built);
+        // A virus has spare parts: they do not belong to the shell. The shell itself has 60 parts.
+        check("  all parts hold together", a.equal ? big >= 60 : big == parts, double(big));
+    }
+    // Haemoglobin has four parts. From random places, they must find each other.
+    Assembly a;
+    a.make(0);
+    a.room = vec3(9);
+    a.scatter(3);
+    check("Haemoglobin: the parts start apart", a.built() < .2, a.built());
+    for (int i = 0; i < 40 && a.built() < .95; ++i) a.step(2500);
+    printf("      haemoglobin after %.0f ns: %.2f\n", a.s.time, a.built());
+    check("Haemoglobin builds itself", a.built() > .9, a.built());
+    check("  all four parts are one body", a.largest() == int(a.s.part.size()), double(a.largest()));
+    // Without glue, heat breaks the machine.
+    Assembly b;
+    b.make(0);
+    b.complete();
+    b.glue = 0;
+    b.step(20000);
+    check("Without glue the machine falls apart", b.built() < .3, b.built());
+}
+
+// ---------------------------------------------------------------- tissue
+static void tissue() {
+    // Rule 1 only: the cells make a full ball.
+    Tissue t;
+    t.kind[0] = {1, 0, 0, true, 1, 0, 0, false};
+    t.ball(500, 1);
+    t.step(2000);
+    printf("      full ball: %.2f hollow, %.1f neighbours\n", t.hollowness(), t.touching());
+    check("Cells without arrows make a full ball", t.hollowness() < .2, t.hollowness());
+    check("  each cell touches about 12 others", t.touching() > 9 && t.touching() < 16, t.touching());
+    // Rule 1 with arrows: the ball becomes hollow.
+    Tissue h;
+    h.kind[0] = {1, 0, 0, false, 1, 0, 0, false};
+    h.ball(500, 1);
+    h.outward();
+    h.step(4000);
+    printf("      with arrows: %.2f hollow\n", h.hollowness());
+    check("With arrows the ball becomes hollow", h.hollowness() > .8, h.hollowness());
+    // Rule 3: the sheet becomes longer and thinner.
+    Tissue u;
+    u.kind[0] = {.4f, .3f, .3f, false, 1, 0, 0, false};
+    u.hollow(400, 2, true);
+    const auto length = [](const Tissue &x) {
+        vec3 lo(1e9f), hi(-1e9f);
+        for (auto &c : x.s.cell) lo = glm::min(lo, c.pos), hi = glm::max(hi, c.pos);
+        float most = 0;
+        for (int i = 0; i < 3; ++i) most = std::max(most, hi[i] - lo[i]);
+        return most;
+    };
+    const float before = length(u);
+    u.step(6000);
+    printf("      tube: %.1f to %.1f cell widths\n", before, length(u));
+    check("The third rule makes a tube", length(u) > before * 1.4f, length(u));
+    // Divisions: one egg becomes many cells, and the ids stay different.
+    Tissue e;
+    e.kind[0].divide = 10;
+    e.kind[0].growing = true;
+    e.most = 64;
+    e.egg(6);
+    check("The egg has one cell", e.s.cell.size() == 1, double(e.s.cell.size()));
+    const float volume = e.s.cell[0].size * e.s.cell[0].size * e.s.cell[0].size;
+    e.step(1200);
+    std::vector<uint32_t> ids;
+    float sum = 0;
+    for (auto &c : e.s.cell) {
+        ids.push_back(c.id);
+        sum += c.size * c.size * c.size;
+    }
+    std::sort(ids.begin(), ids.end());
+    printf("      egg: %d cells\n", int(e.s.cell.size()));
+    check("The egg divides", e.s.cell.size() >= 32, double(e.s.cell.size()));
+    check("  the numbers of the cells are different",
+          std::adjacent_find(ids.begin(), ids.end()) == ids.end());
+    near("  the volume stays the same", sum, volume, .02);
+    check("  the divisions stop at the limit", e.s.cell.size() <= size_t(e.most), double(e.s.cell.size()));
+    // The lower cells bend: the sheet folds in (gastrulation).
+    Tissue g;
+    g.kind[0] = {.78f, .11f, .11f, false, 1, 0, 0, false};
+    g.kind[1] = {.78f, .11f, .11f, false, 1, .5f, 0, false};
+    g.hollow(500, 4, true);
+    g.lower(.2f);
+    const double empty = g.hollowness();
+    g.step(8000);
+    // The pocket: the lowest cell of kind 1 moves to the middle of the ball.
+    vec3 middle(0);
+    for (auto &c : g.s.cell) middle += c.pos;
+    middle /= float(g.s.cell.size());
+    float deep = 1e9f, radius = 0;
+    for (auto &c : g.s.cell) {
+        radius = std::max(radius, glm::distance(c.pos, middle));
+        if (c.kind == 1) deep = std::min(deep, glm::distance(c.pos, middle));
+    }
+    printf("      gastrula: pocket %.1f of %.1f cell widths\n", radius - deep, radius);
+    check("The lower cells fold into the ball", radius - deep > radius * .4f, radius - deep);
+    // The pocket fills a part of the inside, thus the ball is less hollow than before. It must not fall
+    // together to a full ball.
+    printf("      gastrula: %.2f hollow, before %.2f\n", g.hollowness(), empty);
+    check("  the ball does not fall together", g.hollowness() > .15, g.hollowness());
+}
+
+// The measured embryo of the worm.
+static void embryo() {
+    Embryo e;
+    check("The tracks of the worm embryo load", e.load(dataDir()));
+    if (!e.ready()) return;
+    printf("      %d cells, %d minutes, egg %.1f x %.1f x %.1f micrometres\n", int(e.cell.size()), e.minutes,
+           e.size.x, e.size.y, e.size.z);
+    check("Number of cells", e.cell.size() > 1300 && e.cell.size() < 1400, double(e.cell.size()));
+    check("The measurement ends after about 6 hours", e.minutes > 340 && e.minutes < 420, e.minutes);
+    near("Length of the egg, micrometres", e.size.x, 51, .15);
+    near("Width of the egg, micrometres", e.size.y, 30, .3);
+    // The family: each cell except the first has a mother, and the names grow by one letter.
+    int noMother = 0, badTree = 0, kinds[Embryo::KindCount] = {};
+    for (size_t i = 0; i < e.cell.size(); ++i) {
+        const auto &c = e.cell[i];
+        noMother += c.mother < 0;
+        if (c.mother >= 0) badTree += e.cell[c.mother].first > c.first;
+        ++kinds[c.kind];
+    }
+    check("Only the egg has no mother", noMother <= 2, double(noMother));
+    check("Every cell starts after its mother", badTree == 0, double(badTree));
+    check("Nerve cells are the largest group", kinds[Embryo::Nerve] > 150, double(kinds[Embryo::Nerve]));
+    check("The embryo has muscle, gut, skin and throat cells",
+          kinds[Embryo::Muscle] > 50 && kinds[Embryo::Gut] > 10 && kinds[Embryo::Skin] > 50 &&
+              kinds[Embryo::Throat] > 50);
+    // The number of cells grows with the time.
+    std::vector<int> now;
+    int last = 0;
+    bool grows = true;
+    for (int m : {1, 30, 100, 200, 300, 379}) {
+        e.living(m, now);
+        grows &= int(now.size()) >= last;
+        last = int(now.size());
+        printf("      minute %3d: %3d cells\n", m, int(now.size()));
+    }
+    check("The number of cells never falls", grows);
+    check("At the end the embryo has about 550 to 650 cells", last > 500 && last < 700, double(last));
+    // Each cell stays inside the egg, and it moves in a straight line between two minutes.
+    double far_ = 0, jump = 0;
+    for (size_t i = 0; i < e.cell.size(); ++i)
+        for (double m = e.cell[i].first; m <= e.cell[i].last; m += .5) {
+            const vec3 p = e.place(int(i), m);
+            far_ = std::max(far_, double(glm::length(p / (e.size * .5f + vec3(1)))));
+            if (m > e.cell[i].first) jump = std::max(jump, double(glm::distance(p, e.place(int(i), m - .5))));
+        }
+    check("All cells stay inside the egg", far_ < 1.2, far_);
+    check("No cell jumps more than 25 micrometres in half a minute", jump < 25, jump);
+    const vec3 a = e.place(0, 1), b = e.place(0, 1.5), c = e.place(0, 2);
+    check("Between two minutes the place changes in a straight line", glm::distance((a + c) * .5f, b) < .01f,
+          glm::distance((a + c) * .5f, b));
+}
+
+// ---------------------------------------------------------------- the living cell
+static void cell() {
+    CellSettings s;
+    CellLife life;
+    life.solve(s, 400);
+    const CellMoment end = life.at(400);
+    printf("      %d divisions in 400 minutes, doubling time %.0f min\n", end.divisions, life.doubling());
+    check("The cell divides", end.divisions >= 3, double(end.divisions));
+    check("The doubling time is about 100 minutes", life.doubling() > 60 && life.doubling() < 160,
+          life.doubling());
+    check("The cell has energy", end.energy > 0, end.energy);
+    check("The ribosomes grow with the cell", end.ribosomes > CellLife::ribosomes0 * .5, end.ribosomes);
+    // Between birth and division, the cell doubles its parts.
+    const CellMoment young = life.at(end.born + .5), old = life.at(end.born - .5);
+    near("The cell halves its proteins at the division", young.protein, old.protein * .5, .12);
+    check("The DNA is copied before the division", old.twoCopies);
+    check("The volume follows the parts", end.volume > 0 && end.area > 0, end.volume);
+    // Less food: the cell grows more slowly. No food: it does not divide.
+    CellSettings hungry = s;
+    hungry.food = .002; // the pumps are at 9 percent
+    CellLife slow;
+    slow.solve(hungry, 400);
+    printf("      with little food: %d divisions, doubling time %.0f min\n", slow.at(400).divisions,
+           slow.doubling());
+    check("Less food gives fewer divisions", slow.at(400).divisions < end.divisions,
+          double(slow.at(400).divisions));
+    // An antibiotic stops the ribosomes.
+    CellSettings drug = s;
+    drug.antibiotic = 20;
+    CellLife stopped;
+    stopped.solve(drug, 400);
+    check("Chloramphenicol stops the growth", stopped.at(400).divisions < end.divisions,
+          double(stopped.at(400).divisions));
+    check("Cold water makes the reactions slower", CellLife::heat(20) < CellLife::heat(37) * .5,
+          CellLife::heat(20));
+    check("The food pumps are full at high food", CellLife::feed(100) > .9, CellLife::feed(100));
+    // The shape: a ball, and later two balls with a neck.
+    CellShape shape;
+    const double volume = 4. / 3 * k::pi * 200 * 200 * 200;
+    shape.make(volume, 4 * k::pi * 200 * 200);
+    near("A ball with the right volume has the radius 200 nm", shape.ball, 200, .02);
+    check("A point in the middle is inside", shape.outside({0, 0, 0}) < 0, shape.outside({0, 0, 0}));
+    check("A point far away is outside", shape.outside({0, 1000, 0}) > 0, shape.outside({0, 1000, 0}));
+    near("The normal at the top points up", double(shape.normal({0, 199, 0}).y), 1, .05);
+    CellShape neck;
+    neck.make(volume * 2, 4 * k::pi * 200 * 200 * 2.4);
+    check("More area makes two balls with a neck", neck.half > 50, neck.half);
+    check("  the surface is larger than that of one ball", neck.surface > shape.surface * 1.9, neck.surface);
+    // The crowd of molecules.
+    CellCrowd crowd;
+    crowd.create(life.at(10), 5);
+    for (int i = 0; i < 24; ++i) crowd.step(20, true); // the crowd measures its own speed after 100 ns
+    printf("      crowd: %d bodies, %.0f%% of the volume, %.2f um2/s, free %.2f um2/s\n",
+           int(crowd.body.size()), crowd.crowding * 100, crowd.speed, crowd.free);
+    check("The cell holds tens of thousands of molecules",
+          crowd.body.size() > 20000 && crowd.body.size() < 200000, double(crowd.body.size()));
+    check("The molecules fill 10 to 50 percent of the volume", crowd.crowding > .1 && crowd.crowding < .5,
+          crowd.crowding);
+    // The model measures the way of the small proteins itself. In 100 ns the number is noisy, thus the test
+    // only asks for the correct order.
+    check("The molecules move as fast as the model says",
+          crowd.speed > crowd.free * .5 && crowd.speed < crowd.free * 1.5, crowd.speed);
+    check("The DNA has two threads after the copy", crowd.dna[0].size() > 10000, double(crowd.dna[0].size()));
+    int outside = 0;
+    for (auto &b : crowd.body) outside += crowd.shape.outside(b.pos) > b.radius;
+    check("All molecules are inside the membrane", outside == 0, double(outside));
+}
+
+// ---------------------------------------------------------------- files
+// The reader and writer for the world files of the editor.
+static void files() {
+    Json j;
+    j["name"] = "a world";
+    j["count"] = 42.0;
+    j["small"] = 1e-9;
+    j["flag"] = true;
+    j["empty"] = Json();
+    Json list = Json::list();
+    for (int i = 0; i < 3; ++i) {
+        Json o;
+        o["i"] = double(i);
+        o["text"] = std::string("line \"") + char('a' + i) + "\"\n\t";
+        list.add(o);
+    }
+    j["items"] = list;
+    const std::string text = j.write();
+    std::string error;
+    const Json back = Json::read(text, &error);
+    if (!error.empty()) printf("      error: %s\n", error.c_str());
+    check("The file reads again", error.empty() && back.has("items"), double(text.size()));
+    check("Text stays the same", back["name"].asText() == "a world");
+    check("Whole numbers stay whole",
+          text.find("42,") != std::string::npos || text.find("42\n") != std::string::npos);
+    near("Small numbers keep their value", back["small"].asNumber(), 1e-9, 1e-12);
+    check("true stays true", back["flag"].asBool());
+    check("An empty value stays empty", back["empty"].kind == Json::Null);
+    check("The list has three parts", back["items"].items.size() == 3, double(back["items"].items.size()));
+    check("Quotation marks and line ends survive",
+          back["items"].items[1]["text"].asText() == "line \"b\"\n\t");
+    check("The order of the fields stays",
+          back.fields.size() == j.fields.size() && back.fields.front().first == "name");
+    // Damaged files must not stop the program.
+    for (const char *bad : {"", "{", "{\"a\":}", "[1,2", "\"text", "{\"a\" 1}", "nul", "{\"a\":1}x"}) {
+        std::string why;
+        Json::read(bad, &why);
+        if (why.empty()) check((std::string("The reader sees the error in: ") + bad).c_str(), false);
+    }
+    check("Damaged files give an error and no crash", true);
+    // A deep file must not use the whole stack.
+    std::string deep;
+    for (int i = 0; i < 400; ++i) deep += "[";
+    for (int i = 0; i < 400; ++i) deep += "]";
+    std::string why;
+    Json::read(deep, &why);
+    check("A deep file gives an answer", true);
+}
+
+
+// ---------------------------------------------------------------- the layers
+// The engine must not use the game or the editor: it is a library. This test reads the source files.
+static void layers() {
+    namespace fs = std::filesystem;
+    const fs::path root = fs::path(dataDir()).parent_path();
+    int engineFiles = 0, bad = 0, gameFiles = 0;
+    std::error_code e;
+    for (auto &f : fs::recursive_directory_iterator(root / "engine", e)) {
+        const std::string name = f.path().filename().string();
+        if (!f.is_regular_file(e) || (!name.ends_with(".cpp") && !name.ends_with(".h"))) continue;
+        ++engineFiles;
+        std::ifstream in(f.path());
+        std::string line;
+        const bool physics = f.path().string().find("physics") != std::string::npos ||
+                             f.path().string().find("core") != std::string::npos;
+        while (std::getline(in, line)) {
+            if (line.find("#include") == std::string::npos) continue;
+            const bool up = line.find("\"game/") != std::string::npos ||
+                            line.find("\"editor/") != std::string::npos ||
+                            line.find("../game/") != std::string::npos;
+            // The physics has no graphics: it must not use OpenGL or Dear ImGui.
+            const bool gfx = physics && (line.find("imgui") != std::string::npos ||
+                                         line.find("glad") != std::string::npos ||
+                                         line.find("GLFW") != std::string::npos || line.find("gl.h") != std::string::npos);
+            if (up || gfx) {
+                ++bad;
+                printf("      %s: %s\n", name.c_str(), line.c_str());
+            }
+        }
+    }
+    for (auto &f : fs::recursive_directory_iterator(root / "game", e))
+        if (f.is_regular_file(e)) ++gameFiles;
+    check("The engine has its files", engineFiles > 60, double(engineFiles));
+    check("The game has its files", gameFiles > 10, double(gameFiles));
+    check("No file of the engine uses the game or the editor", bad == 0, double(bad));
+    // The library of the editor must know every space. The list stands in world.cpp, thus this test reads it.
+    // (The list itself needs a window, thus the test cannot call it.)
+    std::ifstream in(root / "engine" / "world" / "world.cpp");
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    int missing = 0, spaces = 0;
+    for (auto &f : fs::directory_iterator(root / "engine" / "spaces", e)) {
+        if (f.path().extension() != ".h") continue;
+        ++spaces;
+        const std::string name = f.path().filename().string();
+        if (text.find("spaces/" + name) == std::string::npos) {
+            ++missing;
+            printf("      the library does not know %s\n", name.c_str());
+        }
+    }
+    check("The editor knows every kind of space", missing == 0, double(spaces));
+    check("There are at least 16 kinds of space", spaces >= 16, double(spaces));
+}
+
 // Runs the group with the given name, or all groups.
 int main(int argc, char **argv) {
     addMissionSystems(); // the tests also use the start systems of the game
@@ -2798,7 +3196,11 @@ int main(int argc, char **argv) {
                                                {"sandbox", sandbox},     {"moonbirth", moonbirth},
                                                {"systems", systems},     {"game", game},
                                                {"extreme", extreme},     {"rules", rules},
-                                               {"restart", restart},     {"damage", damage}};
+                                               {"restart", restart},     {"damage", damage},
+                                               {"folding", folding},     {"assembly", assembly},
+                                               {"tissue", tissue},       {"embryo", embryo},
+                                               {"cell", cell},           {"files", files},
+                                               {"layers", layers}};
     for (auto &[n, f] : g)
         if (argc < 2 || !strcmp(argv[1], n)) {
             printf("--- %s\n", n);

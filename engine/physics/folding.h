@@ -1,9 +1,9 @@
 // How a chain of amino acids folds into a protein, and how large molecules build themselves from their parts.
 //
-// Folding uses the "Go model" of Clementi, Nymeyer and Onuchic (2000, J. Mol. Biol. 298, 937). Each amino acid
-// is one ball. Two amino acids attract each other only if they touch in the measured structure. This is a strong
-// simplification, but it gives the correct order of the steps for many small proteins: the shape of the end
-// controls the way to it.
+// Folding uses the "Go model" of Clementi, Nymeyer and Onuchic (2000, J. Mol. Biol. 298, 937). Each amino
+// acid is one ball. Two amino acids attract each other only if they touch in the measured structure. This is
+// a strong simplification, but it gives the correct order of the steps for many small proteins: the shape of
+// the end controls the way to it.
 //
 // Assembly uses rigid parts that move because of heat. Two parts bind when they have nearly the same position
 // to each other as in the measured structure.
@@ -37,13 +37,13 @@ public:
     enum Shape : uint8_t { Coil, Helix, Strand };
 
     double celsius = 37;
-    bool chainGrows = false;   // the ribosome adds one amino acid after the other
-    double pace = 1.2;         // time between two new amino acids
+    bool chainGrows = false; // the ribosome adds one amino acid after the other
+    double pace = 1.2;       // time between two new amino acids
     static constexpr double dt = .004;
     static constexpr double unitTime = 6.4e-12; // s: sqrt(mass of an amino acid * nm^2 / energy unit)
     static constexpr double energyUnit = 2.7;   // kJ/mol
 
-    void make(int protein); // index in foldProteins()
+    void make(int protein);     // index in foldProteins()
     void unfold(uint64_t seed); // a random chain without contacts
     void native();              // the measured structure
     void grow(uint64_t seed);   // starts with one amino acid at the ribosome
@@ -55,9 +55,10 @@ public:
 
     double formed() const;   // part of the contacts that exist now, 0 to 1
     double distance() const; // mean distance from the measured structure after the best turn, nm (RMSD)
+
     double energy() const { return potential; }
 
-    double spread() const; // radius of the chain (radius of gyration), nm
+    double spread() const;             // radius of the chain (radius of gyration), nm
     std::vector<Shape> shapes() const; // of each amino acid now
     // The place of each atom of the molecule. The atoms of an amino acid move with its ball and with the
     // direction of the chain there.
@@ -66,7 +67,7 @@ public:
     void sides(std::vector<vec3> &out) const;
 
     std::vector<Contact> contacts;
-    std::vector<vec3> home; // the measured structure: places of the balls
+    std::vector<vec3> home;   // the measured structure: places of the balls
     std::vector<int> residue; // number of each ball in Biomolecule::residues
 
 private:
@@ -88,8 +89,8 @@ private:
     std::vector<uint8_t> touch;    // n x n: 1 = these two are a contact or near neighbours
     std::vector<glm::ivec2> pairs; // pairs that can push each other away soon
     std::vector<vec3> force, listed;
-    std::vector<vec3> atomIn;   // place of each atom in the frame of its amino acid
-    std::vector<int> atomBall;  // the ball that each atom follows
+    std::vector<vec3> atomIn;  // place of each atom in the frame of its amino acid
+    std::vector<int> atomBall; // the ball that each atom follows
     std::vector<vec3> sideIn;
     double potential = 0;
 };
@@ -112,7 +113,7 @@ public:
     struct State {
         std::vector<Part> part;
         std::vector<vec3> rna; // the genome of the virus: one point for 4 letters
-        double time = 0; // ns
+        double time = 0;       // ns
         uint64_t steps = 0;
     } s;
 
@@ -125,8 +126,8 @@ public:
     };
 
     double celsius = 37;
-    double glue = 1;    // strength of all bonds. 0: the machine falls apart
-    vec3 room{20};      // half size of the drop of water, nm
+    double glue = 1;                  // strength of all bonds. 0: the machine falls apart
+    vec3 room{20};                    // half size of the drop of water, nm
     static constexpr double dt = .04; // ns. The bonds are stiff, thus a longer step would shake the machine
 
     void make(int kit);
@@ -146,11 +147,11 @@ public:
 
 private:
     void coil(uint64_t seed);
-    std::vector<float> size; // radius of each part, nm
+    std::vector<float> size;        // radius of each part, nm
     float longest = 0, nearest = 0; // the largest and the smallest distance between two parts that touch
-    float shell = 0;         // radius of the shell of the virus, nm
-    std::vector<int> back;   // virus: number of each bond, seen from the other partner
-    vec3 outward{0, 0, 1};   // the outer side of a protein of the virus, in its own frame
+    float shell = 0;                // radius of the shell of the virus, nm
+    std::vector<int> back;          // virus: number of each bond, seen from the other partner
+    vec3 outward{0, 0, 1};          // the outer side of a protein of the virus, in its own frame
     std::vector<vec3> push, spin;
     std::vector<std::vector<int>> group() const;
     float fit(const Part &a, const Part &b, const Bond &k, vec3 &d, vec3 &w) const;

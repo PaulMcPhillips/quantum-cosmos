@@ -4,21 +4,28 @@
 namespace qc {
 const std::vector<TissueSpace::Preset> &TissueSpace::presets() {
     static const std::vector<Preset> p{
-        {"One egg becomes an embryo", "The egg divides ten times. Then each cell knows its outer side, and the ball becomes "
-                                      "hollow. At last, the lower cells fold in: this will be the gut. A sea urchin does "
-                                      "this in one day."},
-        {"Cells find a shape", "1000 cells with random directions. They only know three rules about their neighbours. No "
-                               "cell knows the plan, but sheets, tubes and hollow spaces appear."},
-        {"A ball becomes a tube", "All cells of a hollow ball point in one direction around it. They move between each "
-                                  "other, and the ball becomes long and thin. Blood vessels and the gut grow in this way."},
-        {"The embryo folds in", "The lower third of a hollow ball makes its outer sides narrow. The sheet bends, goes to "
-                                "the inside and becomes the first gut."},
-        {"The spinal cord closes", "A strip in the middle of the sheet bends, and its edges meet. In this way, the tube for "
-                                   "the brain and the spinal cord starts in week 4 of a human embryo."},
-        {"Two kinds of cells sort themselves", "Two kinds of cells are mixed. One kind sticks more strongly. The cells move "
-                                               "until the strong kind is in the middle, as oil and water separate."},
-        {"One cell forgets the rules", "One cell in a healthy tissue loses its direction and divides again and again: a "
-                                       "tumour. Radiation makes more of these cells."}};
+        {"One egg becomes an embryo",
+         "The egg divides ten times. Then each cell knows its outer side, and the ball becomes "
+         "hollow. At last, the lower cells fold in: this will be the gut. A sea urchin does "
+         "this in one day."},
+        {"Cells find a shape",
+         "1000 cells with random directions. They only know three rules about their neighbours. No "
+         "cell knows the plan, but sheets, tubes and hollow spaces appear."},
+        {"A ball becomes a tube",
+         "All cells of a hollow ball point in one direction around it. They move between each "
+         "other, and the ball becomes long and thin. Blood vessels and the gut grow in this way."},
+        {"The embryo folds in",
+         "The lower third of a hollow ball makes its outer sides narrow. The sheet bends, goes to "
+         "the inside and becomes the first gut."},
+        {"The spinal cord closes",
+         "A strip in the middle of the sheet bends, and its edges meet. In this way, the tube for "
+         "the brain and the spinal cord starts in week 4 of a human embryo."},
+        {"Two kinds of cells sort themselves",
+         "Two kinds of cells are mixed. One kind sticks more strongly. The cells move "
+         "until the strong kind is in the middle, as oil and water separate."},
+        {"One cell forgets the rules",
+         "One cell in a healthy tissue loses its direction and divides again and again: a "
+         "tumour. Radiation makes more of these cells."}};
     return p;
 }
 
@@ -26,7 +33,8 @@ const char *TissueSpace::stage() const {
     const int n = int(tissue.s.cell.size());
     if (preset) return presets()[preset].name;
     if (tissue.s.phase >= 2) return "Gastrula: the lower cells go inside";
-    if (tissue.s.phase == 1) return n < tissue.most ? "Blastula: a hollow ball" : "The hollow ball is complete";
+    if (tissue.s.phase == 1)
+        return n < tissue.most ? "Blastula: a hollow ball" : "The hollow ball is complete";
     return n == 1 ? "One egg cell" : n < 16 ? "The first divisions" : "Morula: a full ball of cells";
 }
 
@@ -76,7 +84,9 @@ void TissueSpace::start() {
         end = 1100;
         size = 58;
         break;
-    case 1: t.ball(1000, seed); break;
+    case 1:
+        t.ball(1000, seed);
+        break;
     case 2:
         t.hollow(1000, seed, true);
         t.kind[0] = {.side = .41f, .order = .5f, .along = .09f};
@@ -116,7 +126,8 @@ void TissueSpace::start() {
     case 6:
         t.hollow(700, seed, false);
         t.most = 2200;
-        if (!t.s.cell.empty()) t.s.cell[t.s.cell.size() / 3].kind = 2, t.s.cell[t.s.cell.size() / 3].next = 40;
+        if (!t.s.cell.empty())
+            t.s.cell[t.s.cell.size() / 3].kind = 2, t.s.cell[t.s.cell.size() / 3].next = 40;
         break;
     }
     t.neighbours();
@@ -130,8 +141,8 @@ void TissueSpace::advance(int n) {
     auto &t = tissue;
     t.noise = float(heat);
     if (preset == 0) {
-        // The rules of the cells change at two times. The state knows which changes are done, thus the result is
-        // the same after a jump of the time slider.
+        // The rules of the cells change at two times. The state knows which changes are done, thus the result
+        // is the same after a jump of the time slider.
         t.kind[0].plain = t.s.phase == 0;
         const int cells = int(t.s.cell.size());
         if (t.s.phase == 0 && cells >= 64) {
@@ -143,8 +154,8 @@ void TissueSpace::advance(int n) {
             t.s.phase = 2;
             t.lower(.2f);
         }
-        // A thin layer around the embryo holds the cells together. After the ball is complete, it dissolves. The
-        // radius: first the volume of the egg, later the area that all cells need side by side.
+        // A thin layer around the embryo holds the cells together. After the ball is complete, it dissolves.
+        // The radius: first the volume of the egg, later the area that all cells need side by side.
         float area = 0;
         for (auto &c : t.s.cell) area += .866f * Tissue::rest * Tissue::rest * c.size * c.size;
         const float full = std::cbrt(float(t.most)) * 1.06f, wide = std::sqrt(area / 12.566f);
@@ -212,7 +223,8 @@ static vec3 familyColour(int i) {
 
 void TissueSpace::draw(const View &v) {
     auto &r = engine.r;
-    if (preset == 0 && tissue.s.phase == 2 && !opened) { // the interesting part is inside now: open the embryo
+    if (preset == 0 && tissue.s.phase == 2 &&
+        !opened) { // the interesting part is inside now: open the embryo
         cut -= .012;
         opened = cut <= .1;
     }
@@ -229,11 +241,15 @@ void TissueSpace::draw(const View &v) {
     for (auto &c : cell) R = std::max(R, glm::length(c.pos) + c.size);
     for (int i = 0; i < n; ++i) {
         const auto &c = cell[i];
-        vec3 colour = c.kind == 0 ? vec3(.13f, .30f, .46f) : c.kind == 1 ? vec3(.70f, .22f, .06f)
-                    : c.kind == 2 ? vec3(.42f, .06f, .20f) : vec3(.16f, .15f, .13f);
-        if (preset == 5) colour = c.kind == 0 ? vec3(.10f, .42f, .50f) : c.kind == 1 ? vec3(.78f, .34f, .08f) : colour;
+        vec3 colour = c.kind == 0   ? vec3(.13f, .30f, .46f)
+                      : c.kind == 1 ? vec3(.70f, .22f, .06f)
+                      : c.kind == 2 ? vec3(.42f, .06f, .20f)
+                                    : vec3(.16f, .15f, .13f);
+        if (preset == 5)
+            colour = c.kind == 0 ? vec3(.10f, .42f, .50f) : c.kind == 1 ? vec3(.78f, .34f, .08f) : colour;
         if (colours == 1 && c.kind < 2) colour = familyColour(c.family);
-        if (colours == 3 && c.kind < 2) colour = glm::mix(vec3(.75f, .45f, .10f), vec3(.06f, .20f, .55f), std::min(1.f, c.age / 10.f));
+        if (colours == 3 && c.kind < 2)
+            colour = glm::mix(vec3(.75f, .45f, .10f), vec3(.06f, .20f, .55f), std::min(1.f, c.age / 10.f));
         if (colours == 2) { // blue outside, orange inside
             const float s = glm::dot(c.p, glm::normalize(v.rel(dvec3(c.pos)))) * -.5f + .5f;
             colour = glm::mix(vec3(.80f, .32f, .06f), vec3(.06f, .28f, .62f), s);
@@ -306,26 +322,48 @@ bool TissueSpace::cancel() {
 void TissueSpace::describe(Properties &p) {
     auto &a = tissue.kind[0], &b = tissue.kind[1];
     p.group("Rules of the cells");
-    p.number("side", "Side by side", a.side, {.least = 0, .most = 1, .help = "The outer sides of two neighbours point in the same direction. This makes a sheet", .format = "%.2f"});
-    p.number("order", "The same direction", a.order, {.least = 0, .most = 1, .help = "The cells agree on one direction in the sheet", .format = "%.2f"});
-    p.number("along", "Longer and thinner", a.along, {.least = 0, .most = .4, .help = "The cells move between each other. The sheet becomes a tube", .format = "%.2f"});
-    p.number("bend", "The lower cells bend", b.bend, {.unit = "rad", .least = 0, .most = .8, .help = "The outer side of these cells becomes narrow. The sheet folds in", .format = "%.2f"});
+    p.number("side", "Side by side", a.side,
+             {.least = 0,
+              .most = 1,
+              .help = "The outer sides of two neighbours point in the same direction. This makes a sheet",
+              .format = "%.2f"});
+    p.number(
+        "order", "The same direction", a.order,
+        {.least = 0, .most = 1, .help = "The cells agree on one direction in the sheet", .format = "%.2f"});
+    p.number("along", "Longer and thinner", a.along,
+             {.least = 0,
+              .most = .4,
+              .help = "The cells move between each other. The sheet becomes a tube",
+              .format = "%.2f"});
+    p.number("bend", "The lower cells bend", b.bend,
+             {.unit = "rad",
+              .least = 0,
+              .most = .8,
+              .help = "The outer side of these cells becomes narrow. The sheet folds in",
+              .format = "%.2f"});
     p.number("glue", "Glue between two kinds", tissue.unlike, {.least = .3, .most = 1.5, .format = "%.2f"});
     p.number("motion", "Random motion", heat, {.least = 0, .most = .15, .format = "%.3f"});
     p.number("water", "Water pressure inside", tissue.pressure, {.least = 0, .most = .1, .format = "%.3f"});
-    p.number("cycle", "Time between two divisions", [this] { return tissue.kind[0].divide * unitMinutes; },
-             [this](double v) { tissue.kind[0].divide = v / unitMinutes; }, {.unit = "min", .least = 0, .most = 120, .help = "0 = no divisions", .format = "%.0f"});
+    p.number(
+        "cycle", "Time between two divisions", [this] { return tissue.kind[0].divide * unitMinutes; },
+        [this](double v) { tissue.kind[0].divide = v / unitMinutes; },
+        {.unit = "min", .least = 0, .most = 120, .help = "0 = no divisions", .format = "%.0f"});
     p.whole("most", "Largest number of cells", tissue.most, {.least = 1, .most = 4000});
     p.group("Picture");
-    p.choice("colours", "Colours", colours, {"Kinds of cells", "Families of the first 8 cells", "Outer and inner sides", "Number of divisions"});
-    p.number("cut", "Cut", cut, {.least = -.9, .most = 1, .help = "1: closed. 0: open to the middle", .format = "%.2f"});
+    p.choice(
+        "colours", "Colours", colours,
+        {"Kinds of cells", "Families of the first 8 cells", "Outer and inner sides", "Number of divisions"});
+    p.number("cut", "Cut", cut,
+             {.least = -.9, .most = 1, .help = "1: closed. 0: open to the middle", .format = "%.2f"});
     p.number("clear", "Transparent", clear, {.least = 0, .most = 1, .format = "%.2f"});
     p.toggle("arrows", "Arrows on the outer sides", arrows);
     p.group("Measurements");
     p.fact("stage", "Step", [this] { return std::string(stage()); });
     p.measure("cells", "Cells", [this] { return double(tissue.s.cell.size()); }, {.format = "%.0f"});
-    p.measure("neighbours", "Neighbours of each cell", [this] { return double(tissue.touching()); }, {.format = "%.1f"});
-    p.measure("hollow", "Hollow", [this] { return tissue.hollowness() * 100; }, {.unit = "%", .help = "0: a full ball. 100: all cells are on the surface", .format = "%.0f"});
+    p.measure("neighbours", "Neighbours of each cell", [this] { return double(tissue.touching()); },
+              {.format = "%.1f"});
+    p.measure("hollow", "Hollow", [this] { return tissue.hollowness() * 100; },
+              {.unit = "%", .help = "0: a full ball. 100: all cells are on the surface", .format = "%.0f"});
     p.measure("tumour", "Tumour cells", [this] { return double(count(2)); }, {.format = "%.0f"});
     p.group("Selected cell");
     p.fact("cell", "Cell", [this] {
@@ -336,7 +374,11 @@ void TissueSpace::describe(Properties &p) {
         return std::to_string(c.id) + ", " + kind[c.kind & 3] + ", " + std::to_string(c.age) + " divisions";
     });
     p.action("divide", "Divide this cell", [this] { divide(selected); });
-    p.action("kill", "Destroy this cell", [this] { kill(selected); }, "A laser destroys the cell. Its neighbours close the hole");
-    p.action("mutate", "Make it a tumour cell", [this] { mutate(selected); }, "The cell forgets the rules and divides without end");
+    p.action(
+        "kill", "Destroy this cell", [this] { kill(selected); },
+        "A laser destroys the cell. Its neighbours close the hole");
+    p.action(
+        "mutate", "Make it a tumour cell", [this] { mutate(selected); },
+        "The cell forgets the rules and divides without end");
 }
 } // namespace qc

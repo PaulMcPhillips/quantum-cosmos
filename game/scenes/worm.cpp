@@ -12,9 +12,8 @@ public:
     int zoomOut() const override { return SceneUniverse; }
 
     void panel() override {
-        ui::title("Experiments");
-        for (int i = 0; i < int(presets().size()); ++i)
-            if (ImGui::Selectable(presets()[i].name, i == preset)) choose(i);
+        experiments(presets(), preset, [this](int i) { choose(i); });
+        inspectSpace();
     }
 };
 

@@ -10,11 +10,11 @@ namespace qc {
 struct CellBody { // must agree with cells.vert and cells.frag
     vec3 pos;     // relative to the origin of the scene
     float radius;
-    vec4 colour;       // linear light. a: 0 to 1, how much of the nucleus you can see
-    vec4 nucleus;      // colour, and its radius relative to the cell (0 = none)
+    vec4 colour;           // linear light. a: 0 to 1, how much of the nucleus you can see
+    vec4 nucleus;          // colour, and its radius relative to the cell (0 = none)
     uint32_t first, count; // its walls
-    float glow;        // 1 = selected
-    float flat_;       // 0 round and wet, 1 dry and flat (skin)
+    float glow;            // 1 = selected
+    float flat_;           // 0 round and wet, 1 dry and flat (skin)
 };
 
 struct CellsLook {
@@ -33,11 +33,12 @@ public:
     void draw(const View &v, const std::vector<CellBody> &cells, const std::vector<vec4> &walls,
               const CellsLook &look, GLuint target, int w, int h);
 
-    // The wall between two cells with the radii a and b. d: from the middle of the first cell to the second one.
+    // The wall between two cells with the radii a and b. d: from the middle of the first cell to the second
+    // one.
     static vec4 wall(vec3 d, float a, float b);
 
-    // Finds all walls of all cells and sets CellBody::first and count. near_(i, f) must call f(j) for each cell j
-    // that can touch cell i.
+    // Finds all walls of all cells and sets CellBody::first and count. near_(i, f) must call f(j) for each
+    // cell j that can touch cell i.
     template <class F>
     static void makeWalls(std::vector<CellBody> &cells, std::vector<vec4> &walls, F near_);
 

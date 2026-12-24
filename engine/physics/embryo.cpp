@@ -4,8 +4,8 @@
 
 namespace qc {
 const char *Embryo::kindName(int k) {
-    static const char *n[] = {"divides",  "dies", "germ cell", "gut",     "muscle",
-                              "nerve",    "other", "skin",     "support", "throat"};
+    static const char *n[] = {"divides", "dies",  "germ cell", "gut",     "muscle",
+                              "nerve",   "other", "skin",      "support", "throat"};
     return n[std::clamp(k, 0, int(KindCount) - 1)];
 }
 
