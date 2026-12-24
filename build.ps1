@@ -3,7 +3,10 @@
 # -Robot runs the tests of the complete program: a robot uses the menus. This needs a graphics card.
 # -Run   starts the program.
 # -NoShortcut  does not write the shortcuts on the desktop.
-param([switch]$Test, [switch]$Robot, [switch]$Run, [switch]$NoShortcut,
+# -Portable  builds a program for other computers. It does not write the path of this project into the
+#            program. Use it for a package that you give away. Such a program finds its data only in its
+#            own folder or in the current folder.
+param([switch]$Test, [switch]$Robot, [switch]$Run, [switch]$NoShortcut, [switch]$Portable,
       [string]$BuildDir = "$PSScriptRoot\build")
 # Windows tools fail when a path has more than 260 characters. A long project path needs a short build folder.
 if (-not $PSBoundParameters.ContainsKey("BuildDir") -and $PSScriptRoot.Length -gt 110) { $BuildDir = "$env:TEMP\QuantumCosmos-build"; Write-Host "The project path is long. The build folder is $BuildDir" }
@@ -25,7 +28,8 @@ if ($env:LIB -notmatch '\\ucrt\\x64') {
 }
 $cm = "$vs\Common7\IDE\CommonExtensions\Microsoft\CMake"
 $env:PATH = "$cm\CMake\bin;$cm\Ninja;$env:PATH"
-if (-not (Test-Path "$BuildDir\build.ninja")) { cmake -S $PSScriptRoot -B $BuildDir -G Ninja -DCMAKE_BUILD_TYPE=Release; if ($LASTEXITCODE) { exit 1 } }
+$portableFlag = if ($Portable) { "ON" } else { "OFF" }
+if (-not (Test-Path "$BuildDir\build.ninja")) { cmake -S $PSScriptRoot -B $BuildDir -G Ninja -DCMAKE_BUILD_TYPE=Release "-DQC_PORTABLE=$portableFlag"; if ($LASTEXITCODE) { exit 1 } }
 cmake --build $BuildDir; if ($LASTEXITCODE) { exit 1 }
 # Put a shortcut on the desktop and let it point to the new programs. One click then starts the newest build.
 # The working folder is the project, thus the programs find data, shaders and the saved systems.

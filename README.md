@@ -40,6 +40,14 @@ nothing. When the path of the project is long, the build folder is `%TEMP%\Quant
 Each build also writes two shortcuts on the desktop: **Quantum Cosmos** and **Cosmos Editor**. They always
 point to the newest build, thus one click starts the program. The option `-NoShortcut` stops this.
 
+A package for other computers needs the option `-Portable`. A normal build writes the path of this project
+into the program, as the last place to look for data. A portable build does not, thus it finds its data only
+in its own folder or in the current folder.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -Portable -NoShortcut -BuildDir C:\Temp\qc-portable
+```
+
 The first start of a scene can need up to 10 seconds, because the graphics driver must translate the shaders.
 It keeps the result, thus all later starts are fast.
 

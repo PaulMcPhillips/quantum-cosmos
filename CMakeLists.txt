@@ -33,7 +33,13 @@ file(GLOB PHYSICS CONFIGURE_DEPENDS engine/core/*.cpp engine/core/*.h engine/phy
 add_library(qc_physics STATIC ${PHYSICS})
 target_link_libraries(qc_physics PUBLIC glm::glm)
 target_include_directories(qc_physics PUBLIC ${CMAKE_SOURCE_DIR})
-target_compile_definitions(qc_physics PRIVATE QC_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+# The program looks for its data in the folder of the program and in the current folder. The path of the
+# source folder is the last chance, because a build folder can be on a different disk. A package for other
+# people must not hold this path: build it with -DQC_PORTABLE=ON.
+option(QC_PORTABLE "Do not compile the path of the source folder into the program" OFF)
+if(NOT QC_PORTABLE)
+  target_compile_definitions(qc_physics PRIVATE QC_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+endif()
 if(MSVC)
   target_compile_options(qc_physics PRIVATE /W3 /arch:AVX2)
 endif()
