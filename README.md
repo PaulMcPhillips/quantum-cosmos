@@ -402,6 +402,11 @@ the menu "New world" and in the file format.
 
 ## Data and licences
 
+The source code is under the **MIT licence**: see [LICENSE](LICENSE). This covers the programs, the shaders
+and the tools, but not the data. Each set of data keeps the licence of its source. Three of them ask for more
+than a name: the star catalogue is CC BY-SA 4.0, the plates of today are ODC-By, and the maps of the planets
+are CC BY 4.0. Name the source when you use them.
+
 | Data | Source | Licence |
 |---|---|---|
 | Positions of planets and moons | JPL Horizons (DE441) | Public |
