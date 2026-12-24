@@ -182,7 +182,8 @@ public:
         return "Left mouse button: launch an object. Pull it to give the object a speed\n"
                "Right mouse button: turn the camera\n"
                "Shift: move the object up or down before you launch it\n"
-               "N: launch tool on or off    Enter: launch    Delete: remove the selected object\n"
+               "N: launch tool on or off    Enter: launch    Esc: cancel the launch\n"
+               "Delete: remove the selected object\n"
                "Ctrl + Z: undo the last action    C: the camera follows the selected object";
     }
 
