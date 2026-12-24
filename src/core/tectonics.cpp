@@ -8,6 +8,7 @@
 namespace qc {
 static constexpr double deg = k::pi / 180;
 
+// Longitude and latitude in degrees -> direction from the centre of the planet.
 dvec3 onGlobe(double lon, double lat) {
     lon *= deg;
     lat *= deg;
@@ -253,6 +254,7 @@ int PlateHistory::shapeAt(dvec3 p, double age) const {
     return found;
 }
 
+// The file has the borders for each 5 million years. This function gives the nearest ones.
 const std::vector<PlateBorder> &PlateHistory::borders(double age) const {
     static const std::vector<PlateBorder> none;
     if (lines.empty()) return none;
@@ -306,6 +308,7 @@ bool PlatesNow::load(const std::string &folder) {
     return true;
 }
 
+// Finds the plate of today at a place. A place is inside a shape when it is inside one of its triangles.
 int PlatesNow::plateAt(dvec3 p) const {
     vec3 q(p);
     for (auto &s : shapes)
@@ -340,6 +343,52 @@ std::string regionName(dvec3 p) {
     return name;
 }
 
+// Sea level, ice and plants of the past. The table has rounded values from the geological literature. Between
+// two lines of the table, the function mixes the values.
+Climate pastClimate(double age) {
+    Climate c;
+    // The sea level follows the volume of the oceans: many young, high ridges push the water onto the land.
+    // The numbers are between the curves of Haq (1987, 2005) and Miller (2005).
+    static const double sea[][2] = {{0, 0},     {3, 20},    {15, 40},   {34, 65},   {50, 120},  {66, 130},
+                                    {80, 170},  {95, 170},  {120, 130}, {145, 90},  {165, 80},  {180, 30},
+                                    {200, 10},  {225, 20},  {250, 5},   {280, 30},  {320, 30},  {340, 90},
+                                    {360, 130}, {380, 140}, {400, 80},  {420, 110}, {450, 200}, {470, 170},
+                                    {510, 100}, {541, 10},  {600, 0}};
+    c.sea = 0;
+    for (size_t i = 1; i < std::size(sea); ++i)
+        if (age >= sea[i - 1][0] && age < sea[i][0])
+            c.sea = glm::mix(sea[i - 1][1], sea[i][1], (age - sea[i - 1][0]) / (sea[i][0] - sea[i - 1][0]));
+
+    // Ice ages: {start, end, ice in the north, ice in the south}
+    static const double ice[][4] = {{2.6, 0, 78, 66},   {34, 2.6, 91, 67}, {335, 260, 91, 58},
+                                    {450, 440, 91, 60}, {650, 635, 0, 0},  {717, 661, 0, 0}};
+    c.iceNorth = c.iceSouth = 91;
+    for (auto &i : ice)
+        if (age <= i[0] && age >= i[1]) {
+            c.iceNorth = i[2];
+            c.iceSouth = i[3];
+            break;
+        }
+    // The first small land plants lived about 470 million years ago. The first forests grew 385 million years
+    // ago.
+    c.plants = std::clamp((470 - age) / 85, 0., 1.);
+    return c;
+}
+
+const char *periodName(double time) {
+    // The time scale of the International Commission on Stratigraphy: start of each period in Ma.
+    static const std::pair<double, const char *> list[] = {
+        {2.58, "Quaternary"}, {23, "Neogene"},     {66, "Paleogene"},     {145, "Cretaceous"},
+        {201.4, "Jurassic"},  {251.9, "Triassic"}, {298.9, "Permian"},    {358.9, "Carboniferous"},
+        {419.2, "Devonian"},  {443.8, "Silurian"}, {485.4, "Ordovician"}, {538.8, "Cambrian"},
+        {635, "Ediacaran"},   {720, "Cryogenian"}, {1000, "Tonian"}};
+    if (time > 0) return "Future";
+    for (auto &[start, name] : list)
+        if (-time <= start) return name;
+    return "Tonian";
+}
+
+// Reads the small height map of the Earth for the physics. The picture uses a larger one.
 bool EarthHeights::load(const std::string &folder) {
     Reader f;
     if (!f.open(folder + "/earth_height.bin") || f.d.size() != 720 * 360 * 2) return false;
@@ -348,12 +397,14 @@ bool EarthHeights::load(const std::string &folder) {
     return true;
 }
 
+// Mean height in m near a direction.
 double EarthHeights::at(dvec3 p) const {
     dvec2 l = lonLat(p);
     int x = std::clamp(int((l.x + 180) * 2), 0, 719), y = std::clamp(int((90 - l.y) * 2), 0, 359);
     return double(v[size_t(y) * 720 + x]) - 32768;
 }
 
+// Makes the start of the force model: the crust, the plates and the speeds of today.
 EarthStart earthToday(const CubeGrid &g, const PlatesNow &now, const PlateHistory &past,
                       const EarthHeights &h) {
     EarthStart s;
@@ -410,6 +461,7 @@ vec3 CubeGrid::direction(int face, double u, double v) const {
     }
 }
 
+// Finds the cell that contains a direction.
 int CubeGrid::at(vec3 p) const {
     float x = std::abs(p.x), y = std::abs(p.y), z = std::abs(p.z), a, b, m;
     int f;

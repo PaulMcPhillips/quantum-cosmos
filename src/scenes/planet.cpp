@@ -78,6 +78,18 @@ void PlanetPainter::draw(Renderer &r, const PlanetLook &p) {
     s.set("uCraters", int(p.craters));
     s.set("uEarth", int(p.earth && p.night && p.cloudMap));
     s.set("uRelief", p.heightMap ? p.relief : 0.f);
+    // Moving plates need the maps of today, because the shader turns these maps with the plates.
+    bool moving = p.plates && p.day && p.heightMap;
+    s.set("uPlates", moving ? p.plates : 0);
+    s.set("uFloor", int(moving && p.seaFloor));
+    s.set("uShowPlates", moving ? p.plateColours : 0.f);
+    if (moving) {
+        s.set("uWarp", p.plateCell);
+        s.set("uGeo", p.geo);
+        s.set("uIce", p.ice);
+        s.set("uBasin", p.basin);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 3, p.plateTable);
+    }
     int dw = 4096, hw = 4096; // the widths of the maps in pixels
     if (p.day) glGetTextureLevelParameteriv(p.day, 0, GL_TEXTURE_WIDTH, &dw);
     if (p.heightMap) glGetTextureLevelParameteriv(p.heightMap, 0, GL_TEXTURE_WIDTH, &hw);
@@ -88,8 +100,9 @@ void PlanetPainter::draw(Renderer &r, const PlanetLook &p) {
     if (p.airDensity > 0) outer = std::max(outer, (1 + p.airHeight * 9) * 1.002f);
     if (ring) outer = std::max(outer, p.ringOut * 1.01f);
     s.set("uOuter", outer);
-    const GLuint tex[5] = {p.day, p.night, p.cloudMap, p.ringMap, p.heightMap};
-    glBindTextures(0, 5, tex);
+    const GLuint tex[7] = {
+        p.day, p.night, p.cloudMap, p.ringMap, p.heightMap, moving ? p.plateId : 0, moving ? p.plateData : 0};
+    glBindTextures(0, 7, tex);
     if (!vao) glCreateVertexArrays(1, &vao);
     r.blend(1);
     glBindVertexArray(vao);

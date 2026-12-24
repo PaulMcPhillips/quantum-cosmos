@@ -12,7 +12,8 @@
 namespace qc {
 // The buttons at the top right. They are the same for all scales.
 struct Overlays {
-    bool radiation = false, gravity = false, magnetic = false, paths = true, labels = true;
+    bool radiation = false, gravity = false, magnetic = false, paths = true, labels = true, plates = false;
+    bool plateColours = false, seaFloor = false; // two more views for the plate tectonics
 };
 
 // An object that one scene gives to a different scene.
@@ -121,6 +122,8 @@ public:
     virtual int zoomOut() const { return -1; } // the next scene when the mouse wheel reaches the limit
 
     virtual void overlayNote() {} // explains the overlay buttons at this scale
+
+    virtual bool hasPlates() const { return false; } // the button "Plates" has a function in this scene
 };
 
 // Base class for simulations that calculate step by step. It records states, thus the slider can go back.
@@ -214,26 +217,27 @@ inline void title(App &a, const char *t) {
     ImGui::Separator();
 }
 
-// A slider with its name above it. `log` gives a logarithmic scale.
-inline bool slide(const char *n, double *v, double lo, double hi, const char *f = "%.3g", bool log = false) {
+// Draws the name of a slider, and returns the text that Dear ImGui needs to identify the slider.
+inline std::string sliderName(const char *n) {
     ImGui::TextDisabled("%s", n);
     ImGui::SetNextItemWidth(-1);
-    ImGui::PushID(n);
-    bool r = ImGui::SliderScalar("##s", ImGuiDataType_Double, v, &lo, &hi, f,
-                                 log ? ImGuiSliderFlags_Logarithmic : 0);
-    ImGui::PopID();
-    return r;
+    return std::string("##") + n;
+}
+
+// A slider with its name above it. `log` gives a logarithmic scale. Ctrl + click lets the user type a value.
+// "AlwaysClamp" keeps a typed value inside of the limits.
+inline bool slide(const char *n, double *v, double lo, double hi, const char *f = "%.3g", bool log = false) {
+    return ImGui::SliderScalar(sliderName(n).c_str(), ImGuiDataType_Double, v, &lo, &hi, f,
+                               ImGuiSliderFlags_AlwaysClamp | (log ? ImGuiSliderFlags_Logarithmic : 0));
 }
 
 // The same slider for whole numbers.
 inline bool slideI(const char *n, int *v, int lo, int hi) {
-    ImGui::TextDisabled("%s", n);
-    ImGui::SetNextItemWidth(-1);
-    ImGui::PushID(n);
-    bool r = ImGui::SliderInt("##s", v, lo, hi);
-    ImGui::PopID();
-    return r;
+    return ImGui::SliderInt(sliderName(n).c_str(), v, lo, hi, "%d", ImGuiSliderFlags_AlwaysClamp);
 }
+
+// For tests: if this pointer is not null, each row also adds its name and its value here. See app/robot.h.
+inline std::vector<std::pair<std::string, std::string>> *record = nullptr;
 
 // One line with a name and a value.
 inline void row(const char *k, const char *f, ...) {
@@ -241,6 +245,14 @@ inline void row(const char *k, const char *f, ...) {
     ImGui::SameLine(140);
     va_list a;
     va_start(a, f);
+    if (record) {
+        char b[256];
+        va_list c; // the list can be read only one time, thus this needs a copy
+        va_copy(c, a);
+        vsnprintf(b, sizeof b, f, c);
+        va_end(c);
+        record->push_back({k, b});
+    }
     ImGui::TextV(f, a);
     va_end(a);
 }

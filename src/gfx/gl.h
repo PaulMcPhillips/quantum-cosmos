@@ -87,7 +87,9 @@
     X(PFNGLBINDTEXTURESPROC, glBindTextures)                                  \
     X(PFNGLNAMEDFRAMEBUFFERTEXTURELAYERPROC, glNamedFramebufferTextureLayer)  \
     X(PFNGLCLEARNAMEDFRAMEBUFFERFVPROC, glClearNamedFramebufferfv)            \
-    X(PFNGLGETTEXTUREIMAGEPROC, glGetTextureImage)
+    X(PFNGLGETTEXTUREIMAGEPROC, glGetTextureImage)                            \
+    X(PFNGLNAMEDFRAMEBUFFERDRAWBUFFERSPROC, glNamedFramebufferDrawBuffers)    \
+    X(PFNGLCLEARNAMEDFRAMEBUFFERUIVPROC, glClearNamedFramebufferuiv)
 // clang-format on
 #define X(type, name) extern type name;
 QC_GL_FUNCTIONS(X)

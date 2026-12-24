@@ -31,13 +31,15 @@ if(MSVC)
 endif()
 
 # 2. The program.
-file(GLOB APP CONFIGURE_DEPENDS src/app/*.cpp src/gfx/*.cpp src/scenes/*.cpp src/gfx/*.h src/scenes/*.h)
+file(GLOB APP CONFIGURE_DEPENDS src/app/*.cpp src/gfx/*.cpp src/scenes/*.cpp src/app/*.h src/gfx/*.h src/scenes/*.h)
 if(APP)
   add_executable(QuantumCosmos ${APP}
     ${imgui_SOURCE_DIR}/imgui.cpp ${imgui_SOURCE_DIR}/imgui_draw.cpp ${imgui_SOURCE_DIR}/imgui_tables.cpp ${imgui_SOURCE_DIR}/imgui_widgets.cpp
     ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp)
   target_include_directories(QuantumCosmos PRIVATE src third_party ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
   target_link_libraries(QuantumCosmos PRIVATE qc_core glfw)
+  # Dear ImGui then tells src/app/robot.cpp where each button is. The robot uses this for tests.
+  target_compile_definitions(QuantumCosmos PRIVATE IMGUI_ENABLE_TEST_ENGINE)
 endif()
 
 # 3. A tool that converts public map files into textures. "tools/fetch_data.py maps" uses it.

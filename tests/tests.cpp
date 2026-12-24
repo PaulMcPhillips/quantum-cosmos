@@ -695,6 +695,16 @@ static void drift() {
           std::max({venus.ratio, mars.ratio, moon.ratio, mercury.ratio}) < 1,
           std::max({venus.ratio, mars.ratio, moon.ratio, mercury.ratio}));
 
+    // The climate of the past
+    Climate today = pastClimate(0), warm = pastClimate(90), frozen = pastClimate(700);
+    check("Sea level: 0 today, more than 150 m at 90 million years", today.sea == 0 && warm.sea > 150,
+          warm.sea);
+    check("Ice: at the poles today, none at 90 and everywhere at 700 million years",
+          today.iceSouth < 70 && warm.iceSouth > 90 && warm.iceNorth > 90 && frozen.iceNorth == 0);
+    check("Names of the periods",
+          std::string(periodName(-70)) == "Cretaceous" && std::string(periodName(-60)) == "Paleogene" &&
+              std::string(periodName(-1000)) == "Tonian" && std::string(periodName(5)) == "Future");
+
     PlatesNow now;
     PlateHistory past;
     EarthHeights heights;
@@ -763,6 +773,18 @@ static void drift() {
     check("  no gaps in the crust", empty == 0, empty);
     check("  mean age of the sea floor in Ma (Earth: 64)", age / sea > 40 && age / sea < 100, age / sea);
     check("  highest area in m (Tibet: 5000)", top > 2500 && top < 7000, top);
+    // A different planet: Mars with a wet and hot inside. The plates must continue after the first push.
+    PlateWorld::Settings mars_;
+    mars_.radius = 3390;
+    mars_.gravity = 3.71;
+    mars_.pull = .5;
+    auto m = randomWorld(std::make_shared<CubeGrid>(48), mars_, 12, 2);
+    while (m->time < 60) m->step(.5);
+    auto view = m->frame();
+    check("Other planets: the forces keep the plates in motion (mm/year)",
+          view.speed > 10 && view.speed < 150, view.speed);
+    check("  ridges make new crust (km2/year)", view.created > .2 && view.created < 5, view.created);
+
     // The same seed gives the same future, and another seed gives another future.
     auto run = [&](uint64_t seed) {
         PlateWorld q(g, set, s.cells, s.spins, seed, s.slabs);

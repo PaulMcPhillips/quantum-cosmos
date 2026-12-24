@@ -1,13 +1,17 @@
 // The glow of billions of stars that are too weak to draw one by one, and the dust that hides them.
 #include "common.glsl"
+#include "cube.glsl"
 in vec2 vUv;
 out vec4 o;
 uniform vec3 uEye;
 uniform mat3 uToWorld;
 uniform float uGyr, uPattern, uBright, uArm; // eye in galactic axes, kpc
+uniform int uFace;  // -1 = the view of the camera, 0 to 5 = a face of a cube map
+uniform vec4 uTile; // the part of the face that this picture fills: corner and size, 0 to 1
 
 void main() {
-    vec3 rd = transpose(uToWorld) * pixelRay(vUv * 2. - 1.), ro = uEye;
+    vec3 ray = uFace < 0 ? pixelRay(vUv * 2. - 1.) : faceRay(uFace, (uTile.xy + vUv * uTile.zw) * 2. - 1.);
+    vec3 rd = transpose(uToWorld) * ray, ro = uEye;
     float z = 1.8, rm = 17.;
     float t0 = 0., t1 = 1e4; // limits: a flat cylinder
     if (abs(rd.z) > 1e-5) {
@@ -32,7 +36,7 @@ void main() {
     }
     if (t0 <= 0.) t0 = min(.35, t1 * .5); /* the near stars are drawn one by one */
     vec3 col = vec3(0), T = vec3(1);
-    const int N = 64;
+    int N = uFace < 0 ? 64 : 128; // the stored sky is calculated one time only, thus it can be better
     float jit = hash1(vec3(gl_FragCoord.xy, 5.)), L = t1 - t0, prev = t0;
     bool inside = t0 <= .35;
     float ba = -uPattern * 1.4 * uGyr + .47, cb = cos(ba), sb = sin(ba);

@@ -29,6 +29,17 @@ struct PlanetLook {
     GLuint day = 0, night = 0, cloudMap = 0, ringMap = 0, heightMap = 0; // textures, 0 = none
     float relief = 0; // planet radii for each metre of height
     bool earth = false;
+
+    // Plate tectonics (see plates.h). plates: 0 = off, 1 = published past, 2 = force model, 3 = today
+    int plates = 0;
+    GLuint plateId = 0, plateData = 0, plateTable = 0;
+    float plateCell = 0;  // size of one map cell in radians
+    vec4 geo{0, 1, 1, 1}; // sea level in m, height of young mountains, plants, colours of today
+    vec3 ice{.978f, .914f,
+             0};            // sine of the latitude where the ice starts (north, south), 1 = old ice is gone
+    float plateColours = 0; // 1 = each plate has its own colour
+    bool seaFloor = false;  // no water, colours for the age of the sea floor
+    float basin = 0;        // m, see uBasin in planet.frag
 };
 
 // Data of a real planet or moon that only the renderer needs.

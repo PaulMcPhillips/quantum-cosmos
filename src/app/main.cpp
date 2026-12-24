@@ -1,5 +1,6 @@
 // QuantumCosmos: a simulator for all scales, from quarks to galaxies.
 // This file makes the window, the menu and the main loop. Each scale is a "Scene".
+#include "robot.h"
 #include "../scenes/scene.h"
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_opengl3.h"
@@ -27,6 +28,7 @@ struct Options {
     bool noUi = false, tour = false;
     double wheel = 0;
     int preset = -1;
+    std::string play; // steps for the robot
 };
 
 static void style(App &app, float scale) { // dark theme with one accent colour
@@ -156,14 +158,16 @@ int main(int argc, char **argv) {
             o.tour = true;
         else if (a == "--preset")
             o.preset = atoi(next());
+        else if (a == "--play")
+            o.play = next();
         else if (a == "--size")
             sscanf(next(), "%dx%d", &o.w, &o.h);
         else {
             printf("Options: --scene NAME or 0..%d  --focus NAME  --time T  --dist D  --yaw A  --pitch A  "
                    "--rate R  "
-                   "--overlay rgm  --simulate SECONDS  --frames N  --shot FILE.png  --size WxH  --no-ui  "
+                   "--overlay rgmtcf  --simulate SECONDS  --frames N  --shot FILE.png  --size WxH  --no-ui  "
                    "--preset N  --tour (opens all scenes, for a test)  --wheel V (turns the wheel, for a "
-                   "test)\n",
+                   "test)  --play FILE (a robot uses the menus, see src/app/robot.h)\n",
                    SceneCount - 1);
             return a == "--help" ? 0 : 1;
         }
@@ -172,7 +176,7 @@ int main(int argc, char **argv) {
         printf("GLFW did not start.\n");
         return 1;
     }
-    bool hidden = !o.shot.empty() || o.tour;
+    bool hidden = !o.shot.empty() || o.tour || !o.play.empty();
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 5);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
@@ -227,6 +231,9 @@ int main(int argc, char **argv) {
             if (c == 'r') app.ov.radiation = true;
             if (c == 'g') app.ov.gravity = true;
             if (c == 'm') app.ov.magnetic = true;
+            if (c == 't') app.ov.plates = true;
+            if (c == 'c') app.ov.plateColours = true;
+            if (c == 'f') app.ov.seaFloor = true;
             if (c == 'P') app.ov.paths = false;
             if (c == 'L') app.ov.labels = false;
         }
@@ -267,6 +274,25 @@ int main(int argc, char **argv) {
         double t0 = 0;
         dvec2 press{0, 0};
         bool drag = false;
+        // Saves the finished picture in a PNG file. Only the hidden mode uses this.
+        auto save = [&](const std::string &file) {
+            std::vector<unsigned char> px(size_t(o.w) * o.h * 3);
+            glBindFramebuffer(GL_FRAMEBUFFER, shotFbo);
+            glPixelStorei(GL_PACK_ALIGNMENT, 1);
+            glReadPixels(0, 0, o.w, o.h, GL_RGB, GL_UNSIGNED_BYTE, px.data());
+            stbi_flip_vertically_on_write(1); // OpenGL starts at the bottom, PNG starts at the top
+            if (!stbi_write_png(file.c_str(), o.w, o.h, 3, px.data(), o.w * 3))
+                printf("Cannot write %s\n", file.c_str());
+        };
+        Robot robot;
+        if (!o.play.empty()) {
+            robot.load(o.play);
+            robot.status = [&] {
+                Scene &q = *scenes[cur];
+                return std::string(q.name()) + ": " + q.timeText(q.now()) +
+                       (q.playing ? ", playing" : ", paused") + ", " + q.rateText();
+            };
+        }
         while (!glfwWindowShouldClose(win)) {
             glfwPollEvents();
             double tn = glfwGetTime(), dt = std::clamp(tn - last, 1e-4, .1);
@@ -293,7 +319,8 @@ int main(int argc, char **argv) {
                 }
                 if (step == 0) app.go(i % SceneCount);
                 Scene &q = *scenes[cur];
-                if (step == 6) app.ov = {true, true, true, true, true};
+                if (step == 4 && i >= SceneCount) q.choose(i % 4 + 1); // the second visit opens an experiment
+                if (step == 6) app.ov = {true, true, true, true, true, true, true, i < SceneCount};
                 if (step == 14) app.ov = {};
                 if (step == 10) q.seek(q.tMin() + (q.tMax() - q.tMin()) * .01);
                 if (step == 18) q.seek(q.tMin());
@@ -313,6 +340,15 @@ int main(int argc, char **argv) {
             if (hidden) {
                 io.DisplaySize = {float(ww), float(wh)};
                 io.DeltaTime = 1 / 60.f;
+            }
+            if (!o.play.empty()) {
+                if (frame == 0) ren.textures.waitAll();
+                if (!robot.update(s.busy())) {
+                    printf("Shader errors %d, OpenGL errors %d\n", Shader::errorCount(), glErrors);
+                    code = Shader::errorCount() || glErrors || robot.errors;
+                    ImGui::EndFrame();
+                    break;
+                }
             }
             ImGui::NewFrame();
             app.labelBoxes.clear();
@@ -372,6 +408,7 @@ int main(int argc, char **argv) {
                 if (ImGui::IsKeyPressed(ImGuiKey_M)) app.ov.magnetic = !app.ov.magnetic;
                 if (ImGui::IsKeyPressed(ImGuiKey_P)) app.ov.paths = !app.ov.paths;
                 if (ImGui::IsKeyPressed(ImGuiKey_L)) app.ov.labels = !app.ov.labels;
+                if (ImGui::IsKeyPressed(ImGuiKey_T) && s.hasPlates()) app.ov.plates = !app.ov.plates;
                 if (ImGui::IsKeyPressed(ImGuiKey_F1)) help = !help;
                 if (ImGui::IsKeyPressed(ImGuiKey_F5)) Shader::reloadAll();
                 if (ImGui::IsKeyPressed(ImGuiKey_Period)) s.rate = std::min(s.rateMax(), s.rate * 2);
@@ -415,7 +452,7 @@ int main(int argc, char **argv) {
                     if (ImGui::Button(sceneNames[i].button)) app.go(i);
                     if (on) ImGui::PopStyleColor();
                 }
-                float need = 340 * sx;
+                float need = (s.hasPlates() ? 402 : 340) * sx;
                 if (ImGui::GetContentRegionMax().x - need >
                     ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x)
                     ImGui::SameLine(ImGui::GetContentRegionMax().x - need);
@@ -426,6 +463,11 @@ int main(int argc, char **argv) {
                 toggle("Magnetic", &app.ov.magnetic, {.65f, .2f, .35f, 1},
                        "Show magnetic fields and poles (M)");
                 ImGui::SameLine(0, 4);
+                if (s.hasPlates()) {
+                    toggle("Plates", &app.ov.plates, {.7f, .4f, .1f, 1},
+                           "Show the borders and the motion of the plates (T)");
+                    ImGui::SameLine(0, 4);
+                }
                 toggle("Paths", &app.ov.paths, {.15f, .5f, .35f, 1}, "Show paths (P)");
                 ImGui::SameLine(0, 4);
                 toggle("Labels", &app.ov.labels, {.35f, .38f, .45f, 1}, "Show names (L)");
@@ -503,7 +545,8 @@ int main(int argc, char **argv) {
                     ImGui::TextUnformatted(
                         "Drag: turn the camera\nWheel: zoom. At the limit, the wheel goes to the next "
                         "scale.\nClick: select an object\nSpace: play or pause\n, and . : slower or "
-                        "faster\nR G M P L: radiation, gravity, magnetic, paths, labels\nH: hide the menu    "
+                        "faster\nR G M P L: radiation, gravity, magnetic, paths, labels\nT: plate "
+                        "tectonics\nH: hide the menu    "
                         " F11: full screen     F5: load the shaders again\n\nTime slider: drag it to go to "
                         "any time. If the time is not calculated yet,\nthe program calculates all steps up "
                         "to it.");
@@ -520,9 +563,13 @@ int main(int argc, char **argv) {
             glDisable(GL_DEPTH_TEST);
             ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
             glDisable(GL_SCISSOR_TEST);
-            if (!hidden) glfwSwapBuffers(win);
+            if (!hidden)
+                glfwSwapBuffers(win);
+            else
+                glFinish(); // without a monitor, nothing else stops the program from sending too many frames
             ++frame;
-            if (hidden && !o.tour) {
+            if (!robot.picture.empty()) save(robot.picture);
+            if (hidden && !o.tour && !robot.active()) {
                 if (frame == 2) ren.textures.waitAll();
                 if (frame == 6) {
                     glFinish();
@@ -532,11 +579,7 @@ int main(int argc, char **argv) {
                 if (frame >= want && !s.busy()) {
                     glFinish();
                     double ms = (glfwGetTime() - t0) * 1000 / std::max(1, frame - 6);
-                    std::vector<unsigned char> px(size_t(ww) * wh * 3);
-                    glPixelStorei(GL_PACK_ALIGNMENT, 1);
-                    glReadPixels(0, 0, ww, wh, GL_RGB, GL_UNSIGNED_BYTE, px.data());
-                    stbi_flip_vertically_on_write(1);
-                    stbi_write_png(o.shot.c_str(), ww, wh, 3, px.data(), ww * 3);
+                    save(o.shot);
                     printf("%s: %.1f ms per frame, shader errors %d, OpenGL errors %d\n", s.name(), ms,
                            Shader::errorCount(), glErrors);
                     code = Shader::errorCount() || glErrors;

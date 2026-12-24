@@ -20,6 +20,7 @@ static constexpr double fullSlab = 660; // km. At this depth the hard lower mant
 // Matrices are faster than quaternions for many points.
 static mat3 matrixOf(const dquat &q) { return mat3(glm::mat3_cast(q)); }
 
+// Fills the globe with crust. Each cell of the grid gets one piece that belongs to one plate.
 PlateWorld::PlateWorld(std::shared_ptr<const CubeGrid> grid_, Settings s, const std::vector<Cell> &start,
                        std::vector<dvec3> spins, uint64_t seed, const std::vector<std::pair<int, int>> &slabs)
     : set(s), grid(std::move(grid_)), turn(most, dquat(1, 0, 0, 0)), spin(most, dvec3(0)),
@@ -62,6 +63,7 @@ PlateWorld::PlateWorld(std::shared_ptr<const CubeGrid> grid_, Settings s, const 
     }
 }
 
+// Adds one piece of crust in a cell of a plate. The result is its number in the list `crust`.
 int PlateWorld::addCrust(int cell, int plate, float land, float born, uint8_t origin) {
     if (slot[plate].empty()) slot[plate].assign(grid->cells, -1);
     slot[plate][cell] = int(crust.size());
@@ -103,6 +105,8 @@ bool PlateWorld::heavier(const Crust &a, const Crust &b) const {
     return a.plate < b.plate;
 }
 
+// Finds which crust is visible. Each plate has its own grid that turns with the plate. For each cell of the
+// planet, this function looks into all plates at this place and selects the crust on top.
 void PlateWorld::locate() {
     const CubeGrid &g = *grid;
     std::vector<mat3> out(most), in(most);
@@ -148,6 +152,8 @@ void PlateWorld::locate() {
         if (top[c] >= 0) area[crust[top[c]].plate] += g.area[c];
 }
 
+// Finds the borders. A border is between two neighbour cells with different plates. The difference of the two
+// speeds gives the type: the plates move apart, together or past each other.
 void PlateWorld::findEdges() {
     const CubeGrid &g = *grid;
     edges.clear();
@@ -338,6 +344,8 @@ void PlateWorld::solveSpins() {
     }
 }
 
+// Two plates that move together cover the same cells. This function removes the lower one: sea floor sinks
+// into the mantle, and continental rock is pushed onto the other plate, where it makes mountains.
 void PlateWorld::sink(double dt) {
     const CubeGrid &g = *grid;
     // 1. The slabs become longer. When the motion stops, the slab breaks off and sinks into the deep mantle.
@@ -387,6 +395,7 @@ void PlateWorld::sink(double dt) {
     consumed = lost * set.radius * set.radius / (dt * 1e6);
 }
 
+// Two plates that move apart leave empty cells. Hot rock comes up and fills them with new sea floor.
 double PlateWorld::fillGaps() {
     const CubeGrid &g = *grid;
     std::vector<int> holes, later;
@@ -473,6 +482,7 @@ void PlateWorld::spread() {
     }
 }
 
+// Volcanoes beside the trenches add rock. Rain and rivers (erosion) remove rock from high mountains.
 void PlateWorld::mountains(double dt) {
     const CubeGrid &g = *grid;
     const double R2 = set.radius * set.radius;
@@ -524,6 +534,7 @@ dvec3 PlateWorld::startOf(const Crust &c) const {
     return origins[c.origin == 255 ? 0 : c.origin] * dvec3(grid->centre[c.cell]);
 }
 
+// Finds a name for the text of an event, for example "Africa". The name comes from the land that is nearest.
 std::string PlateWorld::nameNear(int plate, dvec3 place) const {
     if (!set.earth) return "";
     // Collect the names of all land within 2500 km. The most frequent name is the best description.
@@ -542,6 +553,7 @@ std::string PlateWorld::nameNear(int plate, dvec3 place) const {
     return nearest;
 }
 
+// Finds a number that no plate uses. The result is -1 when all numbers are in use.
 int PlateWorld::freePlate() const {
     std::vector<char> used(most, 0);
     for (auto &c : crust) used[c.plate] = 1;
@@ -550,6 +562,7 @@ int PlateWorld::freePlate() const {
     return -1;
 }
 
+// Makes a new plate from the marked cells of a plate. The new plate starts with the same motion.
 int PlateWorld::split(int plate, const std::vector<char> &side) {
     int to = freePlate();
     if (to < 0) return -1;
@@ -812,6 +825,7 @@ void PlateWorld::reorganise(double dt) {
     }
 }
 
+// One time step: calculate the speeds from the forces, move the plates, then repair the crust at the borders.
 void PlateWorld::step(double dt) {
     for (int p = 0; p < most; ++p) {
         double w = glm::length(spin[p]);
@@ -841,6 +855,8 @@ void PlateWorld::step(double dt) {
     }
 }
 
+// Volume of all continental rock in km3. The tests use it: this rock must not appear or disappear without a
+// cause.
 double PlateWorld::landVolume() const {
     double v = 0;
     for (auto &c : crust) v += c.land * grid->area[c.cell];
@@ -853,6 +869,7 @@ int PlateWorld::plates() const {
 
 double PlateWorld::cover(int p) const { return area[p] / (4 * k::pi); }
 
+// Mean speed of a plate in mm per year (root mean square of all its cells).
 double PlateWorld::speed(int plate) const {
     double sum = 0, w = 0;
     for (int c = 0; c < grid->cells; ++c)
@@ -869,12 +886,14 @@ double PlateWorld::heightOf(const Crust &c) const {
     return c.land <= 0 ? sea : std::max(sea, landHeight(c.land));
 }
 
+// Makes a small copy of the present state for the picture.
 PlateFrame PlateWorld::frame() const {
     const CubeGrid &g = *grid;
     PlateFrame f;
     f.time = float(time);
     f.id.resize(g.cells);
     f.height.resize(g.cells);
+    f.change.resize(g.cells);
     f.age.resize(g.cells);
     f.volcano.resize(g.cells);
     std::vector<int> number(size_t(most) * 256, -1); // (plate, origin) -> number in `parts`
@@ -894,11 +913,11 @@ PlateFrame PlateWorld::frame() const {
         double h = heightOf(q);
         if (h > 0) f.dry += g.area[c] / float(4 * k::pi);
         f.highest = std::max(f.highest, float(h));
-        if (q.origin != 255) { // sea floor becomes deeper with age, land follows its thickness
-            double age = -q.born;
-            h -= q.first > 0 ? std::max(landHeight(q.first), -oceanDepth(age)) : -oceanDepth(age);
-        }
         f.height[c] = int16_t(std::clamp(h, -12000., 12000.));
+        if (q.origin != 255) { // sea floor becomes deeper with age, land follows its thickness
+            double sea = -oceanDepth(-q.born), old = q.first > 0 ? std::max(landHeight(q.first), sea) : sea;
+            f.change[c] = int16_t(std::clamp(h - old, -12000., 12000.));
+        }
         f.age[c] = isLand(q) ? 255 : uint8_t(std::clamp(time - q.born, 0., 254.));
         f.volcano[c] = uint8_t(q.volcano * 255);
         f.speed += float(glm::length(glm::cross(spin[q.plate], dvec3(g.centre[c]))) * set.radius * g.area[c] /
@@ -916,6 +935,7 @@ PlateFrame PlateWorld::frame() const {
     return f;
 }
 
+// Starts a thread that calculates the future in advance. The time slider can then go to each time at once.
 void PlateFilm::start(std::function<std::unique_ptr<PlateWorld>()> make, double end) {
     stop();
     quit = false;
@@ -943,6 +963,7 @@ void PlateFilm::stop() {
     if (worker.joinable()) worker.join();
 }
 
+// Gives the frame before the time t and the frame after it. The picture mixes the two frames.
 std::pair<std::shared_ptr<const PlateFrame>, std::shared_ptr<const PlateFrame>>
 PlateFilm::around(double t) const {
     std::lock_guard<std::mutex> hold(lock);
@@ -979,5 +1000,20 @@ std::vector<PlateWorld::Cell> randomPlates(const CubeGrid &g, int count, uint64_
         out[c].age = 90;
     }
     return out;
+}
+
+std::unique_ptr<PlateWorld> randomWorld(std::shared_ptr<const CubeGrid> g, PlateWorld::Settings s, int count,
+                                        uint64_t seed) {
+    Rng rng;
+    rng.s = hash64(seed + 99);
+    std::vector<dvec3> spins;
+    for (int i = 0; i < count; ++i) spins.push_back(rng.direction() * (40 / s.radius));
+    // At half of the borders, one of the plates already hangs in the mantle and pulls.
+    std::vector<std::pair<int, int>> slabs;
+    for (int a = 0; a < count; ++a)
+        for (int b = a + 1; b < count; ++b)
+            if (rng.uniform() < .5) slabs.push_back(rng.uniform() < .5 ? std::pair(a, b) : std::pair(b, a));
+    auto cells = randomPlates(*g, count, seed);
+    return std::make_unique<PlateWorld>(std::move(g), s, cells, spins, seed, slabs);
 }
 } // namespace qc

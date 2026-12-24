@@ -133,10 +133,10 @@ PlateBudget plateBudget(double heatFlow, double surfaceK, double mantleK, double
 struct PlateFrame {
     float time = 0;
     // One value for each cell of the grid:
-    std::vector<uint8_t> id; // number in `parts`
-    std::vector<int16_t>
-        height;               // new crust: height in m. Crust of the start: change of the height since then
-    std::vector<uint8_t> age; // age of the sea floor in Ma, 255 = continent
+    std::vector<uint8_t> id;      // number in `parts`
+    std::vector<int16_t> height;  // mean height in m
+    std::vector<int16_t> change;  // change of the height since the start in m. New crust: 0
+    std::vector<uint8_t> age;     // age of the sea floor in Ma, 255 = continent
     std::vector<uint8_t> volcano; // 0 = quiet, 255 = very active
 
     struct Part {       // crust that moved together since the start
@@ -295,6 +295,17 @@ private:
 // Name of the continent or region at a place of today, for example "South America".
 std::string regionName(dvec3 today);
 
+// The conditions on the Earth in the past. The values are approximate, because the measurements from old rock
+// have large errors. They are sufficient for a picture.
+struct Climate {
+    double sea;                // sea level in m above the level of today
+    double iceNorth, iceSouth; // latitude in degrees where the ice starts. 91 = no ice, 0 = ice everywhere
+    double plants;             // 0 = bare rock, 1 = plants cover the land
+};
+
+Climate pastClimate(double age);     // age in Ma before today
+const char *periodName(double time); // name of the geological period. Negative times are in the past.
+
 // Heights of the Earth in metres, one value for each 0.5 degree (NOAA ETOPO1).
 class EarthHeights {
 public:
@@ -342,4 +353,8 @@ private:
 
 // Start conditions for a planet without known plates: `count` plates with random shapes.
 std::vector<PlateWorld::Cell> randomPlates(const CubeGrid &g, int count, uint64_t seed);
+// The same planet, ready to move: each plate gets a first push of 40 mm per year in a random direction.
+// Without the push, no border opens or closes. Then no plate sinks, and no force can start.
+std::unique_ptr<PlateWorld> randomWorld(std::shared_ptr<const CubeGrid> g, PlateWorld::Settings s, int count,
+                                        uint64_t seed);
 } // namespace qc

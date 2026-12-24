@@ -1,10 +1,12 @@
 #include "util.h"
 #include "constants.h"
+#include <algorithm>
 #include <atomic>
 #include <condition_variable>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <mutex>
 #include <thread>
 #ifdef _WIN32
@@ -30,10 +32,8 @@ public:
     // Tells all workers to stop and waits for them.
     ~Pool() {
         {
-            // A new generation number wakes each worker.
             std::lock_guard l(m);
             quit = true;
-            ++generation;
         }
         wake.notify_all();
         for (auto &t : threads) t.join();
@@ -44,62 +44,72 @@ public:
 
     // Runs f over [0, count) in parts of partSize items. It returns when all parts are complete.
     void run(int count, int partSize, const std::function<void(int, int)> &f) {
-        std::lock_guard only(entry); // one job at a time
+        auto j = std::make_shared<Job>();
+        j->f = &f;
+        j->n = j->left = count;
+        j->part = partSize;
         {
             std::lock_guard l(m);
-            job = &f;
-            n = count;
-            part = partSize;
-            next = 0;
-            busy = int(threads.size());
-            ++generation;
+            jobs.push_back(j);
         }
         wake.notify_all();
-        take(); // The caller also does work.
-        // Wait until each worker is done. f must stay alive until then.
+        take(*j); // The caller also does work.
+        // Wait for the parts that other threads have. Do not wait for workers without a part: on a busy
+        // computer, a sleeping worker can need 15 ms to wake up.
         std::unique_lock l(m);
-        done.wait(l, [this] { return busy == 0; });
-        job = nullptr;
+        done.wait(l, [&] { return j->left == 0; });
+        jobs.erase(std::find(jobs.begin(), jobs.end(), j));
     }
 
 private:
+    // One call of run(). A slow worker can still look at a job that is already complete. Thus each worker
+    // holds a shared_ptr, which keeps the job in the memory.
+    struct Job {
+        const std::function<void(int, int)> *f = nullptr;
+        int n = 0, part = 1;
+        std::atomic<int> next{0}; // the first item that no thread has yet
+        std::atomic<int> left{0}; // the number of items that are not complete
+    };
+
     // Takes the next free part until no part remains. The atomic fetch_add gives each part to only
     // one thread, without a lock. A fast thread takes more parts.
-    void take() {
+    void take(Job &j) {
         for (;;) {
-            int b = next.fetch_add(part);
-            if (b >= n) break;
-            (*job)(b, std::min(n, b + part));
+            int b = j.next.fetch_add(j.part);
+            if (b >= j.n) return;
+            int e = std::min(j.n, b + j.part);
+            (*j.f)(b, e);
+            if (j.left.fetch_sub(e - b) == e - b) { // this was the last part
+                std::lock_guard l(m);
+                done.notify_all();
+            }
         }
     }
 
-    // Main loop of a worker: sleep, do the parts of one job, report, and sleep again.
+    // Main loop of a worker: sleep until a job has a free part, then help with this job.
     void work() {
-        uint64_t seen = 0;
+        std::unique_lock l(m);
         for (;;) {
-            {
-                std::unique_lock l(m);
-                // seen prevents that a worker does the same job two times.
-                wake.wait(l, [&] { return generation != seen; });
-                seen = generation;
-                if (quit) return;
-            }
-            take();
-            {
-                std::lock_guard l(m);
-                --busy;
-            }
-            done.notify_one();
+            std::shared_ptr<Job> j;
+            wake.wait(l, [&] {
+                for (auto &q : jobs)
+                    if (q->next < q->n) {
+                        j = q;
+                        break;
+                    }
+                return quit || j;
+            });
+            if (quit) return;
+            l.unlock();
+            take(*j);
+            l.lock();
         }
     }
 
     std::vector<std::thread> threads;
-    std::mutex m, entry;
+    std::mutex m;
     std::condition_variable wake, done;
-    const std::function<void(int, int)> *job = nullptr;
-    int n = 0, part = 1, busy = 0;
-    std::atomic<int> next{0};
-    uint64_t generation = 0;
+    std::vector<std::shared_ptr<Job>> jobs; // more than one thread can call run() at the same time
     bool quit = false;
 };
 

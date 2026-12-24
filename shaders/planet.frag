@@ -18,6 +18,23 @@ layout(binding = 2) uniform sampler2D uClouds;
 layout(binding = 3) uniform sampler2D uRingTex;
 layout(binding = 4) uniform sampler2D uHeight;
 
+// ---- Moving plates. Two cube maps hold the crust of one moment in geological time.
+layout(binding = 5) uniform usamplerCube uPlateId;  // number of the crust piece
+layout(binding = 6) uniform samplerCube uPlateData; // change of the height (m), height (m), age (Ma), volcanoes
+layout(std430, binding = 3) readonly buffer Turns { vec4 uTurn[]; }; // for each number: back, drift, colour
+uniform int uPlates;       // 0 = off, 1 = published past, 2 = force model, 3 = the plates of today do not move
+uniform float uWarp;       // size of one map cell in radians. It makes the borders irregular
+uniform vec4 uGeo;         // sea level (m), height of young mountains, plants on land, use of the colours of today
+uniform vec3 uIce;         // sine of the latitude at which the ice starts (north, south), 1 = old ice is gone
+uniform float uShowPlates; // 1 = each plate has its own colour
+uniform float uBasin;      // depth in m of a basin in the centre of North America, 105 to 68 million years ago
+uniform int uFloor;        // 1 = no water: show the sea floor with the colour of its age
+vec4 gBack = vec4(0, 0, 0, 1), gDrift = vec4(0, 0, 0, 1); // rotations of the plate at this pixel
+vec3 gPlate = vec3(1), gRough = vec3(0); // colour of the plate, small movement of its border
+bool gFresh = false;                     // crust that did not exist at the start
+bool gFill = false;                      // land that is stretched below the sea today
+float ridged(vec3 p, int n);             // mountains, see below
+
 // Distances along a ray to the entry and the exit of a sphere. x > y means "no hit".
 vec2 hit(vec3 ro, vec3 rd, float r) {
     float b = dot(ro, rd);
@@ -41,9 +58,121 @@ vec2 mapStep(vec3 p, vec3 d) { // movement on the map for a small movement d on 
 
 vec4 look(sampler2D t, vec2 uv) { return textureGrad(t, uv, gAcross, gAlong); }
 
-float heightAt(vec2 uv) { // height map: value = metres + 32768
-    float m = look(uHeight, uv).r * 65535. - 32768.;
-    return (uEarth == 1 ? max(m, 0.) : m) * uRelief;
+vec3 turn(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); } // rotation
+
+// Direction in the cube maps. The cells of the force model have equal angles, thus they need a correction.
+vec3 mapDir(vec3 p) {
+    if (uPlates != 2) return p;
+    vec3 a = abs(p);
+    return atan(p / max(a.x, max(a.y, a.z))) * (4. / PI);
+}
+
+// Height of the crust of today that belongs to a place in the past.
+float oldHeight(uint id, vec3 p) {
+    return textureLod(uHeight, uvOf(normalize(turn(uTurn[id * 3u], p))), 2.).r * 65535. - 32768.;
+}
+
+// Before a continent breaks, its crust is stretched. Today the stretched parts are below the sea at both new
+// coasts. Thus the coasts of today do not touch each other in Pangaea. This function finds such a seam: in
+// two opposite directions there is dry land of two different plates, and between them there is no sea floor.
+// The result is the number of the nearest plate.
+uint seam(vec3 p, vec3 e1, vec3 e2, uint id) {
+    vec4 here = textureLod(uPlateData, p, 0.);
+    // Heights in this map: 0 = continent, negative = sea floor. The age -1 means "no crust of today".
+    bool none = id == 65535u, land = here.y > -1.;
+    if (!none && (!land || oldHeight(id, p) > 0.)) return id;
+    const float steps[6] = float[6](3., 8., 15., 24., 35., 47.); // distances in map cells
+    float widest = 62. + 40. * (noise(p * 30.) - .5), best = 1e9;
+    uint result = id;
+    for (int i = 0; i < 4; ++i) {
+        float a = float(i) * PI * .25, far[2] = float[2](1e9, 1e9);
+        uint who[2] = uint[2](65535u, 65535u);
+        vec3 d = (e1 * cos(a) + e2 * sin(a)) * uWarp / 1.6;
+        for (int s = 0; s < 2; ++s)
+            for (int k = 0; k < 6; ++k) {
+                vec3 q = normalize(p + d * steps[k] * float(s * 2 - 1));
+                vec4 c = textureLod(uPlateData, q, 0.);
+                if (c.z < -.5) continue;     // no crust: walk on
+                if (c.y < -1.) break;        // sea floor: this is a real ocean
+                uint n = texture(uPlateId, q).r;
+                if (n == 65535u || oldHeight(n, q) < 0.) continue;
+                far[s] = steps[k];
+                who[s] = n;
+                break;
+            }
+        if (who[0] == who[1] || far[0] + far[1] > min(best, widest)) continue;
+        best = far[0] + far[1];
+        result = far[0] < far[1] ? who[0] : who[1];
+        gFill = true;
+    }
+    return result;
+}
+
+// Finds the plate at a place. The map of the force model shows a moment that is up to 2 million years
+// earlier. "Drift" moves the point back to this moment. Then the crust at this place is known exactly.
+void findPlate(vec3 p) {
+    uint id = texture(uPlateId, mapDir(p)).r;
+    if (uPlates != 2) {
+        vec3 e1 = normalize(cross(p, abs(p.z) < .9 ? vec3(0, 0, 1) : vec3(1, 0, 0))), e2 = cross(p, e1);
+        for (int i = 0; i < 4 && id == 65535u; ++i) { // very thin gaps between two shapes: use the neighbour
+            float a = float(i) * PI * .5 + .7;
+            id = texture(uPlateId, normalize(p + (e1 * cos(a) + e2 * sin(a)) * uWarp)).r;
+        }
+        if (uPlates == 1) id = seam(p, e1, e2, id);
+        if (id == 65535u) { // sea floor that no longer exists today
+            gFresh = true;
+            gPlate = vec3(.35, .4, .5);
+            return;
+        }
+    } else
+        for (int i = 0; i < 2; ++i) {
+            // Without the noise, the borders would look like stairs. The noise moves with the plate.
+            vec3 m = turn(uTurn[id * 3u], p) / (uWarp * 6.);
+            gRough = (vec3(fbm(m, 5), fbm(m + 17., 5), fbm(m + 41., 5)) - .47) * uWarp * 6.;
+            id = texture(uPlateId, mapDir(normalize(turn(uTurn[id * 3u + 1u], p) + gRough))).r;
+        }
+    gBack = uTurn[id * 3u];
+    gDrift = uTurn[id * 3u + 1u];
+    gPlate = uTurn[id * 3u + 2u].rgb;
+    gFresh = uTurn[id * 3u + 2u].a > .5;
+}
+
+// Data of the crust: change of the height, height, age of the sea floor, volcanoes. Nobody knows the age of
+// sea floor that is gone today, thus it gets the age -1.
+vec4 crustAt(vec3 p) {
+    if (uPlates == 1 && gFresh) return vec4(0, -4600, -1, 0);
+    return texture(uPlateData, mapDir(turn(gDrift, p) + gRough));
+}
+
+// Height of the ground in metres. With moving plates, the relief of today moves together with its plate.
+float metres(vec3 p) {
+    if (uPlates == 0 || uPlates == 3) return look(uHeight, uvOf(p)).r * 65535. - 32768.;
+    vec4 d = crustAt(p);
+    vec3 q = turn(gBack, p);
+    float m;
+    if (gFill) return 90. + (fbm(q * 30., 4) - .4) * 500. - uGeo.x;
+    if (gFresh) { // new crust: height from the model, and small hills parallel to the ridge
+        m = d.y + (fbm(q * 45., 5) - .47) * mix(700., 2600., smoothstep(0., 2500., d.y));
+        if (uEarth == 0) m += 4200.; // a dry planet: use the old surface as the zero level
+    } else {
+        m = look(uHeight, uvOf(q)).r * 65535. - 32768.;
+        if (uPlates == 1 && m > 1200.) m = 1200. + (m - 1200.) * uGeo.y; // the high mountains of today are young
+        if (uBasin > 0.) { // distance to the line from the Gulf of Mexico to the Arctic Ocean
+            const vec3 A = vec3(-.1066, -.8681, .4848), B = vec3(-.1682, -.3164, .9336);
+            vec3 ab = B - A, x = q - A;
+            float l = length(x - ab * clamp(dot(x, ab) / dot(ab, ab), -.1, 1.1)) / .085;
+            m -= uBasin * exp(-l * l);
+        }
+        float first = d.y - d.x; // mean height at the start
+        if (uPlates == 2 && d.x < 0. && first > 0. && m > 0.) m = d.y > 0. ? m * d.y / first : m + d.x; // erosion
+        else m += d.x > 200. ? d.x * (.55 + ridged(q * 28., 5) * 1.3) : d.x; // new mountains
+    }
+    return m - (uEarth == 1 ? uGeo.x : 0.);
+}
+
+float heightAt(vec3 p) { // height in planet radii
+    float m = metres(p);
+    return (uEarth == 1 && uFloor == 0 ? max(m, 0.) : m) * uRelief;
 }
 
 // Part of the Sun disc that other bodies do not cover (eclipses).
@@ -113,6 +242,30 @@ float height(vec3 p) { // rock without water
     return uCraters == 1 ? h + craters(p, 3., 4) : h + ridged(p * 3.1 + uSeed, 5) * .4;
 }
 
+// Colours of dry land. Climate: rain forest at the equator, deserts near 25 degrees, forest, tundra and ice.
+// y = sine of the latitude, q = place on the plate, h = height (1 = about 8 km), plants: 0 = only bare rock.
+vec3 landColour(float y, vec3 q, float h, float plants) {
+    float lat = abs(y) + (fbm(q * 5. + uSeed, 4) - .47) * .22, dry = fbm(q * 3.1 + uSeed * 3., 5);
+    vec3 land = mix(vec3(.045, .075, .02), vec3(.36, .25, .13), smoothstep(.40, .56, dry + .2 * exp(-pow((lat - .42) * 7., 2.))));
+    land = mix(land, vec3(.07, .085, .035), smoothstep(.5, .66, lat));
+    if (plants < 1.) land = mix(mix(vec3(.30, .19, .12), vec3(.19, .15, .125), smoothstep(.35, .6, dry)), land, plants);
+    land = mix(land, vec3(.24, .2, .17), smoothstep(.12, .4, h));
+    return mix(land, vec3(.78, .82, .86), smoothstep(.86, .94, lat * step(.5, plants) + max(h, 0.) * .85));
+}
+
+// Colour of the sea floor for its age: red = new, blue = 180 million years, grey = unknown. Geologists use
+// such maps.
+vec3 ageColour(float t) {
+    if (t < 0.) return vec3(.10, .105, .12);
+    if (t > 250.) return vec3(.20, .27, .30); // the edge of a continent below the sea
+    float x = clamp(t / 180., 0., 1.);
+    vec3 c = mix(vec3(.75, .04, .02), vec3(.95, .42, .03), smoothstep(0., .14, x));
+    c = mix(c, vec3(.9, .82, .12), smoothstep(.14, .30, x));
+    c = mix(c, vec3(.15, .62, .16), smoothstep(.30, .50, x));
+    c = mix(c, vec3(.05, .45, .72), smoothstep(.50, .74, x));
+    return mix(c, vec3(.10, .08, .50), smoothstep(.74, 1., x)) * .5;
+}
+
 vec3 gasBands(vec3 p) {
     float y = p.z, t = fbm(vec3(p.xy * 3., y * 14.) + uSeed, 5) * .25;
     float w = fbm(vec3(p.xy * 7., y * 34.) + uSeed * 2., 5) - .5;
@@ -176,7 +329,7 @@ float reliefShadow(vec3 p, float h, vec3 sun, float nl, float first) {
     for (int i = 0; i < 14; ++i) {
         vec3 q = p * (1. + h) + sun * s;
         float r = length(q);
-        v = min(v, .5 + (r - 1. - heightAt(uvOf(q / r))) / (s * uSunAngle * 6. + 1e-7));
+        v = min(v, .5 + (r - 1. - heightAt(q / r)) / (s * uSunAngle * 6. + 1e-7));
         if (v <= 0.) return 0.;
         s *= 1.42;
     }
@@ -204,18 +357,23 @@ void main() {
         vec3 ea = normalize(vec3(-p.y, p.x, 1e-5)), no = cross(p, ea); // east and north
         vec3 across = normalize(cross(p, rd) + 1e-6), along = cross(across, p);
         float foot = t * pix, slant = foot / max(nv, .04);
-        gAcross = mapStep(p, across * foot);
-        gAlong = mapStep(p, along * slant);
-        vec2 uv = uvOf(p);
+        // Moving plates: q is the place of this crust today. The maps of today are read there.
+        bool moved = uPlates == 1 || uPlates == 2;
+        vec3 q0 = p;
+        if (uPlates > 0) findPlate(p);
+        if (moved) q0 = normalize(turn(gBack, p));
+        gAcross = mapStep(q0, moved ? turn(gBack, across * foot) : across * foot);
+        gAlong = mapStep(q0, moved ? turn(gBack, along * slant) : along * slant);
+        vec2 uv = uvOf(q0);
         float shadow = sunVisible(p, sun), e = max(foot, 1.2 * PI / uTexSize.y);
         vec3 base, bump = n, glow = vec3(0);
         float sea = 0., cloud = 0., cloudShade = 1., cloudLight = 0., h = 0., dust = 1.;
 
         // 1. The surface: colour, relief, water
         if (uRelief > 0.) {
-            h = heightAt(uv);
-            float hx = heightAt(uv + mapStep(p, ea * e)) - heightAt(uv - mapStep(p, ea * e)),
-                  hy = heightAt(uv + mapStep(p, no * e)) - heightAt(uv - mapStep(p, no * e));
+            h = heightAt(p);
+            float hx = heightAt(normalize(p + ea * e)) - heightAt(normalize(p - ea * e)),
+                  hy = heightAt(normalize(p + no * e)) - heightAt(normalize(p - no * e));
             bump = normalize(n - (ea * hx + no * hy) / (2. * e));
             shadow *= reliefShadow(p, h, sun, nl, e * 1.3);
         }
@@ -233,9 +391,9 @@ void main() {
             float zoomed = smoothstep(4., .7, foot * uTexSize.x / (2. * PI));
             if (zoomed > 0. && uKind < 1.5) {
                 float s = uTexSize.x * .22;
-                float d = fbm(p * s, 4) - .47;
+                float d = fbm(q0 * s, 4) - .47;
                 base *= 1. + d * zoomed * .55;
-                bump = normalize(bump + (vec3(noise(p * s * 2.), noise(p * s * 2. + 31.), noise(p * s * 2. + 67.)) - .5) *
+                bump = normalize(bump + (vec3(noise(q0 * s * 2.), noise(q0 * s * 2. + 31.), noise(q0 * s * 2. + 67.)) - .5) *
                                             .22 * zoomed);
             }
             if (uEarth == 1) {
@@ -243,8 +401,40 @@ void main() {
                 // The map includes the blue light of the air. The shader adds this light itself, thus remove it.
                 base = max(base - vec3(.002, .005, .012), 0.);
                 base = mix(base * vec3(1.06, 1., .86), base * vec3(.42, .5, .5), sea);
-                glow = pow(look(uNight, uv).rgb, vec3(1.35)) * vec3(1., .74, .42) * 1.5;
+                if (!moved) glow = pow(look(uNight, uv).rgb, vec3(1.35)) * vec3(1., .74, .42) * 1.5;
             }
+            if (moved || uFloor == 1) {
+                vec4 d = crustAt(p);
+                float m = metres(p), blur = max(slant * 6.371e6 * .02, 25.); // width of the coast line in m
+                if (uEarth == 1) {
+                    // Land keeps the colours of today when it stays at the same latitude. Other land gets the
+                    // colours of the climate at its new latitude.
+                    float below = 1. - smoothstep(-blur, blur, m), far = abs(abs(p.z) - abs(q0.z));
+                    float ice = smoothstep(-.015, .015, abs(p.z) - (p.z > 0. ? uIce.x : uIce.y) +
+                                                            (fbm(p * 7., 4) - .47) * .14 + clamp(m, 0., 5000.) * 1.6e-5);
+                    float keep = gFresh || gFill ? 0. : (1. - sea) * uGeo.w * (1. - smoothstep(.10, .34, far));
+                    keep *= 1. - smoothstep(.25, .45, base.b) * (1. - ice) * uIce.z; // the ice sheets of today
+                    base = mix(landColour(p.z, q0, m / 8000., uGeo.z), base, keep);
+                    if (uFloor == 1) {
+                        base = mix(base, ageColour(d.z), below);
+                        ice = 0.;
+                        sea = 0.;
+                    } else {
+                        vec3 water = mix(vec3(.010, .042, .055), vec3(.0042, .0115, .0245), smoothstep(-20., -1500., m));
+                        base = mix(base, water, below);
+                        sea = below * (1. - ice);
+                    }
+                    base = mix(base, vec3(.70, .76, .82), ice);
+                } else if (gFresh) { // a dry planet: dark lava rock. New rock at a ridge still glows
+                    float crack = pow(ridged(q0 * 60., 5), 2.), hot = exp(-max(d.z, 0.) / 1.2);
+                    base = vec3(.075, .068, .064) * (.6 + .8 * fbm(q0 * 24., 5));
+                    base = mix(uColour * .32, base, .35 + .65 * exp(-max(d.z, 0.) / 50.)); // dust covers old rock
+                    glow += blackbody(1450.) * crack * hot * 1.6;
+                }
+                // Volcanoes behind a trench
+                glow += vec3(1., .30, .06) * smoothstep(.70, .82, noise(q0 * 190.)) * d.w * step(0., m) * 1.6;
+            }
+            if (uShowPlates > 0.) base = mix(base, gPlate * (.16 + 1.1 * dot(base, vec3(.33))), uShowPlates * .62);
         } else if (uKind > 1.5 && uKind < 2.5)
             base = gasBands(p);
         else if (uKind > .9) { // a planet with seas
@@ -254,12 +444,8 @@ void main() {
             vec3 q = n - (ea * (worldHeight(normalize(p + ea * d)) - h) + no * (worldHeight(normalize(p + no * d)) - h)) /
                              d * .045;
             bump = sea > .5 ? n : normalize(q);
-            float lat = abs(p.z) + (fbm(p * 5. + uSeed, 4) - .47) * .22, dry = fbm(p * 3.1 + uSeed * 3., 5);
-            // Climate: rain forest at the equator, deserts near 25 degrees, forest, tundra and ice.
-            vec3 land = mix(vec3(.045, .075, .02), vec3(.36, .25, .13), smoothstep(.40, .56, dry + .2 * exp(-pow((lat - .42) * 7., 2.))));
-            land = mix(land, vec3(.07, .085, .035), smoothstep(.5, .66, lat));
-            land = mix(land, vec3(.24, .2, .17), smoothstep(.12, .4, h));
-            land = mix(land, vec3(.78, .82, .86), smoothstep(.86, .94, lat + max(h, 0.) * .85));
+            float lat = abs(p.z) + (fbm(p * 5. + uSeed, 4) - .47) * .22;
+            vec3 land = landColour(p.z, p, h, 1.);
             base = mix(land, mix(vec3(.004, .014, .034), vec3(.012, .06, .075), smoothstep(-.09, 0., h)), sea);
             float ice = smoothstep(.93, .955, lat);
             base = mix(base, vec3(.72, .78, .84), ice);
@@ -281,6 +467,8 @@ void main() {
         }
 
         // 2. Clouds. They float above the ground, thus the view ray meets them at a different place.
+        gAcross = mapStep(p, across * foot); // the clouds do not move with the plates
+        gAlong = mapStep(p, along * slant);
         if (uEarth == 1 && uCloudy > 0.) {
             float top = 1.0016;
             vec3 pc = ro + rd * max(hit(ro, rd, top).x, 0.);

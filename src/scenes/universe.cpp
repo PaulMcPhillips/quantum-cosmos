@@ -2,6 +2,8 @@
 // All positions are double precision, in kilometres, relative to the centre of mass of the solar system.
 #include "scene.h"
 #include "planet.h"
+#include "plates.h"
+#include "sky.h"
 #include "../core/solar.h"
 #include <algorithm>
 
@@ -11,7 +13,8 @@ void drawStar(App &a, Shader &s, const View &v, dvec3 centre, double radius, dou
               const mat3 &rot, GLuint tex);
 
 // One continuous scene from the surface of a moon to the full galaxy. Near the Sun, the clock is a
-// calendar. Farther away than 120 pc, the clock counts millions of years.
+// calendar. Farther away than 120 pc, the clock counts millions of years. The third clock is for the plate
+// tectonics of one planet. While it runs, the calendar stands still.
 class UniverseScene : public Scene {
     // What the camera looks at: the type of object and its number in the list of this type.
     enum Kind { KBody, KMoon, KComet, KAsteroid, KStar, KGalaxy };
@@ -24,14 +27,12 @@ class UniverseScene : public Scene {
 public:
     PlanetPainter planet;
     Shader sun{"planet.vert", "sun.frag"}, starS{"stars.vert", "stars.frag"},
-        astS{"asteroids.vert", "stars.frag"}, galS{"galaxy.vert", "stars.frag"},
-        galV{"full.vert", "galaxyvol.frag"}, blit{"full.vert", "blit.frag"};
+        astS{"asteroids.vert", "stars.frag"}, galS{"galaxy.vert", "stars.frag"};
+    MilkyWay sky;
     // Buffers on the GPU: real stars, asteroids and the sample stars of the galaxy model.
     Mesh starM{sizeof(Star), {{3, 0}, {3, 12}, {2, 24}}, 0}, astM{48, {{4, 0}, {4, 16}, {4, 32}}, 0},
         galM{48, {{4, 0}, {4, 16}, {4, 32}}, 0};
-    // The glow of the galaxy goes to a half-size image first, because its shader is slow.
-    GLuint vao = 0, gfbo = 0, gtex = 0;
-    int gw = 0, gh = 0;
+    GLuint vao = 0;
     // Bodies 0 to 13 come from the JPL file. The objects of the user start at number 14.
     std::vector<Body> bodies;
     std::vector<CustomBody> custom;
@@ -46,7 +47,14 @@ public:
     GalaxyModel gal;
     // jd = Julian date. gyr = time in the galaxy, in thousands of millions of years.
     // lo and hi limit the calendar to the years 1800 to 2200.
-    double jd = k::epoch, gyr = 0, rateDay = .02, rateGyr = .02, lo = 2378496.5, hi = 2524593.5;
+    double jd = k::epoch, gyr = 0, lo = 2378496.5, hi = 2524593.5;
+
+    // The three clocks: calendar (days per second), plates and galaxy (million years per second)
+    enum Clock { Calendar, Geology, Galaxy };
+
+    int clock = Calendar;
+    double rates[3] = {.02, 5, 5};
+    Tectonics tect{app};
     bool deep = false, showAst = true, showComets = true, showGalaxy = true, starNames = false,
          ready_ = false, late = false;
     Focus focus;
@@ -68,6 +76,12 @@ public:
     const char *scale() const override { return "10\u2076 - 10\u00b2\u00b9 m"; }
 
     const char *info() const override {
+        if (clock == Geology)
+            return tect.earth()
+                       ? "Plate tectonics. Past: the published model of M\u00fcller and others (2022). "
+                         "Future: a calculation of the forces on each plate."
+                       : "Plate tectonics on a different planet: a calculation of the forces on each "
+                         "plate.";
         return deep ? "The Milky Way: a model with the measured rotation, bar, spiral arms and dust. Each "
                       "star moves on its own orbit in the gravity field."
                     : "The solar system. Start positions are from NASA JPL. An N-body calculation with "
@@ -124,17 +138,25 @@ public:
         x = glm::normalize(x - z * glm::dot(x, z));
         toWorld = mat3(vec3(x), vec3(glm::cross(z, x)), vec3(z));
         buildGalaxy();
-        rate = rateDay;
+        rate = rates[Calendar];
         cam.maxDist = 45000 * k::pc_km;
         cam.pitch = .22;
         moonPos.resize(moons.size());
+        tect.ready(); // starts to read the plate data in the background
         setFocus({KBody, 3}, true);
         cam.setDist(26000);
         if (!app.focus.empty()) focusByName(app.focus, true);
     }
 
-    // Goes back to the real solar system on 1 January 2025.
+    // Goes back to the real solar system on 1 January 2025. The geological clock goes back to its start.
     void restart() override {
+        if (clock == Geology) {
+            if (tect.earth())
+                tect.moment(5);
+            else
+                tect.time = 0;
+            return;
+        }
         custom.clear();
         grav = {};
         sunMass = 1;
@@ -250,16 +272,49 @@ public:
     }
 
     // ---- time
-    double now() const override { return deep ? gyr * 1000 : jd; }
+    double now() const override { return deep ? gyr * 1000 : clock == Geology ? tect.time : jd; }
 
-    double tMin() const override { return deep ? -1000 : lo; }
+    double tMin() const override { return deep ? -1000 : clock == Geology ? tect.tMin() : lo; }
 
-    double tMax() const override { return deep ? 1000 : hi; }
+    double tMax() const override { return deep ? 1000 : clock == Geology ? tect.tMax() : hi; }
+
+    // Selects the clock that fits the view. Each clock keeps its own speed.
+    void selectClock() {
+        int c = deep ? Galaxy : tect.on ? Geology : Calendar;
+        if (c == clock) return;
+        rates[clock] = rate;
+        rate = rates[c];
+        clock = c;
+    }
+
+    // For the command line: 0 to 14 = a key moment in the history of the Earth. Other numbers start the
+    // plates of the planet in the focus.
+    void choose(int number) override {
+        bool history = number < tect.moments();
+        if (history) setFocus({KBody, 3}, true);
+        std::string nm = focusName(focus);
+        if (focus.kind != KBody || !tect.hasPanel(nm)) return;
+        tect.open(nm, rotationOf(infoFor(nm), -1));
+        if (history) tect.moment(number);
+        selectClock();
+        turnCamera();
+    }
+
+    // Turns the camera to the place that the plate tectonics part wants to show.
+    void turnCamera() {
+        if (!tect.lookAt) return;
+        vec3 d = tect.axes * *tect.lookAt;
+        cam.yaw = std::atan2(d.y, d.x);
+        cam.pitch = std::asin(std::clamp(d.z, -1.f, 1.f)) * .85;
+        tect.lookAt.reset();
+    }
 
     // Goes to a time. The N-body threads already have the positions, thus this is immediate.
     void seek(double t) override {
         if (deep)
             gyr = t / 1000;
+        else if (clock == Geology)
+            tect.time = std::clamp(t, tect.tMin(), tect.tMax());
         else
             jd = std::clamp(t, lo, hi);
     }
@@ -271,6 +326,7 @@ public:
             snprintf(b, 64, "%+.2f million years", t);
             return b;
         }
+        if (clock == Geology) return tect.timeText(t);
         int y, m, d, h, mi, s;
         calendarDate(t, y, m, d, h, mi, s);
         snprintf(b, 64, "%04d-%02d-%02d  %02d:%02d:%02d", y, m, d, h, mi, s);
@@ -279,7 +335,7 @@ public:
 
     // The speed of time in units that are easy to read.
     std::string rateText() const override {
-        if (deep) return number(rate) + " million years per second";
+        if (clock != Calendar) return number(rate) + " million years per second";
         double s = rate * 86400;
         char b[64];
         if (s < 100)
@@ -295,11 +351,13 @@ public:
         return b;
     }
 
-    double rateMin() const override { return deep ? .1 : 1 / 86400.; }
+    double rateMin() const override { return clock == Calendar ? 1 / 86400. : .1; }
 
-    double rateMax() const override { return deep ? 500 : 3652.5; }
+    double rateMax() const override { return clock == Calendar ? 3652.5 : clock == Geology ? 100 : 500; }
 
-    bool busy() const override { return late; }
+    bool busy() const override { return late || (clock == Geology && tect.late()); }
+
+    bool hasPlates() const override { return true; }
 
     // ---- focus
     // Position of a body. The JPL file gives the common centre of mass of Pluto and Charon.
@@ -385,6 +443,10 @@ public:
         eph.sample((jd - k::epoch) * k::day, R, V);
         dvec3 old = position(focus) + shift;
         focus = f;
+        if (f.kind != KBody || bodies[f.index].name != tect.body) { // the plates of the old planet stop
+            tect.close();
+            tect.still = false;
+        }
         shift = jump ? dvec3(0) : old - position(f);
         double r = radius(f);
         cam.minDist = f.kind == KStar ? 3e6 : r * 1.03;
@@ -463,17 +525,19 @@ public:
             addCustom(c);
         }
         bool d = cam.dist > 120 * k::pc_km;
-        if (d != deep) {
-            (deep ? rateGyr : rateDay) = rate;
-            deep = d;
-            rate = deep ? std::max(rateGyr, 5.) : rateDay;
-        }
-        if (playing) {
+        deep = d;
+        if (deep) tect.close();
+        selectClock();
+        if (clock == Geology) {
+            tect.rate = rate;
+            tect.update(dt, playing);
+        } else if (playing) {
             if (deep)
                 gyr = std::clamp(gyr + rate * dt / 1000, -1., 1.);
             else
                 jd = std::clamp(jd + rate * dt, lo, hi);
         }
+        turnCamera();
         late = !eph.sample((jd - k::epoch) * k::day, R, V);
         shift *= std::exp(-dt * 5);
         if (glm::length(shift) < cam.dist * 1e-5) shift = dvec3(0);
@@ -490,6 +554,7 @@ public:
     // ---- draw
     // Orientation of a body. A moon is tidally locked: its x axis always points to its planet.
     mat3 rotationOf(const BodyInfo *b, int moon) const {
+        if (moon < 0 && b && tect.holds(b->name)) return tect.axes; // the globe stands still
         if (moon >= 0 || (b && std::string(b->name) == "Moon")) {
             dvec3 x, z;
             if (moon >= 0) {
@@ -583,7 +648,8 @@ public:
             p.airHeight = 22 / 2574.7f;
             p.airDensity = .3f;
         }
-        if (!showClouds && (nm == "Venus" || nm == "Titan")) { // the radar and infrared view
+        bool ground = !showClouds || (tect.on && tect.body == nm); // the plates are below the clouds
+        if (ground && (nm == "Venus" || nm == "Titan")) {          // the radar and infrared view
             p.haze = p.airDensity = 0;
             if (nm == "Venus" && near_) {
                 p.day = r.textures.get("8k_venus_surface.jpg");
@@ -612,6 +678,12 @@ public:
             p.airHeight = .0013f;
             p.airDensity = cb->massKg > 2e24 ? .8f : 0.f;
         }
+        if (tect.holds(nm) && (tect.still || tect.sideLight)) {
+            // The globe does not turn, thus one side would always be dark. Put the light beside the camera.
+            p.sun = glm::normalize(v.fwd * -.64f + v.right * .67f + v.up * .38f);
+            p.shadows = 0;
+        }
+        if (near_) tect.look(nm, p);
         planet.draw(r, p);
     }
 
@@ -629,6 +701,7 @@ public:
                    half = std::atan(v.tanHalf * std::hypot(1., double(v.aspect())));
             if (off - std::asin(std::min(1., rad / dist)) > half) return;
             double day = .5 + .5 * glm::dot(-d / dist, glm::normalize(R[0] - p)); // lit part of the disc
+            if (tect.holds(nm) && (tect.still || tect.sideLight)) day = .82;      // see drawBody
             auto *m = surfaceMap(nm);
             double w = std::min(size * size, 1.) * (.1 + day);
             sum += w * std::log(m ? m->albedo : .3);
@@ -652,6 +725,19 @@ public:
         metered = true;
         eyeExposure += (wantE - eyeExposure) * k_;
         eyeDark += (wantA - eyeDark) * k_;
+    }
+
+    // A name at a 3D position. A name does not appear when the planet in the focus hides the object.
+    void tag(const View &v, dvec3 p, const std::string &text, ImU32 colour, float dy = 0) const {
+        if (focus.kind == KBody || focus.kind == KMoon) {
+            dvec3 ray = p - v.eye, c = position(focus) - v.eye;
+            double l = glm::length(ray),
+                   along = glm::dot(ray, c) / l; // nearest point of the ray to the centre
+            if (along > 0 && along < l * .9999 && l > glm::length(c) &&
+                glm::length(c - ray * (along / l)) < radius(focus) * .995)
+                return;
+        }
+        app.label(v, p, text, colour, dy);
     }
 
     // Draws the present Kepler ellipse of a body. The points are close together near the body,
@@ -681,6 +767,7 @@ public:
     void draw(const View &v) override {
         auto &r = app.r;
         r.ao = 0;
+        tect.prepare(app.ov.plates);
         meter(v);
         r.exposure = float(1.12 * eyeExposure);
         r.bloom = float(glm::mix(.06, .012, eyeDark)); // little glow: space has no air that scatters light
@@ -692,36 +779,15 @@ public:
         float zoom = float(std::clamp(std::log10(std::max(fromSun, 1e-9) / 300) / 1.3, 0.,
                                       1.)); // 0 near the Sun, 1 outside of the star catalogue
         glDisable(GL_DEPTH_TEST);
-        if (showGalaxy) { // the glow of the galaxy at half resolution
-            int w = r.w / 2, h = r.h / 2;
-            if (w != gw || h != gh) {
-                if (gtex) glDeleteTextures(1, &gtex);
-                if (!gfbo) glCreateFramebuffers(1, &gfbo);
-                glCreateTextures(GL_TEXTURE_2D, 1, &gtex);
-                glTextureStorage2D(gtex, 1, GL_RGBA16F, w, h);
-                glTextureParameteri(gtex, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-                glTextureParameteri(gtex, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-                glTextureParameteri(gtex, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-                glNamedFramebufferTexture(gfbo, GL_COLOR_ATTACHMENT0, gtex, 0);
-                gw = w;
-                gh = h;
-            }
-            glBindFramebuffer(GL_FRAMEBUFFER, gfbo);
-            glViewport(0, 0, w, h);
-            galV.use();
-            galV.set("uEye", vec3(eyeG));
-            galV.set("uToWorld", toWorld);
-            galV.set("uGyr", float(gyr));
-            galV.set("uPattern", float(gal.patternSpeed * kmskpc_to_radGyr));
-            galV.set("uArm", float(arms));
-            galV.set("uBright", float(galBright * glm::mix(.035 * (1 - .95 * eyeDark), .3, double(zoom))));
-            r.fullscreen();
-            glBindFramebuffer(GL_FRAMEBUFFER, r.framebuffer());
-            glViewport(0, 0, r.w, r.h);
-            r.blend(2);
-            blit.use();
-            glBindTextureUnit(0, gtex);
-            r.fullscreen();
+        if (showGalaxy) { // the glow of the galaxy
+            MilkyWay::Look look;
+            look.eye = vec3(eyeG);
+            look.toWorld = toWorld;
+            look.gyr = float(gyr);
+            look.pattern = float(gal.patternSpeed * kmskpc_to_radGyr);
+            look.arms = float(arms);
+            sky.draw(r, look, float(galBright * glm::mix(.035 * (1 - .95 * eyeDark), .3, double(zoom))),
+                     zoom <= 0 && clock != Galaxy);
         }
         r.blend(2);
         glDepthMask(0);
@@ -765,13 +831,18 @@ public:
             }
             glDepthMask(1);
             r.blend(0);
-            paths(v);
+            if (clock != Geology) paths(v); // nobody knows the positions of the planets at that time
             overlays(v);
+            if (app.ov.plates && !deep) {
+                int i = bodyIndex(tect.body);
+                tect.overlay(v, bodyPos(i), rotationOf(infoFor(tect.body), -1), bodies[i].radius * sizeBoost,
+                             jd, rate);
+            }
             bodiesDraw(v);
         } else {
             glDepthMask(1);
             r.blend(0);
-            if (app.ov.labels && !deep) app.label(v, R[0], "Sun", IM_COL32(255, 225, 150, 255));
+            if (app.ov.labels && !deep) tag(v, R[0], "Sun", IM_COL32(255, 225, 150, 255));
         }
         if (app.ov.labels && (starNames || (fromSun > .3 && zoom < .4))) {
             int c = 0;
@@ -793,15 +864,15 @@ public:
     // Draws the Sun, planets, moons and comets from far to near, with their labels.
     void bodiesDraw(const View &v) {
         auto &r = app.r;
-        if (app.ov.labels) {
-            app.label(v, R[0], "Sun", IM_COL32(255, 225, 150, 240),
-                      -std::max(0.f, v.pixels(695700, glm::distance(R[0], v.eye)) - 6));
+        if (app.ov.labels && clock != Geology) {
+            tag(v, R[0], "Sun", IM_COL32(255, 225, 150, 240),
+                -std::max(0.f, v.pixels(695700, glm::distance(R[0], v.eye)) - 6));
             if (focus.kind == KBody && focus.index)
-                app.label(v, bodyPos(focus.index), bodies[focus.index].name, IM_COL32(220, 230, 245, 240),
-                          std::min(-v.pixels(bodies[focus.index].radius * sizeBoost,
-                                             glm::distance(bodyPos(focus.index), v.eye)) -
-                                       6,
-                                   0.f));
+                tag(v, bodyPos(focus.index), bodies[focus.index].name, IM_COL32(220, 230, 245, 240),
+                    std::min(-v.pixels(bodies[focus.index].radius * sizeBoost,
+                                       glm::distance(bodyPos(focus.index), v.eye)) -
+                                 6,
+                             0.f));
         }
 
         struct D {
@@ -858,23 +929,24 @@ public:
                     r.points.push_back({v.rel(p), m ? 4.f : 7.f, vec4(c, m ? .7f : 1.6f)});
                 }
             }
+            if (clock == Geology) continue;
             bool show = !m ? true : v.pixels(glm::length(moonPos[o.i]), o.d) > 40;
             if (nm == "Moon") show = v.pixels(384400, o.d) > 30;
             if (!m && o.i >= 11 && o.i <= 13) show = cam.dist < 8 * k::au_km;
             if (!m && o.i > 0 && o.i < 5 && cam.dist > 60 * k::au_km) show = false;
             if (show && px < 260 && (m || (o.i && o.i != (focus.kind == KBody ? focus.index : 0))))
-                app.label(v, p, nm,
-                          m    ? IM_COL32(165, 180, 200, 210)
-                          : cb ? IM_COL32(255, 200, 120, 255)
-                               : IM_COL32(220, 230, 245, 240),
-                          px > 6 ? -px - 6 : 0);
+                tag(v, p, nm,
+                    m    ? IM_COL32(165, 180, 200, 210)
+                    : cb ? IM_COL32(255, 200, 120, 255)
+                         : IM_COL32(220, 230, 245, 240),
+                    px > 6 ? -px - 6 : 0);
         }
-        if (showComets)
+        if (showComets && clock != Geology)
             for (size_t i = 0; i < comets.size(); ++i) comet(v, int(i));
         if (focus.kind == KAsteroid) {
             dvec3 p = position(focus);
             r.spheres.push_back({v.rel(p), float(radius(focus)), {.4f, .37f, .34f, 1}});
-            app.label(v, p, focusName(focus), IM_COL32(230, 215, 190, 255));
+            tag(v, p, focusName(focus), IM_COL32(230, 215, 190, 255));
         }
     }
 
@@ -888,7 +960,7 @@ public:
         dvec3 p = R[0] + h * k::au_km;
         auto &rd = app.r;
         double d = glm::distance(p, v.eye);
-        if (foc || r < 12) app.label(v, p, c.name, IM_COL32(150, 235, 225, 230));
+        if (foc || r < 12) tag(v, p, c.name, IM_COL32(150, 235, 225, 230));
         rd.points.push_back({v.rel(p), 6, {.5f, 1, .9f, 1.2f}});
         if (foc) rd.spheres.push_back({v.rel(p), 5.5f, {.09f, .08f, .075f, 1}});
         double act = std::clamp(std::pow(3.2 / r, 2.5), 0., 30.);
@@ -1080,7 +1152,7 @@ public:
 
                 for (auto &l : L) {
                     r.points.push_back({v.rel(l.p), 7, {1, .85f, .3f, 1.5f}});
-                    app.label(v, l.p, l.n, IM_COL32(255, 220, 110, 230));
+                    tag(v, l.p, l.n, IM_COL32(255, 220, 110, 230));
                 }
             }
         }
@@ -1131,12 +1203,12 @@ public:
                 }
             r.line(v.rel(fpos - ax * rad * 1.9), v.rel(fpos + ax * rad * 1.9), {1, .4f, .3f, .9f},
                    {.3f, .5f, 1, .9f}, 2.5f);
-            app.label(v, fpos + ax * rad * 1.95, "magnetic pole (north side)", IM_COL32(140, 175, 255, 255));
-            app.label(v, fpos - ax * rad * 1.95, "magnetic pole (south side)", IM_COL32(255, 150, 130, 255));
+            tag(v, fpos + ax * rad * 1.95, "magnetic pole (north side)", IM_COL32(140, 175, 255, 255));
+            tag(v, fpos - ax * rad * 1.95, "magnetic pole (south side)", IM_COL32(255, 150, 130, 255));
             dvec3 pole = M * dvec3(0, 0, 1);
             r.line(v.rel(fpos - pole * rad * 1.5), v.rel(fpos + pole * rad * 1.5), {1, 1, 1, .5f},
                    {1, 1, 1, .5f}, 1.4f);
-            app.label(v, fpos + pole * rad * 1.5, "rotation axis", IM_COL32(210, 210, 210, 200));
+            tag(v, fpos + pole * rad * 1.5, "rotation axis", IM_COL32(210, 210, 210, 200));
             dvec3 t1 = glm::normalize(glm::cross(s, dvec3(0, 0, 1))), t2 = glm::cross(s, t1);
             for (int q = 0; q < 10; ++q) {
                 double f = q * k::pi / 5;
@@ -1155,9 +1227,8 @@ public:
                 circle(v, R[0], .95 * k::au_km, {.3f, 1, .4f, .8f});
                 circle(v, R[0], 1.67 * k::au_km, {.3f, 1, .4f, .8f});
                 circle(v, R[0], 2.7 * k::au_km, {.45f, .7f, 1, .7f});
-                app.label(v, R[0] + dvec3(0, 1.3 * k::au_km, 0), "habitable zone",
-                          IM_COL32(110, 255, 130, 230));
-                app.label(v, R[0] + dvec3(0, 2.7 * k::au_km, 0), "snow line", IM_COL32(140, 185, 255, 230));
+                tag(v, R[0] + dvec3(0, 1.3 * k::au_km, 0), "habitable zone", IM_COL32(110, 255, 130, 230));
+                tag(v, R[0] + dvec3(0, 2.7 * k::au_km, 0), "snow line", IM_COL32(140, 185, 255, 230));
             }
             double S = wide ? std::max(cam.dist * 1.2, k::au_km) : 0;
             if (wide)
@@ -1230,7 +1301,7 @@ public:
                 l = x;
             }
             double a = k::pi - gal.omega(8.178) * gyr;
-            app.label(v, at(8.178 * cos(a), 8.178 * sin(a), 0), "Sun", IM_COL32(255, 225, 120, 255));
+            tag(v, at(8.178 * cos(a), 8.178 * sin(a), 0), "Sun", IM_COL32(255, 225, 120, 255));
             r.points.push_back({v.rel(at(8.178 * cos(a), 8.178 * sin(a), 0)), 9, {2, 1.7f, .8f, 1}});
         }
         if (app.ov.gravity) {
@@ -1317,6 +1388,13 @@ public:
             ui::row("Speed of the Sun", "%.0f km/s", gal.circularVelocity(8.178));
             ui::row("Galactic year", "%.0f million years", 2 * k::pi / gal.omega(8.178) * 1000);
         }
+        if (focus.kind == KBody && !deep && tect.hasPanel(focusName(focus))) {
+            if (tect.panel(focusName(focus), rotationOf(b, -1))) playing = true;
+            if (tect.wantDate) seek(*tect.wantDate), playing = true;
+            if (tect.wantRate) rate = *tect.wantRate;
+            tect.wantDate.reset();
+            tect.wantRate.reset();
+        }
         double cd = cam.dist;
         ui::row("Camera distance", "%s",
                 cd < 1e7          ? (number(cd, 4) + " km").c_str()
@@ -1364,7 +1442,7 @@ public:
             setFocus({KGalaxy, 0});
             cam.pitch = .95;
         }
-        if (!deep) {
+        if (clock == Calendar) {
             ui::title(app, "Date");
             ImGui::SetNextItemWidth(130);
             ImGui::InputText("##d", dateText, 32);
@@ -1480,6 +1558,16 @@ public:
         if (app.ov.radiation)
             ui::note("Radiation: the solar wind and, near planets with a strong field, the radiation belts. "
                      "In a wide view: the habitable zone and the snow line.");
+        if (app.ov.plates && !deep) {
+            ui::note(
+                "Plates: yellow = a ridge, where new sea floor grows. Red = a trench, where one plate sinks. "
+                "The teeth point to the plate on top. Violet = two continents collide. Light blue = the "
+                "plates slide past each other. Arrows: speed.");
+            if (clock == Calendar)
+                ui::note(
+                    "Orange triangles = volcanoes. Dots = earthquakes since 1900: red = near the surface, "
+                    "yellow = 70 to 300 km deep, blue = deeper.");
+        }
     }
 };
 
