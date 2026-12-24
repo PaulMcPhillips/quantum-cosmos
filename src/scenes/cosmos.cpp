@@ -1115,7 +1115,8 @@ public:
 
     double rateMax() const override { return 1000; }
 
-    // Draws one light point for each particle.
+    // Draws two light points for each particle: a small one, and a large one that is soft and weak. Each
+    // particle stands for millions of stars, thus its light fills the space between the particles.
     void draw(const View &v) override {
         auto &r = app.r;
         r.ao = 0;
@@ -1125,13 +1126,22 @@ public:
         r.blend(2);
         pts.use();
         pts.set("uEye", vec3(v.eye));
-        pts.set("uBright", float(bright * .3 * std::sqrt(24576. / N)));
+        // One galaxy with all the particles is two times as dense as a pair, thus each particle gets less
+        // light.
+        double share = preset == 1 || preset == 3 ? .5 : 1;
+        pts.set("uBright", float(bright * share * .3 * std::sqrt(24576. / N)));
         pts.set("uHalo", halo || app.ov.gravity ? .5f : 0.f);
         pts.set("uColour", int(speedCol));
+        // Size of an object of 1 kpc at a distance of 1 kpc, in pixels
+        pts.set("uPix", float(r.h / 2. / std::tan(cam.fov / 2)));
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, buf[0]);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, buf[1]);
         glBindVertexArray(vao);
-        glDrawArrays(GL_POINTS, 0, N);
+        // First the soft light of the stars that are too small to see, then the points.
+        for (int glow = 1; glow >= 0; --glow) {
+            pts.set("uGlow", glow);
+            glDrawArrays(GL_POINTS, 0, N);
+        }
         glDepthMask(1);
         r.blend(0);
     }

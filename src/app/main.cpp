@@ -571,6 +571,10 @@ int main(int argc, char **argv) {
                 ImGui::TextDisabled("%s", s.scale());
                 ui::note(s.info());
                 s.overlayNote();
+                if (ren.textures.missing && (cur == SceneUniverse || cur == SceneBuild))
+                    ui::note(
+                        "The maps of the planets are not installed, thus these surfaces are not real. The "
+                        "file README.md tells you how to get the maps.");
                 ImGui::TextDisabled("%.0f FPS   F1: help   H: hide the menu", hidden ? 60. : fps);
                 ImGui::End();
                 if (help) {

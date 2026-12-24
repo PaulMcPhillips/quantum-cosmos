@@ -680,6 +680,7 @@ public:
     int preset = 0; // experiment number (Tdse::Preset)
     bool field = false;
     double height = 1, light = 0; // height: scale of the surface. light: strength of the electric field
+    float smooth = 0;             // moving average of the largest |psi|^2. 0 = no value yet
     Rng rng{77};                  // random numbers for measurements
     std::vector<vec2> hits;       // measured positions, Bohr radii
     bool potDirty = true;         // true: upload the potential texture again
@@ -761,6 +762,7 @@ public:
         // A state each 0.6 time units, at most 110 states. Each state holds 256 x 256 complex numbers.
         begin(.6, 60, 110);
         hits.clear();
+        smooth = 0;
     }
 
     // 1 atomic time unit = 24.18884 attoseconds.
@@ -812,8 +814,7 @@ public:
         float mx = 0;
         for (float q : sim.V) mx = std::max(mx, std::abs(q));
         // The wave spreads and its peak falls. A moving average prevents sudden changes of the height.
-        static float smooth = 1;
-        smooth += (pk - smooth) * .08f;
+        smooth = smooth > 0 ? smooth + (pk - smooth) * .08f : pk;
         float gain = float(9 * height) / std::max(std::max(smooth, pk * .6f), 1e-7f);
         // No vertex buffer: the vertex shader makes the grid from the vertex number.
         glBindVertexArray(0);

@@ -88,6 +88,7 @@ public:
     void pump();
     bool idle() const;
     void waitAll();
+    int missing = 0; // number of files that the program asked for, but that do not exist
 
 private:
     struct Item;

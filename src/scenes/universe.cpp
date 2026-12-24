@@ -40,7 +40,10 @@ public:
     GalaxyModel gal;
     // jd = Julian date. gyr = time in the galaxy, in thousands of millions of years.
     // lo and hi limit the calendar to the years 1800 to 2200.
-    double jd = k::epoch, gyr = 0, lo = 2378496.5, hi = 2524593.5;
+    // The calendar starts at 14 h Universal Time, because the Sun is then above the Atlantic Ocean. Thus the
+    // first view shows Africa, Europe and the city lights of Asia.
+    static constexpr double firstDate = k::epoch + 14 / 24.;
+    double jd = firstDate, gyr = 0, lo = 2378496.5, hi = 2524593.5;
 
     // The three clocks: calendar (days per second), plates and galaxy (million years per second)
     enum Clock { Calendar, Geology, Galaxy };
@@ -144,7 +147,7 @@ public:
         grav = {};
         sunMass = 1;
         bodies = loadPlanets(findPath("data"), true);
-        jd = k::epoch;
+        jd = firstDate;
         gyr = 0;
         restartEphemeris(true);
         setFocus({KBody, 3}, true);

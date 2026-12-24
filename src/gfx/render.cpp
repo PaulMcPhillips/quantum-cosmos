@@ -209,6 +209,7 @@ void TextureCache::pump() { // The OpenGL calls must be on the main thread. Do o
         if (i->state == 3 && i->th.joinable()) {
             i->th.join();
             printf("Texture not available: %s (run tools/fetch_data.py)\n", n.c_str());
+            ++missing;
         }
         if (i->state != 1) continue;
         i->th.join();
