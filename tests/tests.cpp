@@ -436,7 +436,9 @@ static void chemistry() {
     check("SMILES of caffeine", Chem::parseSmiles("CN1C=NC2=C1C(=O)N(C)C(=O)N2C", g, a) &&
                                     Chem::nameOf(Chem::formulaOf(g.z)) == "caffeine");
     check("Bad SMILES gives an error", !Chem::parseSmiles("C1CC(", g, a) && !Chem::parseSmiles("Qq", g, a) &&
-                                           !Chem::parseSmiles("C(C)(C)(C)(C)C", g, a));
+                                           !Chem::parseSmiles("C(C)(C)(C)(C)C", g, a) &&
+                                           !Chem::parseSmiles("C11", g, a) &&
+                                           !Chem::parseSmiles("C1C1", g, a));
     Rng r{5};
     Chem c;
     c.data = &a;

@@ -992,7 +992,12 @@ bool Chem::parseSmiles(const std::string &t, Graph &g, const AtomData &d) {
             if (i == ring.end())
                 ring[id] = {prev, order};
             else {
-                g.bonds.push_back({i->second.first, prev, std::max(order, i->second.second)});
+                // A ring needs two different atoms that have no bond yet. Thus "C11" and "C1C1" are errors.
+                int first = i->second.first;
+                if (first == prev) return false;
+                for (auto &b : g.bonds)
+                    if ((b.a == first && b.b == prev) || (b.a == prev && b.b == first)) return false;
+                g.bonds.push_back({first, prev, std::max(order, i->second.second)});
                 ring.erase(i);
             }
             order = 1;
