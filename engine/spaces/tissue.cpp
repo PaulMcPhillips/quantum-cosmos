@@ -326,10 +326,14 @@ void TissueSpace::describe(Properties &p) {
              {.least = 0,
               .most = 1,
               .help = "The outer sides of two neighbours point in the same direction. This makes a sheet",
+              .wiki = "maths-tissue-rules",
               .format = "%.2f"});
-    p.number(
-        "order", "The same direction", a.order,
-        {.least = 0, .most = 1, .help = "The cells agree on one direction in the sheet", .format = "%.2f"});
+    p.number("order", "The same direction", a.order,
+             {.least = 0,
+              .most = 1,
+              .help = "The cells agree on one direction in the sheet",
+              .wiki = "maths-tissue-rules",
+              .format = "%.2f"});
     p.number("along", "Longer and thinner", a.along,
              {.least = 0,
               .most = .4,

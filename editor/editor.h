@@ -84,6 +84,7 @@ struct Editor {
     void timelinePanel();
     void chartPanel();
     void consolePanel();
+    void wikiPanel();
     void palette();
     void help();
 

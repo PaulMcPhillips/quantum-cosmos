@@ -1,5 +1,6 @@
 // The main program of the editor: the window, the panels and the main loop.
 #include "editor.h"
+#include "engine/ui/wiki.h"
 #include "engine/ui/theme.h"
 #include "imgui_internal.h" // the editor builds its layout with the dock builder
 #include <algorithm>
@@ -223,6 +224,8 @@ static void buildLayout(ImGuiID id) {
     ImGui::DockBuilderDockWindow("World", left);
     ImGui::DockBuilderDockWindow("Library", leftBottom);
     ImGui::DockBuilderDockWindow("Inspector", right);
+    // The wiki is a tab beside the view: an article needs the wide part of the window.
+    ImGui::DockBuilderDockWindow("Wiki", centre);
     ImGui::DockBuilderDockWindow("View", centre);
     ImGui::DockBuilderDockWindow("Time line", bottom);
     ImGui::DockBuilderDockWindow("Charts", bottom);
@@ -401,9 +404,11 @@ int main(int argc, char **argv) {
                     const size_t back = q->plan.objects.size();
                     ed.world.redo();
                     const size_t again = ed.space()->plan.objects.size();
-                    const bool ok = added == start + 1 && copied == start + 2 && back == start && again == start + 1;
-                    printf("Editor checks: objects %d, with a copy %d, after two undo %d, after redo %d: %s\n",
-                           int(added), int(copied), int(back), int(again), ok ? "correct" : "WRONG");
+                    const bool ok =
+                        added == start + 1 && copied == start + 2 && back == start && again == start + 1;
+                    printf(
+                        "Editor checks: objects %d, with a copy %d, after two undo %d, after redo %d: %s\n",
+                        int(added), int(copied), int(back), int(again), ok ? "correct" : "WRONG");
                     if (!ok) code = 1;
                 }
             }
@@ -507,6 +512,7 @@ int main(int argc, char **argv) {
             }
             if (ImGui::BeginMenu("Help")) {
                 if (ImGui::MenuItem("Keys and mouse", "F1")) ed.helpOpen = true;
+                if (ImGui::MenuItem("Wiki", "F2")) ui::wikiShow("start");
                 if (ImGui::MenuItem("About the editor")) ed.aboutOpen = true;
                 ImGui::EndMenu();
             }
@@ -535,6 +541,12 @@ int main(int argc, char **argv) {
         ed.timelinePanel();
         ed.chartPanel();
         ed.consolePanel();
+        ed.wikiPanel();
+        // Something asked for an article: bring the panel to the front.
+        if (*ui::wikiShown()) {
+            ImGui::SetWindowFocus("Wiki");
+            *ui::wikiShown() = false;
+        }
         ed.palette();
         ed.help();
         if (!panel.empty() && frame == 30) ImGui::SetWindowFocus(panel.c_str());
@@ -572,6 +584,7 @@ int main(int argc, char **argv) {
             if (ImGui::IsKeyPressed(ImGuiKey_Delete)) ed.deleteSelected();
             if (ImGui::IsKeyPressed(ImGuiKey_F)) ed.focusOnSelection();
             if (ImGui::IsKeyPressed(ImGuiKey_F1)) ed.helpOpen = !ed.helpOpen;
+            if (ImGui::IsKeyPressed(ImGuiKey_F2)) ui::wikiShow("start");
             if (ImGui::IsKeyPressed(ImGuiKey_F5)) Shader::reloadAll();
             if (ImGui::IsKeyPressed(ImGuiKey_Escape)) ed.object = 0;
         }

@@ -465,10 +465,15 @@ void ProteinSpace::describe(Properties &p) {
               .least = 0,
               .most = 140,
               .help = "Above the melting point, the protein loses its shape",
+              .wiki = "maths-go-model",
               .format = "%.1f"});
     if (!folding())
         p.number("bonds", "Strength of the bonds", glue,
-                 {.least = 0, .most = 2, .help = "0: the machine falls apart", .format = "%.2f"});
+                 {.least = 0,
+                  .most = 2,
+                  .help = "0: the machine falls apart",
+                  .wiki = "maths-go-model",
+                  .format = "%.2f"});
     p.group("Picture");
     if (folding()) {
         p.choice("style", "Style", style, {"Ribbon", "Ribbon and atoms", "All atoms", "Amino acids"});

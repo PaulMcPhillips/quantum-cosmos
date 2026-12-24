@@ -23,7 +23,7 @@ void examine(App &app, double massKg, double au, double ice, double gas) {
 
 // Two buttons to select the method. The main loop keeps both scenes and shows the selected one.
 void methodButtons(App &app) {
-    ui::title("Method");
+    ui::title("Method", "maths-accretion");
     for (bool single : {false, true}) {
         if (ImGui::RadioButton(single ? "Single rocks: 50 years per second"
                                       : "Average growth: millions of years",
@@ -191,7 +191,7 @@ public:
 
     // The last collisions of planets
     void eventList() {
-        ui::title("Last collisions");
+        ui::title("Last collisions", "maths-collisions");
         // An area with a fixed height and its own scroll bar. The mouse wheel still moves the complete menu.
         ImGui::BeginChild("collisions", {0, 10 * ImGui::GetTextLineHeightWithSpacing()}, 0,
                           ImGuiWindowFlags_NoScrollWithMouse);
@@ -284,7 +284,7 @@ public:
         }
         eventList();
 
-        ui::title("New disc");
+        ui::title("New disc", "maths-accretion");
         const char *names[] = {"Like our Sun", "Heavy disc", "Light disc", "Red dwarf star",
                                "Moving planets"};
         const char *tips[] = {
@@ -313,7 +313,8 @@ public:
         c |= ui::slide("Fall of the density with distance", &sim.slope, .3, 2, "%.2f");
         ImGui::SetItemTooltip("The density of the disc is proportional to 1 / distance^x");
         c |= ui::slide("Diameter of the rocks (km)", &sim.rockSize, .2, 100, "%.1f", true);
-        c |= ui::slide("Motion to the star (1 = full theory)", &sim.migration, 0, 1, "%.2f");
+        c |= ui::slide("Motion to the star (1 = full theory)", &sim.migration, 0, 1, "%.2f", false,
+                       "maths-accretion");
         ImGui::SetItemTooltip("The gas takes energy from the orbits. The full theory of 2002 is too fast:\n"
                               "most planets would fall to the star. Research uses 0.01 to 0.1");
         c |= ImGui::Checkbox("Grazing hits", &sim.grazing);
@@ -370,8 +371,8 @@ public:
             ++seed;
             start();
         }
-        ui::title("Speed-up");
-        ui::slide("Collision size factor", &sim.sizeFactor, 1, 600, "%.0f", true);
+        ui::title("Speed-up", "maths-accretion");
+        ui::slide("Collision size factor", &sim.sizeFactor, 1, 600, "%.0f", true, "maths-collisions");
         ui::note("Real planets need 10 to 100 million years to form. A larger collision size makes the same "
                  "process much faster. This method is usual in research. The value 1 is the real size.");
         ui::slide("Gas drag", &sim.gasDrag, 0, .2, "%.3f");

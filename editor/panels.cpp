@@ -1,6 +1,8 @@
 // The panels of the editor: the world tree, the inspector, the library, the time line, the charts and the
 // console. Each function draws one window.
 #include "editor.h"
+#include "engine/core/wikitext.h"
+#include "engine/ui/wiki.h"
 #include <algorithm>
 #include <cstring>
 #include <filesystem>
@@ -485,6 +487,24 @@ void Editor::palette() {
 }
 
 // ---------------------------------------------------------------- help
+// The wiki: all articles about the program, the physics and the editor. The articles are text files in
+// the folder `wiki`; see engine/ui/wiki.h.
+void Editor::wikiPanel() {
+    if (ImGui::Begin("Wiki")) {
+        if (Space *s = space()) {
+            const std::string id = wiki::articleOf(s->plan.type);
+            if (wiki::find(id)) {
+                ImGui::TextDisabled("This space:");
+                ImGui::SameLine();
+                ui::wikiLink(id.c_str(), s->name());
+                ImGui::Separator();
+            }
+        }
+        ui::wikiDraw();
+    }
+    ImGui::End();
+}
+
 void Editor::help() {
     if (helpOpen) {
         ImGui::SetNextWindowSize({540 * ui::unit(), 0}, ImGuiCond_Appearing);
@@ -507,7 +527,8 @@ void Editor::help() {
                                        {"Del", "Remove the selection"},
                                        {"Ctrl+K", "Find a command"},
                                        {"F5", "Read the shaders again"},
-                                       {"F1", "This window"}};
+                                       {"F1", "This window"},
+                                       {"F2", "The wiki"}};
             if (ImGui::BeginTable("keys", 2, ImGuiTableFlags_RowBg)) {
                 for (auto &r : rows) {
                     ImGui::TableNextRow();

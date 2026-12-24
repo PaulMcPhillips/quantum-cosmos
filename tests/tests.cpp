@@ -17,6 +17,7 @@
 #include "engine/physics/embryo.h"
 #include "engine/physics/minicell.h"
 #include "engine/core/json.h"
+#include "engine/core/wikitext.h"
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -3193,6 +3194,84 @@ static void layers() {
 }
 
 // Runs the group with the given name, or all groups.
+// ---------------------------------------------------------------- the wiki
+// The articles of the wiki are data, thus a test can read them: no link may point into nothing, and every
+// scene of the game must have its article.
+static void wikitext() {
+    const std::vector<qc::wiki::Article> &all = qc::wiki::all();
+    check("the wiki holds articles", all.size() >= 2, double(all.size()));
+
+    // Every article needs a title, a section and a summary. The summary stands in the popup of a setting.
+    int noTitle = 0, noSection = 0, noSummary = 0, shortSummary = 0;
+    for (const qc::wiki::Article &a : all) {
+        noTitle += a.title.empty();
+        noSection += a.section.empty() || a.section == "Other";
+        noSummary += a.summary.empty();
+        shortSummary += a.summary.size() > 220;
+    }
+    check("every article has a title", noTitle == 0, noTitle);
+    check("every article has a section", noSection == 0, noSection);
+    check("every article has a summary", noSummary == 0, noSummary);
+    check("no summary is longer than 220 letters", shortSummary == 0, shortSummary);
+
+    // A link that points to nothing is a mistake in the text, and the reader cannot follow it.
+    std::vector<std::string> broken;
+    const int bad = qc::wiki::brokenLinks(&broken);
+    for (const std::string &one : broken) printf("     broken link: %s\n", one.c_str());
+    check("no link points into nothing", bad == 0, bad);
+
+    // The scenes of the game and the spaces of the editor open their article. Each one must exist.
+    const char *scenes[] = {"nucleus",   "atom",     "wave",      "molecules", "proteins",
+                            "life",      "cell",     "tissue",    "worm",      "forge",
+                            "formation", "universe", "blackhole", "merger",    "build"};
+    int missing = 0;
+    for (const char *s : scenes)
+        if (!qc::wiki::find(qc::wiki::articleOf(s))) {
+            printf("     no article for the scene %s\n", s);
+            ++missing;
+        }
+    // The ids of the spaces of the editor (see spaceTypes() in engine/world/world.cpp). The test program
+    // does not link the editor, thus the list stands here.
+    const char *spaces[] = {"gravity",  "universe", "rocks",  "disc", "blackhole", "galaxies",
+                            "forge",    "nucleus",  "atom",   "wave", "molecules", "membrane",
+                            "proteins", "cell",     "tissue", "worm"};
+    for (const char *s : spaces)
+        if (!qc::wiki::find(qc::wiki::articleOf(s))) {
+            printf("     no article for the space %s\n", s);
+            ++missing;
+        }
+    check("every scene and every space has an article", missing == 0, missing);
+
+    // Two names of the same scene lead to one article.
+    check("the names of the scenes point to the articles",
+          qc::wiki::articleOf("merger") == "scene-galaxies" &&
+              qc::wiki::articleOf("disc") == "scene-formation" &&
+              qc::wiki::articleOf("universe") == "scene-universe");
+
+    // ---- the small Markdown of the body
+    const std::vector<qc::wiki::Span> s = qc::wiki::spansOf("a **bold** and `code` and [[start|a link]].");
+    int bold = 0, code = 0, link = 0;
+    std::string text;
+    for (const qc::wiki::Span &one : s) {
+        bold += one.style == 1;
+        code += one.style == 2;
+        link += !one.link.empty();
+        text += one.text;
+    }
+    check("the text keeps all its letters", text == "a bold and code and a link.", double(text.size()));
+    check("bold, code and a link are found", bold == 1 && code == 1 && link == 1);
+
+    // A link without a name takes the title of the article.
+    const std::vector<qc::wiki::Span> plain = qc::wiki::spansOf("see [[start]]");
+    check("a link without a name shows the title",
+          plain.size() == 2 && plain[1].link == "start" && plain[1].text == "Start here");
+
+    // The search looks in the title, the tags and the body.
+    const qc::wiki::Article *first = qc::wiki::find("start");
+    check("the search finds a word of the article", first && qc::wiki::matches(*first, "WIKI"));
+    check("the search drops a word that is missing", first && !qc::wiki::matches(*first, "zzqq"));
+}
+
 int main(int argc, char **argv) {
     addMissionSystems(); // the tests also use the start systems of the game
     std::pair<const char *, void (*)()> g[] = {{"orbits", orbits},       {"relativity", relativity},
@@ -3213,7 +3292,7 @@ int main(int argc, char **argv) {
                                                {"folding", folding},     {"assembly", assembly},
                                                {"tissue", tissue},       {"embryo", embryo},
                                                {"cell", cell},           {"files", files},
-                                               {"layers", layers}};
+                                               {"layers", layers},       {"wiki", wikitext}};
     for (auto &[n, f] : g)
         if (argc < 2 || !strcmp(argv[1], n)) {
             printf("--- %s\n", n);

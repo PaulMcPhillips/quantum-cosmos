@@ -41,7 +41,7 @@ public:
         if (ImGui::RadioButton("All shells", &mode, 1)) dirty = true, cut = true;
         // Quantum number rules: 0 <= l < n and -l <= m <= l.
         if (mode == 0) {
-            ui::title("Quantum numbers");
+            ui::title("Quantum numbers", "maths-orbitals");
             static const char *s[] = {"s", "p", "d", "f", "g", "h", "i"};
             dirty |= ui::slideI("n (energy level)", &n, 1, 7);
             dirty |= ui::slideI("l (orbital shape)", &l, 0, n - 1);
@@ -51,7 +51,7 @@ public:
             ui::row("Energy", "%.4f eV", levelEnergy(z, n));
             // 1 Bohr radius = 52.9177 pm.
             ui::row("Mean radius", "%.1f pm", meanRadius(n, l, z) * 52.9177);
-            ui::title("Second state and transitions");
+            ui::title("Second state and transitions", "maths-orbitals");
             dirty |= ui::slideI("n of state 2", &n2, 1, 7);
             dirty |= ui::slideI("l of state 2", &l2, 0, n2 - 1);
             if (l2) dirty |= ui::slideI("m of state 2", &m2, -l2, l2);

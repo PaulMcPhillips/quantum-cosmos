@@ -686,7 +686,8 @@ void CellSpace::describe(Properties &p) {
               .least = .001,
               .most = 40,
               .log = true,
-              .help = "The pumps work at half speed at 0.02"});
+              .help = "The pumps work at half speed at 0.02",
+              .wiki = "maths-cell-model"});
     p.number("temperature", "Temperature", live.temperature,
              {.unit = "\u00b0C", .least = 5, .most = 50, .format = "%.1f"});
     p.number("antibiotic", "Antibiotic", live.antibiotic,
@@ -702,7 +703,7 @@ void CellSpace::describe(Properties &p) {
     for (int i = 0; i < 5; ++i) p.toggle(ids[i], groupName(i), group[i]);
     p.toggle("elements", "Colours of the elements", elements);
     p.number("microseconds", "Speed of the molecules", microseconds,
-             {.unit = "\u00b5s per second", .least = 0, .most = 2.5});
+             {.unit = "\u00b5s per second", .least = 0, .most = 2.5, .wiki = "maths-cell-model"});
     p.group("Measurements");
     p.measure("energy", "Energy (ATP)", [this] { return moment.energy; }, {.unit = "mmol/l"});
     p.measure("proteins", "Proteins", [this] { return moment.protein * 1e6 / 330; });

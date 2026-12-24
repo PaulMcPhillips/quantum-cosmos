@@ -1,6 +1,7 @@
 // Simple controls for menus: headlines, sliders with their name above them, and lines with a name and a
 // value.
 #pragma once
+#include "wiki.h"
 #include "imgui.h"
 #include <cstdarg>
 #include <cstdio>
@@ -17,32 +18,36 @@ inline float unit() { return ImGui::GetFontSize() / 16.5f; }
 // The font for headlines. The theme sets it.
 inline ImFont *bold = nullptr;
 
-// A headline with a line below it.
-inline void title(const char *t) {
+// A headline with a line below it. With the id of an article of the wiki it also draws a "(?)": the popup
+// shows the summary, and one click opens the article.
+inline void title(const char *t, const char *wiki = "") {
     ImGui::Dummy({0, 4});
     if (bold) ImGui::PushFont(bold, 0);
     ImGui::TextUnformatted(t);
     if (bold) ImGui::PopFont();
+    if (*wiki) wikiMark("", wiki);
     ImGui::Separator();
 }
 
 // Draws the name of a slider, and returns the text that Dear ImGui needs to identify the slider.
-inline std::string sliderName(const char *n) {
+inline std::string sliderName(const char *n, const char *wiki = "") {
     ImGui::TextDisabled("%s", n);
+    if (*wiki) wikiMark("", wiki);
     ImGui::SetNextItemWidth(-1);
     return std::string("##") + n;
 }
 
 // A slider with its name above it. `log` gives a logarithmic scale. Ctrl + click lets the user type a value.
 // "AlwaysClamp" keeps a typed value inside of the limits.
-inline bool slide(const char *n, double *v, double lo, double hi, const char *f = "%.3g", bool log = false) {
-    return ImGui::SliderScalar(sliderName(n).c_str(), ImGuiDataType_Double, v, &lo, &hi, f,
+inline bool slide(const char *n, double *v, double lo, double hi, const char *f = "%.3g", bool log = false,
+                  const char *wiki = "") {
+    return ImGui::SliderScalar(sliderName(n, wiki).c_str(), ImGuiDataType_Double, v, &lo, &hi, f,
                                ImGuiSliderFlags_AlwaysClamp | (log ? ImGuiSliderFlags_Logarithmic : 0));
 }
 
 // The same slider for whole numbers.
-inline bool slideI(const char *n, int *v, int lo, int hi) {
-    return ImGui::SliderInt(sliderName(n).c_str(), v, lo, hi, "%d", ImGuiSliderFlags_AlwaysClamp);
+inline bool slideI(const char *n, int *v, int lo, int hi, const char *wiki = "") {
+    return ImGui::SliderInt(sliderName(n, wiki).c_str(), v, lo, hi, "%d", ImGuiSliderFlags_AlwaysClamp);
 }
 
 // For tests: if this pointer is not null, each row also adds its name and its value here. See app/robot.h.

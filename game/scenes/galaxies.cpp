@@ -11,7 +11,7 @@ public:
 
     // Start state and parameters.
     void panel() override {
-        ui::title("Start state");
+        ui::title("Start state", "maths-galaxy-nbody");
         for (int i = 0; i < 4; ++i)
             if (ImGui::Selectable(names[i], i == preset)) {
                 preset = i;
@@ -25,9 +25,9 @@ public:
             start();
         }
         ui::row("Pairs per step", "%s", number(double(N) * N).c_str());
-        ui::title("Parameters");
+        ui::title("Parameters", "maths-galaxy-nbody");
         if (ui::slide("Gravity (1 = real)", &gScale, 0, 3, "%.2f")) begin(40, t + 4000, 160);
-        ui::slide("Softening length (kpc)", &soft, .05, 2, "%.2f");
+        ui::slide("Softening length (kpc)", &soft, .05, 2, "%.2f", false, "maths-galaxy-nbody");
         ui::slide("Brightness", &bright, .1, 6, "%.2f", true);
         // Each particle stands for millions of stars. Several points for each particle make a sharp picture.
         ImGui::TextDisabled("Stars for each particle");

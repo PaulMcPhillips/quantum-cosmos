@@ -85,7 +85,7 @@ public:
         for (auto &c : eph.collisions(time())) stories.push_back(story(c));
         ui::remember("Collisions", std::to_string(stories.size()));
         if (!stories.empty() && !deep) {
-            ui::title("Collisions");
+            ui::title("Collisions", "maths-collisions");
             for (auto &t : stories) ui::note(t.c_str());
             ui::remember("Last collision", stories.back());
         }
@@ -141,7 +141,7 @@ public:
             cam.pitch = .95;
         }
         if (clock == Calendar) {
-            ui::title("Date");
+            ui::title("Date", "maths-ephemeris");
             ImGui::SetNextItemWidth(130 * u);
             bool go = ImGui::InputText("##Date", dateText, 32, ImGuiInputTextFlags_EnterReturnsTrue);
             ImGui::SetItemTooltip("Year, month and day. You can add a time: 2027-08-02 10:07");
@@ -203,7 +203,7 @@ public:
                 ImGui::EndCombo();
             }
         }
-        ui::title("Laws and masses");
+        ui::title("Laws and masses", "maths-gravity");
         newLaws |= ui::slide("Strength of gravity (1 = real)", &grav.gScale, .1, 3, "%.2f");
         ImGui::BeginDisabled(host[0] >= 0); // a different object swallowed the Sun
         newLaws |= ui::slide("Mass of the Sun (1 = real)", &sunMass, .1, 5, "%.2f");

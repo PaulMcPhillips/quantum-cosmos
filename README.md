@@ -117,7 +117,7 @@ The option `--film` starts the tour at once, and `--stop N` starts it at stop N.
 | R, G, M | Show radiation, gravity, magnetic fields. In the solar system, M also shows the heliosphere: the bubble of the solar wind with the termination shock at 94 au and the heliopause at 121 au |
 | T | Show the borders and the motion of the plates |
 | P, L | Show paths, names |
-| H, F1, F11 | Hide the menu, help, full screen on or off |
+| H, F1, F2, F11 | Hide the menu, help, the wiki, full screen on or off |
 | Tour (button) | The guided film from the quark to the galaxy |
 
 The time slider at the bottom goes to any time of the simulation. When a time is not calculated yet, the
@@ -132,6 +132,25 @@ simulation runs on. The solar system does this with a window of 400 years that m
 takes the state of the present date and calculates the next window, thus the date can pass the year 3000.
 Only two clocks have a true end, because they show measurements: the plates of the Earth (1000 million
 years) and the embryo of the worm (the measurement ends after 379 minutes; after that a model runs on).
+
+## The built-in wiki
+
+The key **F2** opens a wiki with 65 articles: how to use the game and the editor, what each scene shows,
+the equations behind it, and where the data come from. The editor holds the same wiki in its panel
+**Wiki**.
+
+![The wiki](docs/wiki.jpg)
+*The article about a scene, opened over the simulation. A word in blue is a link to another article.*
+
+The articles are text files in the folder `wiki`, one file for each article. The head of a file names its
+title, its section and a summary; the body uses a small part of Markdown with `[[links]]` to other
+articles.
+
+Each setting with a **(?)** is connected to an article: the popup shows a short text and the summary, and
+one click opens the whole article. The information box of a scene holds a link to the article about that
+scene.
+
+A test group `wiki` reads all articles and fails when a link points to an article that does not exist.
 
 ## Change the solar system
 
@@ -224,7 +243,7 @@ read the numbers.
 | Ctrl+Z, Ctrl+Y | Undo, redo |
 | Ctrl+D, Delete | Copy the object, remove the selection |
 | Ctrl+K | Find a command |
-| F1, F5 | Keys and mouse, read the shaders again |
+| F1, F2, F5 | Keys and mouse, the wiki, read the shaders again |
 
 A world is a JSON file in `Documents\Quantum Cosmos`. It holds the kind of each space, its settings, its
 objects and its changes in the time, thus a file is small and a person can read it:
@@ -369,6 +388,7 @@ The code has three layers. A layer uses only the layers above it in this table.
 | `game` | `QuantumCosmos` | The game: the scenes, the top bar, the missions, the story and the guided tour (`game/tour.h`) |
 | `editor` | `CosmosEditor` | The editor: panels, 3D view with handles, time line, charts |
 | `shaders` | | GLSL. F5 loads them again while the program runs. |
+| `wiki` | | The articles of the built-in wiki: one text file for each article |
 | `tests` | | `tests.cpp` for the physics, `robot/` for the complete program |
 | `tools` | | `fetch_data.py` downloads the public data, `maptool.cpp` converts maps |
 

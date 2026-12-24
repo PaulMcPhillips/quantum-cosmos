@@ -36,7 +36,7 @@ public:
         if (!planet && obj.luminosity > 1e20)
             ui::row("Luminosity", "%s Suns", number(obj.luminosity / k::Lsun).c_str());
         ui::note(obj.detail.c_str());
-        ui::title("Mass and elements");
+        ui::title("Mass and elements", "maths-star-structure");
         if (ui::slide("Mass (kg, power of ten)", &logM, 12, 33, "10^%.2f")) dirty = true;
         for (auto &[e, f] : mix) {
             auto *el = app.atoms.bySymbol(e);
@@ -56,7 +56,7 @@ public:
             if (ImGui::Button(presets()[i].name, {92 * ui::unit(), 0})) choose(i);
         }
         if (!prof.r.empty()) {
-            ui::title("Inside the object");
+            ui::title("Inside the object", "maths-star-structure");
             static std::vector<float> d;
             d.clear();
             int N = 120;
@@ -74,7 +74,7 @@ public:
         ui::title("Send it to the solar system");
         ImGui::SetNextItemWidth(-60 * ui::unit());
         ImGui::InputText("Name", nm, 48);
-        ui::slide("Distance from the Sun (au)", &au, .02, 60, "%.2f", true);
+        ui::slide("Distance from the Sun (au)", &au, .02, 60, "%.2f", true, "maths-planet-structure");
         if (planet)
             ui::note("The distance gives the temperature, and the temperature decides about seas, ice and "
                      "clouds. Each name gives a different surface.");
@@ -84,7 +84,7 @@ public:
         }
         ui::note(
             "The N-body calculation includes your object. A heavy object changes the orbits of all planets.");
-        ui::title("Make elements in a star core");
+        ui::title("Make elements in a star core", "maths-fusion");
         ImGui::Checkbox("Burn", &burnOn);
         ImGui::SameLine();
         if (ImGui::Button("New fuel")) {

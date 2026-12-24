@@ -20,14 +20,14 @@ public:
 
     // The side panel: experiments, conditions, tools to add matter, the list of molecules and the selection.
     void panel() override {
-        ui::title("Experiments");
+        ui::title("Experiments", "scene-molecules");
         for (int i = 0; i < Chem::presetCount; ++i)
             if (ImGui::Selectable(Chem::presetName(i), i == preset)) {
                 preset = i;
                 app.ov.radiation = false;
                 start();
             }
-        ui::title("Conditions");
+        ui::title("Conditions", "maths-md");
         // The heat bath drives the atoms towards this temperature. "Measured" comes from their speeds.
         ui::slide("Temperature (K)", &sim.temperature, 10, 6000, "%.0f", true);
         ui::row("Measured", "%.0f K", sim.kineticTemperature());
@@ -138,7 +138,7 @@ public:
         ImGui::RadioButton("Full size", &style, 1);
         // Show the last eight events, the newest first.
         if (!sim.log.empty()) {
-            ui::title("Events");
+            ui::title("Events", "maths-md");
             for (int i = int(sim.log.size()) - 1, k_ = 0; i >= 0 && k_ < 8; --i, ++k_)
                 ui::note(sim.log[i].c_str());
         }

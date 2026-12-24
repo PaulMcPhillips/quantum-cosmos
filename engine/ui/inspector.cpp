@@ -1,4 +1,5 @@
 #include "inspector.h"
+#include "wiki.h"
 #include "menu.h"
 #include "widgets.h"
 #include <algorithm>
@@ -27,7 +28,7 @@ bool inspectItem(Properties::Item &item, Value *newValue) {
         if (item.about.least <= -1e299 || item.about.most >= 1e299) {
             float f = float(v);
             ImGui::TextUnformatted(item.name.c_str());
-            help(item.about.help);
+            help(item.about.help, item.about.wiki);
             ImGui::SetNextItemWidth(-1);
             if (ImGui::InputFloat(("##" + item.id).c_str(), &f, 0, 0, whole ? "%.0f" : item.about.format)) {
                 v = f;
@@ -35,13 +36,14 @@ bool inspectItem(Properties::Item &item, Value *newValue) {
             }
         } else if (whole) {
             int n = int(std::lround(v));
-            if (sliderInt(id.c_str(), &n, int(item.about.least), int(item.about.most), item.about.help)) {
+            if (sliderInt(id.c_str(), &n, int(item.about.least), int(item.about.most), item.about.help,
+                          item.about.wiki)) {
                 v = n;
                 changed = true;
             }
         } else
             changed = slider(id.c_str(), &v, item.about.least, item.about.most, item.about.format,
-                             item.about.log, item.about.unit, item.about.help);
+                             item.about.log, item.about.unit, item.about.help, item.about.wiki);
         if (changed && item.set) {
             item.set(v);
             if (newValue) *newValue = v;
@@ -50,7 +52,7 @@ bool inspectItem(Properties::Item &item, Value *newValue) {
     }
     case Properties::Switch: {
         bool v = asSwitch(item.get());
-        if (toggle(id.c_str(), &v, item.about.help) && item.set) {
+        if (toggle(id.c_str(), &v, item.about.help, item.about.wiki) && item.set) {
             item.set(v);
             changed = true;
             if (newValue) *newValue = v;
@@ -65,10 +67,10 @@ bool inspectItem(Properties::Item &item, Value *newValue) {
         for (auto &c : item.choices) longest = std::max(longest, c.size());
         if (item.choices.size() * (longest + 3) <= 34) {
             ImGui::TextUnformatted(item.name.c_str());
-            help(item.about.help);
+            help(item.about.help, item.about.wiki);
             hit = segmented(("##" + item.id).c_str(), &v, item.choices);
         } else
-            hit = dropdown(id.c_str(), &v, item.choices, item.about.help);
+            hit = dropdown(id.c_str(), &v, item.choices, item.about.help, item.about.wiki);
         if (hit && item.set) {
             item.set(double(v));
             changed = true;
@@ -81,7 +83,7 @@ bool inspectItem(Properties::Item &item, Value *newValue) {
         char b[192];
         snprintf(b, sizeof b, "%s", s.c_str());
         ImGui::TextUnformatted(item.name.c_str());
-        help(item.about.help);
+        help(item.about.help, item.about.wiki);
         ImGui::SetNextItemWidth(-1);
         if (ImGui::InputText(("##" + item.id).c_str(), b, sizeof b) && item.set) {
             item.set(std::string(b));
@@ -94,7 +96,7 @@ bool inspectItem(Properties::Item &item, Value *newValue) {
         dvec3 p = asPoint(item.get());
         float f[3] = {float(p.x), float(p.y), float(p.z)};
         ImGui::TextUnformatted(item.name.c_str());
-        help(item.about.help);
+        help(item.about.help, item.about.wiki);
         ImGui::SetNextItemWidth(-1);
         if (ImGui::InputFloat3(("##" + item.id).c_str(), f, item.about.format) && item.set) {
             item.set(dvec3(f[0], f[1], f[2]));
@@ -133,6 +135,7 @@ bool inspectItem(Properties::Item &item, Value *newValue) {
             changed = true;
         }
         if (item.about.help[0]) ImGui::SetItemTooltip("%s", item.about.help);
+        if (item.about.wiki[0]) wikiMark("", item.about.wiki);
         break;
     }
     return changed;

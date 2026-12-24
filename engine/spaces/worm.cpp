@@ -346,7 +346,8 @@ void WormSpace::describe(Properties &p) {
     p.group("Picture");
     p.choice(
         "colours", "Colours", colours,
-        {"Kinds of tissue", "The 8 families", "Number of divisions", "The selected cell and its children"});
+        {"Kinds of tissue", "The 8 families", "Number of divisions", "The selected cell and its children"},
+        {.wiki = "scene-worm"});
     p.number("cut", "Cut", cut,
              {.least = -.9, .most = 1, .help = "1: closed. 0: open to the middle", .format = "%.2f"});
     p.toggle("shell", "Shell of the egg", shell);

@@ -23,6 +23,9 @@ struct About {
     double least = -1e300, most = 1e300; // limits
     bool log = false;                    // a slider with a logarithmic scale
     const char *help = "";
+    // The id of an article of the wiki (see engine/ui/wiki.h). The "(?)" then shows the summary of the
+    // article, and one click opens the whole article.
+    const char *wiki = "";
     const char *format = "%.4g";
     // The setting belongs to the start of the simulation. After a change, the space starts again at time
     // zero.

@@ -150,11 +150,17 @@ void GravitySpace::describe(Properties &p) {
             line.sim.opt.gravity = v;
             plan.values["gravity"] = v;
         },
-        {.least = .1, .most = 4, .help = "1 = the real constant of Newton", .format = "%.2f", .start = true});
+        {.least = .1,
+         .most = 4,
+         .help = "1 = the real constant of Newton",
+         .wiki = "maths-gravity",
+         .format = "%.2f",
+         .start = true});
     p.toggle("relativity", "Correction of Einstein", line.sim.opt.relativity,
-             {.help = "Turns the orbits near heavy objects, and sends gravitational waves"});
-    p.toggle("tides", "Tides break objects", line.sim.opt.tides);
-    p.toggle("discs", "Debris makes moons", line.sim.opt.discs);
+             {.help = "Turns the orbits near heavy objects, and sends gravitational waves",
+              .wiki = "maths-relativity"});
+    p.toggle("tides", "Tides break objects", line.sim.opt.tides, {.wiki = "maths-collisions"});
+    p.toggle("discs", "Debris makes moons", line.sim.opt.discs, {.wiki = "maths-collisions"});
     p.group("Picture");
     p.toggle("trails", "Paths", view.trails);
     p.toggle("orbits", "Orbits", view.orbits);

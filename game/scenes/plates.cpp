@@ -101,7 +101,7 @@ void otherPanel(Tectonics &plates, const RockyWorld &w, bool mine, const mat3 &r
 } // namespace
 
 bool platePanel(Tectonics &plates, const std::string &name, const mat3 &rotation) {
-    ui::title("Plate tectonics");
+    ui::title("Plate tectonics", "maths-plates");
     if (!plates.ready()) {
         ui::note(plates.reading()
                      ? "The program reads the plate data..."

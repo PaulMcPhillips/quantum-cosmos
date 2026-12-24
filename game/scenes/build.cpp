@@ -1277,7 +1277,7 @@ void BuildScene::undoButton() {
 void BuildScene::aimMenu() {
     const LaunchType &l = launchTypes()[type];
     bool orbit = aim.home.index >= 0;
-    ui::title("Before the launch");
+    ui::title("Before the launch", "scene-build");
     dvec3 c = orbit ? aim.home.r : dvec3(0), x = aim.r - c, still = orbit ? aim.home.v : dvec3(0);
     double d = glm::length(x);
     if (orbit) ui::row("Around", "%s", centreName(base, aim.home).c_str());
@@ -1308,7 +1308,8 @@ void BuildScene::aimMenu() {
                climb = std::asin(std::clamp(glm::dot(w, up), -1., 1.)) * 180 / k::pi;
         bool change = ui::slide(orbit ? "Speed (circular orbit = 1)" : "Speed (part of the usual speed)",
                                 &part, 0, 3, "%.3f");
-        change |= ui::slide("Direction (0 = along the orbit, 90 = away)", &angle, -180, 180, "%.0f\u00b0");
+        change |= ui::slide("Direction (0 = along the orbit, 90 = away)", &angle, -180, 180, "%.0f\u00b0",
+                            false, "maths-kepler");
         change |= ui::slide("Angle above the plane", &climb, -90, 90, "%.0f\u00b0");
         if (change) {
             double a = angle * k::pi / 180, b = climb * k::pi / 180;
@@ -1596,7 +1597,7 @@ void BuildScene::physicsMenu() {
     ImGui::BeginDisabled(onlyLaunch());
     static double g = 1;
     if (!ImGui::IsAnyItemActive()) g = line.sim.opt.gravity;
-    ui::slide("Strength of gravity (real = 1)", &g, 0, 5, "%.2f");
+    ui::slide("Strength of gravity (real = 1)", &g, 0, 5, "%.2f", false, "maths-gravity");
     if (ImGui::IsItemDeactivatedAfterEdit()) {
         double x = g;
         act("Gravity x " + number(x), [x](Sandbox &w) { w.opt.gravity = x; });
@@ -1730,7 +1731,7 @@ void BuildScene::panel() {
         ImGui::EndTabItem();
     }
     if (page("More")) {
-        ui::title("Physics");
+        ui::title("Physics", "maths-gravity");
         physicsMenu();
         ui::title("View");
         double s = view.smallest, f = view.fill;

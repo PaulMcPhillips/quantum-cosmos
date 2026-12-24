@@ -13,20 +13,21 @@
 
 namespace qc::ui {
 // A switch that slides from left to right. The result is true when the user changed it.
-bool toggle(const char *label, bool *value, const char *help = nullptr);
+bool toggle(const char *label, bool *value, const char *help = nullptr, const char *wiki = "");
 
 // A slider with a filled track and the value inside it. `log` gives a logarithmic scale.
 bool slider(const char *label, double *value, double least, double most, const char *format = "%.3g",
-            bool log = false, const char *unit = "", const char *help = nullptr);
+            bool log = false, const char *unit = "", const char *help = nullptr, const char *wiki = "");
 
-bool sliderInt(const char *label, int *value, int least, int most, const char *help = nullptr);
+bool sliderInt(const char *label, int *value, int least, int most, const char *help = nullptr,
+               const char *wiki = "");
 
 // A row of buttons. One of them is on. The result is true when the user changed the choice.
 bool segmented(const char *id, int *value, const std::vector<std::string> &names);
 
 // A choice with a drop-down list, for more than four names.
 bool dropdown(const char *label, int *value, const std::vector<std::string> &names,
-              const char *help = nullptr);
+              const char *help = nullptr, const char *wiki = "");
 
 // A square button with one symbol from icons.h. `on` gives it the colour of the accent.
 bool iconButton(const char *icon, const char *help, bool on = false, ImU32 colour = 0);
@@ -58,6 +59,7 @@ void drawToasts(float screenW, float screenH, double dt);
 // The text of a key, for example "Ctrl+S", in a box.
 void keyCap(const char *text);
 
-// Help text after a name, as a small circle with "?" that shows the text when the mouse is on it.
-void help(const char *text);
+// Help text after a name, as a small circle with "?" that shows the text when the mouse is on it. With
+// the id of an article of the wiki, the popup also shows its summary, and a click opens the article.
+void help(const char *text, const char *wiki = "");
 } // namespace qc::ui

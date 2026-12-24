@@ -15,7 +15,7 @@ public:
 
     // The side panel: membrane experiments and parameters, then the evolution controls and graphs.
     void panel() override {
-        ui::title("Membrane");
+        ui::title("Membrane", "scene-life");
         for (int i = 0; i < Membrane::presetCount; ++i)
             if (ImGui::Selectable(Membrane::presetName(i), i == preset)) {
                 preset = i;
@@ -33,7 +33,7 @@ public:
         ui::row("Separate groups", "%d", groups);
         ui::row("Largest group", "%d lipids", big);
         ui::row("Alignment", "%.2f", order);
-        ui::title("Evolution of the genome");
+        ui::title("Evolution of the genome", "maths-cell-model");
         ImGui::Checkbox("Run", &evolve);
         ImGui::SameLine();
         if (ImGui::Button("New random genomes")) evo.reset(600, uint64_t(app.wall * 1000) + 1);

@@ -1,4 +1,5 @@
 #include "widgets.h"
+#include "wiki.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -27,14 +28,10 @@ static void labelLeft(const char *label, float &width) {
     width = ImGui::GetContentRegionAvail().x;
 }
 
-void help(const char *text) {
-    if (!text || !*text) return;
-    ImGui::SameLine(0, 4 * unit());
-    ImGui::TextDisabled("(?)");
-    ImGui::SetItemTooltip("%s", text);
-}
+// The wiki draws the marker, because it also knows the summary of the article behind it.
+void help(const char *text, const char *wiki) { wikiMark(text, wiki); }
 
-bool toggle(const char *label, bool *value, const char *info) {
+bool toggle(const char *label, bool *value, const char *info, const char *wiki) {
     const std::string id = itemName(label);
     const float h = ImGui::GetFrameHeight() * .78f, w = h * 1.85f;
     const ImVec2 at = ImGui::GetCursorScreenPos();
@@ -56,7 +53,7 @@ bool toggle(const char *label, bool *value, const char *info) {
     ImGui::SameLine(0, 8 * unit());
     const char *end = visible(label);
     if (end != label) ImGui::TextUnformatted(label, end);
-    help(info);
+    help(info, wiki);
     if (record && end != label) record->push_back({std::string(label, end), *value ? "on" : "off"});
     return changed;
 }
@@ -103,20 +100,20 @@ static bool bar(const char *id, double *value, double least, double most, const 
 }
 
 bool slider(const char *label, double *value, double least, double most, const char *format, bool log,
-            const char *unit_, const char *info) {
+            const char *unit_, const char *info, const char *wiki) {
     const char *end = visible(label);
     if (end != label) {
         ImGui::TextUnformatted(label, end);
-        help(info);
+        help(info, wiki);
     }
     const bool changed = bar(itemName(label).c_str(), value, least, most, format, log, unit_);
     if (record && end != label && !record->empty()) record->back().first = std::string(label, end);
     return changed;
 }
 
-bool sliderInt(const char *label, int *value, int least, int most, const char *info) {
+bool sliderInt(const char *label, int *value, int least, int most, const char *info, const char *wiki) {
     double v = *value;
-    const bool changed = slider(label, &v, least, most, "%.0f", false, "", info);
+    const bool changed = slider(label, &v, least, most, "%.0f", false, "", info, wiki);
     if (changed) *value = int(std::lround(v));
     return changed;
 }
@@ -157,11 +154,12 @@ bool segmented(const char *id, int *value, const std::vector<std::string> &names
     return changed;
 }
 
-bool dropdown(const char *label, int *value, const std::vector<std::string> &names, const char *info) {
+bool dropdown(const char *label, int *value, const std::vector<std::string> &names, const char *info,
+              const char *wiki) {
     const char *end = visible(label);
     if (end != label) {
         ImGui::TextUnformatted(label, end);
-        help(info);
+        help(info, wiki);
     }
     ImGui::SetNextItemWidth(-1);
     bool changed = false;

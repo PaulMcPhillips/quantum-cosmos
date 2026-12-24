@@ -55,7 +55,7 @@ public:
         ImGui::BeginDisabled(mode == "stable" || mode == "empty");
         if (ImGui::Button("Decay now", {-1, 0})) sim.decay();
         ImGui::EndDisabled();
-        ui::title("Build an element");
+        ui::title("Build an element", "maths-nuclear");
         // A change of the protons also selects the most stable number of neutrons.
         bool c = ui::slideI("Protons (select the element)", &z, 1, 118);
         if (c) n = app.atoms.stableNeutrons(z);
@@ -66,7 +66,7 @@ public:
             app.forgeElement = z;
             app.go(SceneAtom);
         }
-        ui::title("Fusion collider");
+        ui::title("Fusion collider", "maths-fusion");
 
         for (auto &q : Nucleus::reactions())
             if (ImGui::Button(q.name, {-1, 0})) {
@@ -87,7 +87,7 @@ public:
         // Q value: the lost mass as energy (E = mc^2).
         ui::row("Energy released", "%.2f MeV", app.atoms.qValue({{tz, tn}, {pz, pn}}, {{tz + pz, tn + pn}}));
         if (ImGui::Button("Fire again", {-1, 0})) fire();
-        ui::title("Parameters");
+        ui::title("Parameters", "maths-nuclear");
         ui::slide("Motion energy (MeV)", &sim.jitter, 0, 6, "%.2f");
         ui::slide("Damping", &sim.damping, 0, .2, "%.3f");
         // Show the last six events, the newest first.

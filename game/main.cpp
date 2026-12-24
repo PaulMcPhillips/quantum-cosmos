@@ -7,6 +7,8 @@
 #include "engine/ui/theme.h"
 #include "missions.h"
 #include "scene.h"
+#include "engine/core/wikitext.h"
+#include "engine/ui/wiki.h"
 #include "tour.h"
 #include <algorithm>
 #include <cstring>
@@ -373,6 +375,10 @@ int main(int argc, char **argv) {
                 if (ImGui::IsKeyPressed(ImGuiKey_L)) app.ov.labels = !app.ov.labels;
                 if (ImGui::IsKeyPressed(ImGuiKey_T) && scene.hasPlates()) app.ov.plates = !app.ov.plates;
                 if (ImGui::IsKeyPressed(ImGuiKey_F1)) help = !help;
+                // F2 opens the wiki: all articles about the physics, the scenes and the editor.
+                if (ImGui::IsKeyPressed(ImGuiKey_F2))
+                    *ui::wikiShown() ? void(*ui::wikiShown() = false)
+                                     : ui::wikiShow(wiki::articleOf(sceneNames[cur].option));
                 scene.keys();
                 if (ImGui::IsKeyPressed(ImGuiKey_F5)) Shader::reloadAll();
                 if (ImGui::IsKeyPressed(ImGuiKey_Period)) s.rate = std::min(s.rateMax(), s.rate * 2);
@@ -511,7 +517,17 @@ int main(int argc, char **argv) {
                     ui::note(
                         "The maps of the planets are not installed, thus these surfaces are not real. The "
                         "file README.md tells you how to get the maps.");
-                ImGui::TextDisabled("%.0f FPS   F1: help   H: hide the menu", hidden ? 60. : win.fps);
+                // A link to the article of this scene. The wiki opens beside the picture.
+                {
+                    const std::string id = wiki::articleOf(sceneNames[cur].option);
+                    if (wiki::find(id)) {
+                        ImGui::TextDisabled("Wiki:");
+                        ImGui::SameLine();
+                        ui::wikiLink(id.c_str(), "about this scene");
+                    }
+                }
+                ImGui::TextDisabled("%.0f FPS   F1: help   F2: wiki   H: hide the menu",
+                                    hidden ? 60. : win.fps);
                 ImGui::End();
                 if (help) {
                     ImGui::SetNextWindowPos({W / 2, H / 2}, ImGuiCond_Appearing, {.5f, .5f});
@@ -533,8 +549,12 @@ int main(int argc, char **argv) {
                         ImGui::Separator();
                         ImGui::TextUnformatted(scene.keyHelp());
                     }
+                    ImGui::Separator();
+                    if (ImGui::Button("Open the wiki (F2)"))
+                        ui::wikiShow(wiki::articleOf(sceneNames[cur].option));
                     ImGui::End();
                 }
+                ui::wikiWindow(sx);
             }
             tour.draw(s, float(ww), float(wh), sx);
             fade = std::max(0.f, fade - float(dt) * 2.2f);

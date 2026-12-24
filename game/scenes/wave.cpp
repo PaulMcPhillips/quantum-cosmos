@@ -11,13 +11,13 @@ public:
 
     // The side panel: experiment list, parameters, measurement button and measured values.
     void panel() override {
-        ui::title("Experiment");
+        ui::title("Experiment", "scene-wave");
         for (int i = 0; i < Tdse::PresetCount; ++i)
             if (ImGui::Selectable(Tdse::presetName(i), preset == i)) {
                 preset = i;
                 start();
             }
-        ui::title("Parameters");
+        ui::title("Parameters", "maths-schrodinger");
         // A change of the start wave packet restarts the experiment.
         bool c = ui::slide("Momentum (\u0127 / Bohr radius)", &sim.momentum, .2, 4, "%.2f");
         c |= ui::slide("Width of the wave packet (Bohr radii)", &sim.width, 1.5, 10, "%.1f");
@@ -43,7 +43,7 @@ public:
         }
         ui::note("A measurement makes the wave collapse at a random point. The chance of each point is "
                  "|\u03c8|\u00b2.");
-        ui::title("Measured values");
+        ui::title("Measured values", "maths-schrodinger");
         // energy() uses a Fourier transform, thus calculate the values each 15 frames only.
         static double E = 0, P = 0, R = 0;
         static int k_ = 0;

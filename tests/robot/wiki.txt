@@ -1,0 +1,29 @@
+# The wiki of the game: F2 opens the window, the list opens an article, and the history goes back.
+click Universe
+ready
+key F2
+# The list shows the sections and their articles
+see Start here
+see The scales and the zoom chain
+see Scenes
+# An article from the list
+click The scales and the zoom chain
+wait 2
+see Back
+see Forward
+# The text of the article must really be drawn: the page is not empty
+light 620 150 420 300: 0.015
+# A second article, from another section. The mouse stands over the list, thus the wheel scrolls it.
+wheel -6
+wait 2
+click Scene: Nucleus
+wait 2
+# The way back and forward through the articles
+click Back
+wait 2
+click Forward
+wait 2
+# F2 closes the window again
+key F2
+wait 2
+unseen Back
