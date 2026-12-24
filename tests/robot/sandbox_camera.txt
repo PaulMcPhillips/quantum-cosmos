@@ -1,0 +1,35 @@
+# The button "Go to it" must show each object in the same size, also after a flight from a much larger object
+# or from the other end of the solar system.
+click Sandbox
+ready
+click Systems
+click Solar system
+wait 30
+key Space
+click Object
+wait 5
+click Sun
+wait 5
+click Go to it
+wait 120
+light 760 410 80 80: 0.5
+
+# From the Sun to the Moon. The Moon covers 220 pixels around the centre of the picture.
+click Moon
+wait 5
+click Go to it
+wait 120
+ready
+light 720 450 60 60: 0.1
+
+# From Neptune to Mars
+click Neptune
+wait 5
+click Go to it
+wait 120
+click Mars
+wait 5
+click Go to it
+wait 120
+ready
+light 720 450 60 60: 0.1

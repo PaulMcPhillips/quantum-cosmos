@@ -278,7 +278,8 @@ private:
     bool slowMotion = true, finishAlone = true;
     // the camera
     uint32_t focus = 0, selected = 0;
-    dvec3 target{0}, glide{0};
+    dvec3 target{0}, glide{0};    // place in the centre of the picture, and its distance to the focus
+    double pace = 5;              // speed at which `glide` becomes zero, 1/s
     std::vector<uint32_t> family; // without a focus: the objects whose centre of mass the camera follows
     double autoZoom = 0;          // the last camera distance that the program selected, or 0
     double startZoom = 1;         // the camera distance at the start of the system
@@ -479,6 +480,12 @@ dvec3 BuildScene::middle() {
     return r;
 }
 
+// The smallest distance (km) between the camera and the centre of an object. The camera must stay outside of
+// it.
+static double nearestView(const Thing *t) {
+    return t ? t->radius * (t->kind == Kind::BlackHole ? 2.4 : 1.06) : .5;
+}
+
 // The camera follows the object in the focus. If a different object swallowed it, the camera follows that
 // one.
 void BuildScene::follow(double dt) {
@@ -516,15 +523,16 @@ void BuildScene::follow(double dt) {
     else if (autoZoom == 0 || cam.wantDist == autoZoom)
         cam.wantDist = autoZoom = wanted;
     if (selected && !view.find(selected) && !view.cloud(selected)) selected = 0;
-    glide *= std::exp(-dt * 5);
+    glide *= std::exp(-dt * pace);
     dvec3 centre = b ? b->r : cloud ? cloud->r : middle();
     if (b || cloud) family.clear();
     target = centre + glide;
     cam.target = target;
     view.still = b ? focus : 0;
-    cam.minDist = b ? b->t->radius * (b->t->kind == Kind::BlackHole ? 2.4 : 1.06) : .5;
+    cam.minDist = nearestView(b ? b->t : nullptr);
 }
 
+// Moves the camera to an object. With `zoom`, it also goes near to it.
 void BuildScene::setFocus(uint32_t id, bool zoom) {
     const auto *b = view.find(id);
     const auto *cloud = view.cloud(id);
@@ -532,8 +540,14 @@ void BuildScene::setFocus(uint32_t id, bool zoom) {
     glide = target - place; // the camera then moves smoothly from the old place to the new place
     focus = b || cloud ? id : 0;
     if (focus) selected = id;
+    // The limit must change now. With the limit of the old object, the camera would stop far away from a
+    // small planet if it comes from a star.
+    cam.minDist = nearestView(b ? b->t : nullptr);
     if (b && zoom) cam.wantDist = b->t->radius * (b->t->light > 0 ? 9 : 5);
     if (cloud && zoom) cam.wantDist = cloud->size * 7;
+    // After 1.5 s, the way that remains is 1 % of the distance to the object. Without this, the camera would
+    // need much more time for a small planet that is far away.
+    pace = std::clamp(std::log(glm::length(glide) / (.01 * cam.wantDist) + 1) / 1.5, 5., 25.);
 }
 
 // ------------------------------------------------------------------ The launch tool

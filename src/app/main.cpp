@@ -385,7 +385,9 @@ int main(int argc, char **argv) {
             }
             if (!o.play.empty()) {
                 if (frame == 0) ren.textures.waitAll();
-                if (!robot.update(s.busy())) {
+                // The maps load in the background. The robot is faster than a player, thus it must wait for
+                // them.
+                if (!robot.update(s.busy() || !ren.textures.idle())) {
                     printf("Shader errors %d, OpenGL errors %d\n", Shader::errorCount(), glErrors);
                     code = Shader::errorCount() || glErrors || robot.errors;
                     ImGui::EndFrame();

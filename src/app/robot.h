@@ -15,7 +15,7 @@
 // press X Y, move X Y, release     hold the mouse button and move the mouse
 // wheel V, key K, wait FRAMES      turn the wheel, press a key, let the time run. A key can be "Ctrl+Z"
 // hold Shift, free Shift           hold a key down, let it go (Shift or Ctrl)
-// ready            waits until the scene has no more work in the background
+// ready            waits until the scene has no more work in the background and all maps are loaded
 // light X Y W H: 0.2, dark X Y W H: 0.2      an error if the mean brightness (0 to 1) of this part of the
 //                  picture is too low, or too high. This finds objects that the program does not draw
 // print            writes the time and the values of the menu
