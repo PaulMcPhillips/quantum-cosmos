@@ -93,6 +93,8 @@ double moonFraction(double spin, double escaped) {
 
 double starLoss(double q) { return .3 * q / ((1 + q) * (1 + q)); }
 
+// Two black holes without rotation become one. q = small mass / large mass. The result has the part of the
+// mass that remains, the rotation of the new hole and the speed that it gets from the gravitational waves.
 HoleMerger mergeHoles(double q) {
     double eta = q / ((1 + q) * (1 + q)); // 0.25 for equal masses
     HoleMerger h;

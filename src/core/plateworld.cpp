@@ -958,6 +958,7 @@ void PlateFilm::start(std::function<std::unique_ptr<PlateWorld>()> make, double 
     });
 }
 
+// Stops the calculation in the background and waits for the end of its thread.
 void PlateFilm::stop() {
     quit = true;
     if (worker.joinable()) worker.join();

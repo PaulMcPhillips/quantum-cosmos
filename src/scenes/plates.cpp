@@ -543,6 +543,7 @@ std::string Tectonics::timeText(double t) const {
     return b;
 }
 
+// The number of the key moments in the menu.
 int Tectonics::moments() { return int(std::size(momentList)); }
 
 // Goes to a key moment and asks the camera to look at the correct place.

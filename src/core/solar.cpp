@@ -445,6 +445,7 @@ void Moon::prepare(double mu) {
     }
 }
 
+// Turns the vector v by the angle a (radians) around the unit vector k_.
 static dvec3 turn_(dvec3 v, dvec3 k_, double a) {
     return v * cos(a) + glm::cross(k_, v) * sin(a) + k_ * glm::dot(k_, v) * (1 - cos(a));
 } // Rodrigues formula

@@ -271,6 +271,7 @@ public:
     }
 };
 
+// The main program makes the scenes of this file with functions like this one.
 ScenePtr makeFormation(App &a) { return std::make_unique<FormationScene>(a); }
 
 // ============================================================ Forge
@@ -605,6 +606,7 @@ public:
     }
 };
 
+// Makes the scene "Forge".
 ScenePtr makeForge(App &a) { return std::make_unique<ForgeScene>(a); }
 
 // ============================================================ Black hole
@@ -886,6 +888,7 @@ public:
     }
 };
 
+// Makes the scene "Black hole".
 ScenePtr makeBlackHole(App &a) { return std::make_unique<BlackHoleScene>(a); }
 
 // ============================================================ Galaxies
@@ -1158,5 +1161,6 @@ public:
     }
 };
 
+// Makes the scene "Galaxies".
 ScenePtr makeMerger(App &a) { return std::make_unique<MergerScene>(a); }
 } // namespace qc
