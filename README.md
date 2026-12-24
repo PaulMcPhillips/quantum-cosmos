@@ -56,8 +56,11 @@ It keeps the result, thus all later starts are fast.
 
 ### Maps of the planets
 
-Git does not contain the maps, because they need 220 MB. In a new clone, build the program first. Then get the
-maps:
+Git does not contain the maps, because they need 220 MB. The
+[latest release](https://github.com/PaulMcPhillips/quantum-cosmos/releases/latest) holds them as a map pack:
+open `QuantumCosmos-<version>-maps.zip` into the folder of the program, and it gets `assets/textures`.
+
+In a new clone you can also build the maps again from the original files. Build the program first, then:
 
 ```powershell
 python tools/fetch_data.py textures maps
@@ -267,7 +270,7 @@ objects and its changes in the time, thus a file is small and a person can read 
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Test
 ```
 
-This starts 37 groups with 565 checks of the physics and of the game rules. They compare the results with
+This starts 38 groups with 578 checks of the physics and of the game rules. They compare the results with
 measured values, published papers or exact solutions. Some of them:
 
 | Check | Result | Reference |

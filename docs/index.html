@@ -251,6 +251,17 @@ footer { border-top: 1px solid var(--line); margin-top: 60px; padding: 28px 0 56
     <figcaption>The editor: the same spaces with panels, handles and charts.</figcaption>
   </figure>
 
+  <h2>The built-in wiki</h2>
+  <p>Press <b>F2</b> in the game or open the panel <b>Wiki</b> in the editor. 65 articles explain how to use
+    both programs, what each scene shows, and the equations behind it: the integrators, the ephemeris, the
+    Schrödinger equation, the model of the plates, the structure of a star. The wiki opens at the article for
+    the scene that you are in, and each setting with a <b>(?)</b> shows a short text with a link to the whole
+    article.</p>
+  <figure class="shot">
+    <img src="wiki.jpg" alt="The wiki in the editor, with the list of sections and an article" loading="lazy">
+    <figcaption>The wiki in the editor. The articles name every model and every source.</figcaption>
+  </figure>
+
   <h2>The scenes</h2>
   <table>
     <tr><th>Scene</th><th>Size</th><th>What you can do</th></tr>
@@ -282,14 +293,17 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Run</code></pre>
     nothing on your computer. Each build also writes two shortcuts on the desktop, thus one click starts the
     newest build.</p>
   <h3>The maps of the planets</h3>
-  <p>Git does not hold the maps, because they need 220 MB. Get them once with Python 3:</p>
+  <p>Git does not hold the maps, because they need 220 MB. The
+    <a href="https://github.com/PaulMcPhillips/quantum-cosmos/releases/latest">release</a> holds them as a map
+    pack: open the file that ends in <code>-maps.zip</code> into the folder of the program. Or build them again
+    from the original files with Python 3:</p>
   <pre><code>python tools/fetch_data.py textures maps</code></pre>
   <p class="note">This downloads approximately 1.7 GB from the servers of Solar System Scope, NASA, USGS and
     NOAA. Without the maps the program also starts, but the planets get invented surfaces.</p>
 
   <h2>Tests</h2>
-  <p>The physics is tested against measurements, not against itself. 37 groups with 565 checks compare the
-    program with published numbers, and 19 robot scripts drive the menus of the game and look at the
+  <p>The physics is tested against measurements, not against itself. 38 groups with 578 checks compare the
+    program with published numbers, and 20 robot scripts drive the menus of the game and look at the
     picture.</p>
   <table>
     <tr><th>Check</th><th>Program</th><th>Measurement</th></tr>
