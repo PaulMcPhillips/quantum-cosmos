@@ -1,0 +1,127 @@
+# Planet formation with the fast method: millions of years per minute.
+click Planet formation
+ready
+expect status: 2.00 million years per minute
+wait 600
+# 600 pictures = 10 s. At 2 million years per minute, this is 333 000 years.
+above Age: 330
+below Age: 350
+expect Phase: Rocks become planets
+above Planets: 10
+
+# The time slider is logarithmic: log(1 + 3 500 000 / 200 000) = 2.9178
+click Pause
+set time 2.9178
+ready
+wait 5
+expect Age: 3.50 million years
+expect Phase: Gas giants grow
+click Follow the largest planet
+wait 90
+expect Kind: Gas giant
+expect Mass: 1.48 Jupiter masses
+
+# Back to the time of the rocks, and forward again. The result must be the same.
+key Escape
+wait 5
+see Follow the largest planet
+set time 1
+ready
+wait 5
+expect Age: 344 000 years
+expect Phase: Rocks become planets
+set time 2.9178
+ready
+wait 5
+click Follow the largest planet
+wait 5
+expect Mass: 1.48 Jupiter masses
+
+# The complete history, up to the age of our solar system. log(1 + 4 600 000 000 / 200 000) = 10.0432
+set time 10.0432
+ready
+wait 5
+expect Age: 4.60 billion years
+expect Phase: Stable system
+above Planets: 3
+below Planets: 15
+expect Kind: Gas giant
+click Radiation
+click Gravity
+click Magnetic
+wait 20
+click Radiation
+click Gravity
+click Magnetic
+print
+
+# The other start discs after 100 million years: log(1 + 500) = 6.2166
+click Light disc
+wait 5
+expect Phase: Rocks become planets
+set time 6.2166
+ready
+wait 5
+above Planets: 4
+click Follow the largest planet
+wait 5
+expect Kind: Ice planet
+print
+click Red dwarf star
+wait 5
+set time 6.2166
+ready
+wait 5
+above Planets: 4
+print
+click Moving planets
+wait 5
+set time 6.2166
+ready
+wait 5
+above Planets: 1
+click Follow the largest planet
+wait 5
+expect Kind: Gas giant
+print
+click Heavy disc
+wait 5
+set time 6.2166
+ready
+wait 5
+click Follow the largest planet
+wait 5
+expect Kind: Gas giant
+print
+
+# Each slider of the disc starts a new disc.
+set Mass of the star (Sun = 1) 0.5
+wait 5
+expect Phase: Rocks become planets
+set Rock and ice (1 = minimum for our planets) 2
+set Diameter of the rocks (km) 20
+click Grazing hits
+click New random disc
+wait 5
+set time 5
+ready
+wait 5
+above Planets: 1
+print
+
+# The other method keeps its own disc, and this method continues where it was.
+click Single rocks: 50 years per second
+ready
+wait 10
+above Bodies: 100
+click Average growth: millions of years
+ready
+wait 5
+above Planets: 1
+
+# The largest planet goes to the Forge.
+click Examine the largest body in the Forge
+ready
+wait 10
+expect status: Forge
+above Radius: 1000

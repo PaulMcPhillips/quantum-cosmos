@@ -23,10 +23,12 @@ void main() { // FXAA, short version (Timothy Lottes)
         rl = min(rl, s);
         rh = max(rh, s);
     }
-    if (rh - rl < .06) {
+    // The area around has only one brightness, or it is much darker than this place: this is a small star or a
+    // small planet, not an edge. Without this test, small round points become crosses.
+    if (rh - rl < .06 || rh < mix(lo, hi, .4)) {
         o = vec4(m.rgb, 1.);
         return;
-    } // the area around is dark: this is a small star, not an edge
+    }
     vec2 v = vec2(-((a + b) - (c + d)), (a + c) - (b + d));
     float r = max((a + b + c + d) * .03125, .0078);
     v = clamp(v / (min(abs(v.x), abs(v.y)) + r), -8., 8.) * t;

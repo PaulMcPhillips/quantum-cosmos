@@ -63,7 +63,7 @@ a different scene.
 | Molecules | 10⁻⁹ m | Atoms make and break chemical bonds. Burn hydrogen, dissolve salt, make minerals, start the primordial soup, or type a molecule as a SMILES text (for example `CCO` for ethanol). |
 | Life | 10⁻⁸ m | Lipids join and make membranes without help. Look into a protocell: a closed membrane with genomes. The genomes copy themselves with errors and evolve. |
 | Forge | 10⁴ to 10¹⁰ m | Select the elements and the mass. The equations decide if you get an asteroid, a planet, a star, a white dwarf, a neutron star or a black hole. The distance from the Sun decides about seas, ice and clouds. |
-| Planet formation | 10¹¹ m | A disc of rocks makes planets. Send the largest one to the Forge, and from there into the solar system. |
+| Planet formation | 10¹² m | A disc of rocks, ice and gas becomes a planetary system in some minutes. Send its planets to the Forge, and from there into the solar system. |
 | Universe | 10⁶ to 10²¹ m | The real solar system, 109 400 real stars and the Milky Way. This scene also has the plate tectonics. |
 | Black hole | 10⁴ to 10¹³ m | The light goes on curved paths. Send stars to the hole, and compare your clock with a clock on the Earth. |
 | Galaxies | 10²² m | The graphics card calculates the gravity between all pairs of 40 960 particles. |
@@ -92,6 +92,23 @@ Sun: from this date on, all planets, moons, asteroids and comets move on new orb
 gravity, most of them escape. You can also put an object from the Forge into orbit. A heavy object pulls the
 planets out of their orbits. When bodies touch, the heavier one swallows the other one, and the menu shows a list
 of these collisions. The button "Real solar system again" repairs everything.
+
+## Planet formation
+
+Planets need millions of years to grow. This scene shows the complete history of a system in about four minutes.
+
+- **Speed.** The clock starts with 2 million years per minute and becomes faster with the age of the disc. The
+  speed slider goes from 6 000 years to 6 billion years per minute, and the time slider goes up to 10 billion years.
+- **Rocks.** A disc has more than 10¹⁴ rocks. Thus each group of pixels is a swarm, and the menu shows how many rocks
+  one point is. The swarms become thinner when the planets eat the rocks.
+- **Phases.** First, the rocks become small planets. Then heavy cores collect gas, and gas giants make gaps and
+  spiral waves in the disc. The star blows the gas away. After this, the orbits cross, planets hit each other, and
+  giants throw other planets out of the system.
+- **Discs.** There are five start discs, for example a red dwarf star and a disc with a "hot Jupiter". The sliders
+  change the rock, the gas, the star and more. The diagram compares the result with our solar system.
+- **Two methods.** The usual one calculates the average growth, as research does for thousands of systems
+  ("population synthesis"). The button "Single rocks" at the bottom of the menu selects the other one: it calculates
+  the gravity between all rocks, but it makes only 50 years per second.
 
 ## Plate tectonics
 
@@ -139,7 +156,7 @@ The program saves your systems and results in the folder `saves`.
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Test
 ```
 
-This starts 28 groups with 423 checks of the physics and of the game rules. They compare the results with
+This starts 30 groups with 464 checks of the physics and of the game rules. They compare the results with
 measured values, published papers or exact solutions. Some of them:
 
 | Check | Result | Reference |
@@ -155,6 +172,9 @@ measured values, published papers or exact solutions. Some of them:
 | Speeds of the plates of today, from the fitted forces | correlation 0.95 | PB2002 |
 | Binary pulsar of Hulse and Taylor: turn of the orbit | 4.231° each year | 4.227° |
 | Collisions: mass of the largest piece, mean difference | 0.18 of the total mass | 40 published simulations |
+| Rocks in the gas of a disc: speed to the star | 5 % largest error | 144 single orbits |
+| Growth of a planet to 0.0048 Earth masses at 5 au | 1.03 million years | 1.09 million years (Ida & Lin 2004) |
+| Planets that remain after the giant impacts | 4.2 | 3.1 ± 0.6 (Kokubo & Genda 2010) |
 
 A robot can test the complete program. It presses the buttons, solves missions, reads the values in the menu
 and measures the brightness of the picture. This needs a graphics card:
@@ -197,7 +217,12 @@ The program is `QuantumCosmos.exe` in the build folder.
   pull the small asteroids, comets and moons.
 - **Black holes do not rotate** in the scene "Black hole".
 - **Galaxies** have no gas pressure and make no new stars.
-- **Planet formation** uses bodies with a larger collision size, otherwise it needs too much time.
+- **Planet formation** uses average values for the rocks. Random numbers decide when planets meet and what
+  happens then, thus each result is one possible system. Compared with published N-body simulations, the giant
+  impacts leave about one planet more, and the largest rocky planet is 30 % lighter. The loss of the gas, the heat
+  of young planets and the time between collisions of rocks are rough estimates. The picture shows the orbits much
+  slower, the planets and the rocks larger, and the gas more transparent than in reality. The method "Single
+  rocks" uses a larger collision size, otherwise it needs too much time.
 - **Plates are rigid.** The future is one possible result, not a prediction. The strengths of the forces
   are fitted to the speeds of today. The climate, the ice and the sea level of the past are approximate.
 - **Collisions in the sandbox** use formulas that fit published simulations. Each piece of debris stands for
@@ -222,7 +247,8 @@ The program is `QuantumCosmos.exe` in the build folder.
 | `tools` | `fetch_data.py` downloads the public data, `maptool.cpp` converts maps |
 
 Good files to start with: `src/core/orbit.h` (gravity), `src/core/tdse.h` (Schrödinger equation),
-`src/core/sandbox.h` (collisions, tides) and `shaders/planet.frag` (light on a planet).
+`src/core/sandbox.h` (collisions, tides), `src/core/formation.h` (growth of planets) and `shaders/planet.frag`
+(light on a planet).
 
 ## Data and licences
 

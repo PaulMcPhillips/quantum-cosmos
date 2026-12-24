@@ -60,6 +60,7 @@ struct App {
     double wall = 0;
     ImFont *bold = nullptr;
     bool freeze = false;
+    bool singleRocks = false; // the scene "Planet formation" uses its slow, exact method
     std::string focus;
     std::string saves; // folder for the systems and the results of the player
     ImVec2 viewMin{}, viewMax{};
@@ -111,6 +112,11 @@ public:
     virtual double tMin() const { return 0; }
 
     virtual double tMax() const = 0;
+
+    // 0: the time slider is linear. Else it is logarithmic: half of the slider shows the first part of the
+    // history. The value is the time (after tMin) at which the scale changes from linear to logarithmic.
+    virtual double timeCurve() const { return 0; }
+
     virtual void seek(double t) = 0; // the time slider
     virtual std::string timeText(double t) const = 0;
     virtual std::string rateText() const = 0;

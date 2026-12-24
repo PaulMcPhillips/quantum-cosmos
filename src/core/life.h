@@ -59,33 +59,4 @@ public:
     double errorThreshold() const; // above this mutation rate, the information is lost
     static std::string text(uint64_t g);
 };
-
-// Planet formation: thousands of small bodies orbit a star, collide and merge.
-// Units: au, solar mass, year (G = 4 pi^2).
-class Accretion {
-public:
-    struct P {
-        dvec3 r, v;
-        double m;
-        float ice, radius;
-        int count;
-    }; // ice fraction, au, merged bodies
-
-    struct State {
-        std::vector<P> p;
-        double time = 0;
-    };
-
-    State s;
-    double starMass = 1, discMass = 6, inner = 0.4, outer = 6, dt = 0.004, sizeFactor = 200,
-           gasDrag = 0.0; // disc mass in Earth masses
-    void reset(int count, uint64_t seed);
-    void step(int count);
-    double energy() const;
-    dvec3 momentum() const;
-    int planets() const; // bodies above 0.05 Earth masses that grew from three or more bodies
-private:
-    void accel(std::vector<dvec3> &a, std::vector<std::pair<int, int>> *hit) const;
-    std::vector<dvec3> acc;
-};
 } // namespace qc

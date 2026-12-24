@@ -305,7 +305,8 @@ int main(int argc, char **argv) {
 
         ImGui_ImplGlfw_InitForOpenGL(win, true);
         ImGui_ImplOpenGL3_Init("#version 450");
-        ScenePtr scenes[SceneCount];
+        ScenePtr scenes[SceneCount],
+            otherMethod; // the scene "Planet formation" has two methods, thus two scenes
         ScenePtr (*make[SceneCount])(App &) = {makeNucleus,   makeAtom,   makeWave,      makeMolecules,
                                                makeLife,      makeForge,  makeFormation, makeUniverse,
                                                makeBlackHole, makeMerger, makeBuild};
@@ -324,7 +325,12 @@ int main(int argc, char **argv) {
             if (c == 'L') app.ov.labels = false;
         }
         // Goes to a scene. Do not call this between ImGui::NewFrame() and ImGui::Render().
+        bool singleRocks = false; // the method that scenes[SceneFormation] uses now
         auto open = [&](int i) {
+            if (app.singleRocks != singleRocks) {
+                std::swap(scenes[SceneFormation], otherMethod);
+                singleRocks = app.singleRocks;
+            }
             if (!scenes[i]) {
                 // The graphics driver translates the shaders of the scene for the graphics card. It keeps the
                 // result on the disk, thus only the first time is slow.
@@ -614,12 +620,17 @@ int main(int argc, char **argv) {
                 ImGui::SameLine();
                 ImGui::TextUnformatted(s.rateText().c_str());
                 ImGui::SetNextItemWidth(-1);
-                if (ImGui::SliderScalar("##time", ImGuiDataType_Double, &t, &lo, &hi, "",
+                // The slider holds a time, or the logarithm of a time (see Scene::timeCurve).
+                const double curve = s.timeCurve();
+                auto toSlider = [&](double x) { return curve > 0 ? std::log1p((x - lo) / curve) : x; };
+                auto toTime = [&](double x) { return curve > 0 ? lo + curve * std::expm1(x) : x; };
+                double at = toSlider(t), left = toSlider(lo), right = toSlider(hi);
+                if (ImGui::SliderScalar("##time", ImGuiDataType_Double, &at, &left, &right, "",
                                         ImGuiSliderFlags_AlwaysClamp))
-                    s.seek(t);
+                    s.seek(toTime(at));
                 if (ImGui::IsItemHovered() && !ImGui::IsItemActive()) {
                     float f = (io.MousePos.x - ImGui::GetItemRectMin().x) / ImGui::GetItemRectSize().x;
-                    ImGui::SetTooltip("%s", s.timeText(lo + (hi - lo) * f).c_str());
+                    ImGui::SetTooltip("%s", s.timeText(toTime(left + (right - left) * f)).c_str());
                 }
                 barH = ImGui::GetWindowSize().y;
                 ImGui::End();

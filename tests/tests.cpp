@@ -4,6 +4,7 @@
 #include "../src/core/chem.h"
 #include "../src/core/constants.h"
 #include "../src/core/cosmic.h"
+#include "../src/core/formation.h"
 #include "../src/core/life.h"
 #include "../src/core/game.h"
 #include "../src/core/sandbox.h"
@@ -619,6 +620,248 @@ static void accretion() {
     near("Collisions keep the total mass", m1, m0, .02);
     near("Collisions keep the angular momentum", L1.z, L0.z, .03);
     check("Bodies merge", a.s.p.size() < 360, double(a.s.p.size()));
+}
+
+// Planet formation in millions of years: the laws of the fast method against published formulas.
+static void formation() {
+    using Planet = PlanetaryDisc::Planet;
+    PlanetaryDisc d;
+    // The drag of the gas. The engine has a formula for the mean speed of many rocks. This test calculates
+    // one real orbit for each of 144 rocks and compares the mean change of their distances.
+    d.reset(1);
+    for (double e : {.003, .02, .1}) {
+        const int ring = d.ringAt(1);
+        const double a = d.place(ring), GM = 4 * k::pi * k::pi, year = std::pow(a, 1.5);
+        d.s.e2[ring] = e * e;
+        d.s.i2[ring] = e * e / 4;
+        // Drag for each au of the way: 3 / 8 * (density of the gas / density of the rock) / radius
+        const double au = k::au_km * 1000,
+                     air = 10 * d.gasNow(a) / (std::sqrt(2 * k::pi) * d.thickness(a) * a * au),
+                     drag = 3 * air / (8 * 2000 * d.rockSize / 2 / k::au_km);
+        auto pull = [&](dvec3 r, dvec3 v) {
+            const double R = glm::length(dvec2(r)), h = d.thickness(R), z = r.z / (h * R),
+                         lag = .5 * h * h * (d.slope + 1.75);
+            const dvec3 gas = dvec3(-r.y, r.x, 0) / R * std::sqrt(GM / R) * (1 - lag), u = v - gas;
+            const double here = drag * std::pow(R / a, -d.slope - 1.25) * std::exp(-z * z / 2);
+            return -GM * r / std::pow(glm::length(r), 3) - here * glm::length(u) * u;
+        };
+        auto size = [&](dvec3 r, dvec3 v) { return 1 / (2 / glm::length(r) - glm::dot(v, v) / GM); };
+        double sum = 0;
+        for (int n = 0; n < 144; ++n) {
+            // 12 x 12 rocks with the usual distribution of e and i (Rayleigh)
+            const double ex = e * std::sqrt(-std::log(1 - (n % 12 + .5) / 12)),
+                         tilt = e / 2 * std::sqrt(-std::log(1 - (n / 12 + .5) / 12)), turn = n * 2.4;
+            const double fast = std::sqrt(GM / a * (1 + ex) / (1 - ex)); // speed at the nearest point
+            dvec3 r = dvec3(cos(turn), sin(turn) * cos(tilt), sin(turn) * sin(tilt)) * a * (1 - ex),
+                  v = dvec3(-sin(turn), cos(turn) * cos(tilt), cos(turn) * sin(tilt)) * fast;
+            const double before = size(r, v), dt = year / 1200;
+            for (int i = 0; i < 1200; ++i) { // Runge-Kutta, 4th order
+                const dvec3 a1 = pull(r, v), v2 = v + a1 * dt / 2., a2 = pull(r + v * dt / 2., v2),
+                            v3 = v + a2 * dt / 2., a3 = pull(r + v2 * dt / 2., v3), v4 = v + a3 * dt,
+                            a4 = pull(r + v3 * dt, v4);
+                r += (v + 2. * v2 + 2. * v3 + v4) * dt / 6.;
+                v += (a1 + 2. * a2 + 2. * a3 + a4) * dt / 6.;
+            }
+            sum += (before - size(r, v)) / year / 144;
+        }
+        near("The gas moves rocks to the star: formula / 144 single rocks",
+             d.driftSpeed(ring, d.gasNow(a)) / sum, 1, .1);
+    }
+    // The weakest rocks have a diameter of some 100 m (Benz & Asphaug 1999).
+    auto strength = [&](double km) { return d.rockSize = km, d.breakSpeed(); };
+    check("Rocks with 300 m are weaker than small and large ones",
+          strength(.3) < strength(.03) && strength(.3) < strength(3), strength(.3));
+    // The gap of Jupiter in the gas. This is the inverse formula of the paper: it gives the mass of the
+    // planet.
+    Planet jupiter;
+    jupiter.a = 5.2;
+    jupiter.gas = 317.8;
+    near("Width of a gap in the gas gives the mass of Jupiter (Kanagawa 2016)",
+         2.1e-3 * std::pow(d.gapWidth(jupiter), 2) * std::pow(d.thickness(5.2) / .05, 1.5) * std::sqrt(.3),
+         317.8 * k::Mearth / k::Msun, .03);
+
+    d = {};
+    // One planet alone eats rocks of 10 km. The gas does not change.
+    d.solids = 10 / 7.1; // 10 g/cm^2 at 1 au
+    d.gas = 2400. / 1700;
+    d.slope = 1.5;
+    d.rockSize = 10;
+    d.lifetime = 1e5;
+    d.reset(1);
+    near("Isolation mass at 1 au (Kokubo & Ida 2002)", d.isolationMass(1), .16, .03);
+    for (auto [a, mass] : {std::pair(1., .0024), std::pair(5., .0048)}) {
+        d.reset(1);
+        d.s.sown = 1 << 30; // no other planets
+        Planet p;
+        p.a = a;
+        p.rock = 1e-4;
+        p.e = d.hill(1e-4);
+        d.s.planets.push_back(p);
+        const double start = d.growthTime(a, 1e-4);
+        while (d.s.planets[0].mass() < mass && d.s.time < 1e7) d.step();
+        const double m = d.s.planets[0].mass();
+        near("Growth time of a small planet (Ida & Lin 2004)", d.s.time + start, d.growthTime(a, m), .25);
+        // The planet disturbs the rocks, and the gas makes their orbits circular again (Thommes 2003).
+        const double balance = .04 * std::pow(d.gas, -.2) * std::pow(d.rockMass() / 5.97e15, 1. / 15) *
+                               std::pow(a, .35) * std::cbrt(m);
+        near("  eccentricity of the rocks near it", std::sqrt(d.s.e2[d.ringAt(a)]), balance, .2);
+    }
+    // Air of a heavy core
+    Planet core;
+    core.a = 5;
+    core.rock = 5;
+    core.feeding = 1e-6;
+    d = {};
+    d.reset(1);
+    check("The thick air of a core catches rocks: radius of the area",
+          d.catchRadius(core, 4) > 5 * d.radius(core), d.catchRadius(core, 4) / d.radius(core));
+    near("Outside of the snow line: 4.2 times more solid material", 2 * d.solidStart(4) / d.solidStart(2),
+         4.2, .02);
+
+    // Complete discs. The result of a disc is random, thus this test uses 3 of them.
+    int giants = 0, rocky = 0, small = 0;
+    double most = 0, dry = 0, wet = 0;
+    for (int seed = 1; seed <= 3; ++seed) {
+        d = {};
+        d.reset(seed);
+        const double all = d.totalSolids();
+        while (d.s.time < 1e6) d.step();
+        const auto saved = d.s;
+        for (auto &p : d.s.planets)
+            if (p.a < 1) dry = std::max(dry, p.mass() > .05 ? p.ice / p.mass() : 0);
+        int steps = 0;
+        auto start = std::chrono::steady_clock::now();
+        while (d.s.time < 1e8) d.step(), ++steps;
+        const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        near("Rock and ice of a disc after 100 million years", d.totalSolids(), all, 1e-9);
+        check("  million years for each second of calculation", 99 / took > 5, 99 / took);
+        check("  no gas is left after the lifetime of the disc", d.gasLeft() == 0);
+        for (auto &p : d.s.planets) {
+            giants += p.gas > 100;
+            rocky += p.a < 2.2 && p.mass() > .1 && p.gas < .1 * p.mass();
+            most = std::max(most, p.mass());
+            if (p.a > 4 && p.mass() > .1 && p.gas < .1 * p.mass()) wet = std::max(wet, p.ice / p.mass());
+        }
+        if (seed == 1) {
+            const auto end = d.s;
+            d.s = saved; // the time slider goes back
+            while (d.s.time < end.time) d.step();
+            bool same = d.s.planets.size() == end.planets.size() && d.s.mass == end.mass;
+            for (size_t i = 0; same && i < end.planets.size(); ++i)
+                same = d.s.planets[i].a == end.planets[i].a && d.s.planets[i].mass() == end.planets[i].mass();
+            check("  a second calculation from 1 million years gives exactly the same", same);
+        }
+    }
+    check("Gas giants in 3 discs", giants >= 2 && giants <= 9, giants);
+    check("Rocky planets inside of 2.2 au in 3 discs", rocky >= 6 && rocky <= 30, rocky);
+    check("The heaviest planet is a gas giant, but not a star (Earth masses)", most > 100 && most < 4000,
+          most);
+    check("Inner planets are dry: largest part of ice after 1 million years", dry < .1, dry);
+    check("Outer planets have much ice", wet > .5, wet);
+    d = {};
+    d.solids = d.gas = .3;
+    d.reset(1);
+    while (d.s.time < 1e7) d.step();
+    for (auto &p : d.s.planets) small += p.mass() > 3;
+    check("A disc with little material makes only small planets", !small && d.s.planets.size() > 5, small);
+
+    // The limits of the sliders. No value may become wrong, and the planets must stay sorted by distance.
+    int wrong = 0, steps = 0;
+    for (int n = 0; n < 8; ++n) {
+        d = {};
+        d.starMass = n & 1 ? 2.5 : .1;
+        d.solids = n & 2 ? 6 : .2;
+        d.gas = n & 4 ? 4 : .1;
+        d.outer = n & 1 ? 60 : 5;
+        d.slope = n & 2 ? .3 : 2;
+        d.rockSize = n & 4 ? .2 : 100;
+        d.lifetime = n & 2 ? .5 : 3;
+        d.migration = n & 1 ? 1 : 0;
+        d.reset(n + 1);
+        const double all = d.totalSolids();
+        while (d.s.time < 3e6) {
+            d.step(), ++steps;
+            double last = 0;
+            for (auto &p : d.s.planets) {
+                const bool good = p.a >= last && p.rock >= 0 && p.ice >= 0 && p.gas >= 0 && p.e >= 0 &&
+                                  p.e < 1 && std::isfinite(p.mass() + p.a + p.i);
+                wrong += !good;
+                last = p.a;
+            }
+        }
+        if (std::abs(d.totalSolids() / all - 1) > 1e-9) ++wrong;
+    }
+    check("8 discs with extreme settings: wrong values", !wrong, wrong);
+}
+
+// Giant impacts after the gas is gone, against exact simulations of the same start: 16 bodies from 0.5 to 1.5
+// au with 2.3 Earth masses together (Kokubo & Genda 2010; mass of the debris: Genda, Kobayashi & Kokubo
+// 2015).
+static void impacts() {
+    for (bool grazing : {false, true}) {
+        const int runs = 40;
+        double planets = 0, large = 0, first = 0, second = 0, mass = 0, hits = 0, grazes = 0, worst = 0;
+        int wrong = 0;
+        for (int run = 1; run <= runs; ++run) {
+            PlanetaryDisc d;
+            d.solids = d.gas = 1e-13; // only the 16 bodies
+            d.lifetime = 1e-3;
+            d.grazing = grazing;
+            d.reset(run);
+            d.s.sown = 1 << 30;
+            d.s.time = 1e5;
+            double sum = 0;
+            for (int n = 0; n < 16; ++n) {
+                PlanetaryDisc::Planet p;
+                p.id = ++d.s.names;
+                p.a = .5 * std::pow(3., n / 15.);
+                p.rock = std::pow(p.a, .75);
+                p.e = .01;
+                p.i = .005;
+                sum += p.rock;
+                d.s.planets.push_back(p);
+            }
+            for (auto &p : d.s.planets) p.rock *= 2.3 / sum;
+            auto turn = [&] { // angular momentum of all planets
+                double L = 0;
+                for (auto &p : d.s.planets) L += p.mass() * std::sqrt(p.a * (1 - p.e * p.e));
+                return L;
+            };
+            const double L = turn();
+            double seen = 0;
+            while (d.s.time < 3e8) {
+                d.step();
+                for (auto &e : d.s.events) {
+                    if (e.time <= seen) continue;
+                    const bool graze = e.fate == PlanetaryDisc::Fate::Graze;
+                    (graze ? grazes : hits) += 1;
+                    if (!graze) // the event must name the planet that does not exist any more
+                        for (auto &p : d.s.planets) wrong += p.id == e.other;
+                }
+                if (!d.s.events.empty()) seen = d.s.events.back().time;
+            }
+            auto p = d.s.planets;
+            std::sort(p.begin(), p.end(), [](auto &a, auto &b) { return a.mass() > b.mass(); });
+            planets += p.size();
+            large += d.count(.5);
+            first += p[0].mass();
+            second += p[1].mass();
+            for (auto &q : p) mass += q.mass();
+            worst = std::max(worst, std::abs(turn() / L - 1));
+        }
+        printf("  %s\n", grazing ? "with grazing hits and debris" : "each hit makes one planet");
+        near("Number of planets after 300 million years", planets / runs, grazing ? 3.6 : 3.1, .35);
+        near("  planets with more than half of the mass of the Earth", large / runs, 2, .35);
+        near("  mass of the largest planet (Earth masses)", first / runs, grazing ? 1.18 : 1.26,
+             grazing ? .4 : .3);
+        near("  mass of the second planet", second / runs, .72, .3);
+        check("  each event names the planet that disappears", !wrong && hits > 0, wrong);
+        if (grazing) {
+            near("  part of the hits that only graze", grazes / (hits + grazes), .49, .25);
+            near("  part of the mass that becomes debris", 1 - mass / runs / 2.3, .18, .35);
+        } else
+            check("  change of the angular momentum (the paper permits 10 %)", worst < .05, worst);
+    }
 }
 
 // Plate tectonics, part 1: the measured plates of today and the published motion of the past.
@@ -2515,6 +2758,7 @@ int main(int argc, char **argv) {
                                                {"reactions", reactions}, {"soup", soup},
                                                {"life", life},           {"lipids", lipids},
                                                {"accretion", accretion}, {"plates", plates},
+                                               {"formation", formation}, {"impacts", impacts},
                                                {"drift", drift},         {"collide", collide},
                                                {"sandbox", sandbox},     {"moonbirth", moonbirth},
                                                {"systems", systems},     {"game", game},

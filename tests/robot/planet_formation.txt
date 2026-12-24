@@ -1,5 +1,7 @@
-# A disc of rocks makes planets. The largest one goes to the Forge.
+# Planet formation with single rocks: a disc makes planets. The largest one goes to the Forge.
 click Planet formation
+ready
+click Single rocks: 50 years per second
 ready
 wait 60
 above Bodies: 1000
