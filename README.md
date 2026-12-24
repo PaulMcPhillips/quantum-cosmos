@@ -1,0 +1,228 @@
+# Quantum Cosmos
+
+A simulator and a game in C++20 and OpenGL 4.5. It goes from the quarks in a proton (10⁻¹⁵ m) to galaxies
+that collide (10²² m). Each scale uses the equations of its own physics, and public measured data where they
+exist.
+
+![The Earth on 1 January 2025, with the menu of the scene Universe](docs/earth.jpg)
+
+| | |
+|---|---|
+| ![Saturn](docs/saturn.jpg) Saturn, with the shadow of the planet on the rings | ![The Moon](docs/moon.jpg) The Moon, from the heights that NASA measured with a laser |
+| ![Pangaea](docs/pangaea.jpg) Plate tectonics: the Earth 249 million years ago | ![Launch tool](docs/sandbox.jpg) The sandbox: pull the arrow to give a planet its speed |
+| ![Birth of the Moon](docs/moon_birth.jpg) A planet hit the young Earth. A moon grows from the debris | ![Supernova](docs/supernova.jpg) A star explodes, and its planets lose their orbits |
+| ![Black hole](docs/black_hole.jpg) The gravity of a black hole bends the light of its disc | ![Galaxies](docs/galaxies.jpg) The Milky Way and Andromeda after their first meeting |
+| ![Double slit](docs/double_slit.jpg) One electron goes through two slits | ![Salt](docs/salt.jpg) Water dissolves a salt crystal |
+| ![Electron cloud](docs/atom.jpg) The electron cloud of a 3d state. The colour is the sign of the wave | ![Protocell](docs/cell.jpg) A protocell, cut open, with the genomes inside |
+
+## Start the program
+
+You need:
+
+- Windows 10 or 11, and a graphics card with OpenGL 4.5. The program was tested with a GeForce RTX 2060 SUPER.
+- Visual Studio with the workload "Desktop development with C++".
+- Python 3, but only to download the maps of the planets again.
+
+Build and start:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -Run
+```
+
+The first build downloads the source code of GLFW, GLM and Dear ImGui into the build folder. It installs
+nothing. When the path of the project is long, the build folder is `%TEMP%\QuantumCosmos-build`.
+
+### Maps of the planets
+
+Git does not contain the maps, because they need 220 MB. In a new clone, build the program first. Then get the
+maps:
+
+```powershell
+python tools/fetch_data.py textures maps
+```
+
+This downloads approximately 1.7 GB from the servers of Solar System Scope, NASA, USGS and NOAA.
+Without the maps the program also starts, but the planets have invented surfaces, and the geological past has no
+continents.
+
+## Scenes
+
+The buttons at the top select the scene. The scenes are also connected: turn the wheel at the limit of the zoom
+to go to the next scale, and use the buttons that give an object to a different scene.
+
+| Scene | Size | What you can do |
+|---|---|---|
+| Nucleus | 10⁻¹⁵ m | Add protons and neutrons. The nuclear force holds them together. Watch the decay of unstable nuclei, look at the quarks, and start one of six fusion reactions. |
+| Atom | 10⁻¹⁰ m | Look at the electron clouds of all 118 elements. Mix two states: the cloud oscillates and sends out light. |
+| Wave | 10⁻⁹ m | Send an electron through a double slit, a barrier or a crystal. Measure its position. |
+| Molecules | 10⁻⁹ m | Atoms make and break chemical bonds. Burn hydrogen, dissolve salt, make minerals, start the primordial soup, or type a molecule as a SMILES text (for example `CCO` for ethanol). |
+| Life | 10⁻⁸ m | Lipids join and make membranes without help. Look into a protocell: a closed membrane with genomes. The genomes copy themselves with errors and evolve. |
+| Forge | 10⁴ to 10¹⁰ m | Select the elements and the mass. The equations decide if you get an asteroid, a planet, a star, a white dwarf, a neutron star or a black hole. |
+| Planet formation | 10¹¹ m | A disc of rocks makes planets. Send the largest one to the Forge, and from there into the solar system. |
+| Universe | 10⁶ to 10²¹ m | The real solar system, 109 400 real stars and the Milky Way. This scene also has the plate tectonics. |
+| Black hole | 10⁴ to 10¹³ m | The light goes on curved paths. Send stars to the hole, and compare your clock with a clock on the Earth. |
+| Galaxies | 10²² m | The graphics card calculates the gravity between all pairs of 40 960 particles. |
+| Sandbox | 10⁴ to 10¹⁵ m | The mini-game: build your own planetary systems. |
+
+## Controls
+
+| Input | Effect |
+|---|---|
+| Drag, wheel | Turn the camera, zoom |
+| Click | Select an object |
+| Space | Play or pause |
+| `,` and `.` | Slower or faster |
+| R, G, M | Show radiation, gravity, magnetic fields |
+| T | Show the borders and the motion of the plates |
+| P, L | Show paths, names |
+| H, F1, F11 | Hide the menu, help, full screen |
+
+The time slider at the bottom goes to any time of the simulation. When a time is not calculated yet, the
+program first calculates all steps up to it. To type an exact number, hold Ctrl and click on a slider.
+
+## Plate tectonics
+
+Open Universe, select the Earth and press "Start the geological clock".
+
+- **Past.** The published model of Müller and others (2022) moves the real plates for 1000 million years.
+  The list "Go to a time" has the important moments, for example Pangaea.
+- **Future.** For 250 million years, the program calculates the forces on each plate: old and heavy sea floor
+  sinks and pulls the plate, ridges push it, and the mantle holds it back. Continents that hit each other make
+  mountains. The button "Another future" selects a different start value.
+- **Today.** The key T shows the plate borders of the data set PB2002 with their speeds. You can also see
+  volcanoes and the earthquakes of the years 2004 to 2012.
+- **Other planets.** Venus, Mars, Mercury and the Moon have one solid shell, because the forces are too weak.
+  Give Mars more heat and more water, and its shell breaks into plates.
+
+## Sandbox
+
+1. Select a type of object on the page "Launch", for example a rocky planet, a star or a ring of debris.
+2. Press the left mouse button in space, and pull. The arrow is the speed. The menu shows the momentum.
+3. Look at the forecast line. The green circle is the speed for a circular orbit. Outside the red circle, the
+   object escapes.
+4. Release the button.
+
+A short click without a pull gives the object a circular orbit.
+
+| Input | Effect |
+|---|---|
+| Right mouse button | Turn the camera |
+| Shift | Move the object up or down before its launch |
+| N, Enter, Esc | Launch tool on or off, launch, cancel |
+| C | The camera follows the selected object |
+| Ctrl + Z, Delete | Undo, remove the selected object |
+
+After the launch, physics decides. Objects pull each other, tides break moons that come too near, planets merge
+or break, debris makes rings and new moons, stars that become too heavy explode, and two black holes send out
+gravitational waves until they merge. The page "Systems" has 21 examples, such as TRAPPIST-1, the birth of the
+Moon and the first measured merger of two black holes. The page "Missions" has 13 tasks with up to three stars.
+
+The program saves your systems and results in the folder `saves`.
+
+## Tests
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -Test
+```
+
+This starts 24 groups with 311 checks of the physics. They compare the results with measured values,
+published papers or exact solutions. Some of them:
+
+| Check | Result | Reference |
+|---|---|---|
+| Position of the Earth at test dates from 1950 to 2100, largest error | 21 km | JPL ephemeris |
+| Position of Neptune, largest error | 533 km | JPL ephemeris |
+| Orbit of Mercury: extra turn from general relativity | 42.98″ in 100 years | 42.98″ |
+| Apophis on 13 April 2029, nearest distance to the Earth | 38 011.9 km | JPL: 38 011.3 km |
+| Lifetime of the 2p state of hydrogen | 1.595 ns | 1.596 ns |
+| Energy of the fusion D + T | 17.589 MeV | 17.59 MeV |
+| Largest mass of a white dwarf | 1.436 Suns | 1.44 Suns |
+| Ten cities, moved back up to 900 million years | 0.08 km largest error | GPlates service |
+| Speeds of the plates of today, from the fitted forces | correlation 0.95 | PB2002 |
+| Binary pulsar of Hulse and Taylor: turn of the orbit | 4.231° each year | 4.227° |
+| Collisions: mass of the largest piece, mean difference | 0.18 of the total mass | 40 published simulations |
+
+A robot can test the complete program. It presses the buttons, solves missions, reads the values in the menu
+and measures the brightness of the picture. This needs a graphics card:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -Robot
+```
+
+The files in `tests/robot` are the lists of its steps. `src/app/robot.h` explains the commands.
+
+## Command line
+
+The program is `QuantumCosmos.exe` in the build folder.
+
+| Option | Effect |
+|---|---|
+| `--scene NAME` | Start in a scene: nucleus, atom, wave, molecules, life, forge, formation, universe, blackhole, galaxies, sandbox |
+| `--preset N` | Start with experiment or system number N |
+| `--focus NAME` | Look at an object, for example Saturn |
+| `--time T`, `--rate R`, `--simulate S` | Set the time and the speed, or calculate S seconds before the first picture |
+| `--dist D`, `--yaw A`, `--pitch A` | Set the camera |
+| `--overlay LETTERS` | r radiation, g gravity, m magnetic, t plates, c plate colours, f age of the sea floor |
+| `--shot FILE.png`, `--size WxH`, `--no-ui` | Save a picture without a window |
+| `--play FILE` | A robot does the steps in the file |
+| `--saves FOLDER` | Use a different folder for saved systems |
+
+## What is simplified
+
+- **The scales are separate simulations.** One simulation of all particles in a planet is not possible: it has
+  10⁵⁰ atoms. The scenes give their results to each other, for example the composition of a planet.
+- **Nucleons move as classical particles** with a measured force law. The products of decays come from the
+  table of measured masses. The sizes of nuclei are fitted.
+- **Molecules use classical reactive dynamics**, not a quantum calculation for each electron.
+- **Life means the first steps only**: membranes, protocells and genomes that evolve. The program does not
+  simulate a complete living cell.
+- **Asteroids, comets and moons** move on two-body orbits. The Sun, the planets, the Moon, the large asteroids
+  and Apophis use the full N-body calculation. After 2029 the path of Apophis is not accurate.
+- **Black holes do not rotate** in the scene "Black hole".
+- **Galaxies** have no gas pressure and make no new stars.
+- **Planet formation** uses bodies with a larger collision size, otherwise it needs too much time.
+- **Plates are rigid.** The future is one possible result, not a prediction. The strengths of the forces
+  are fitted to the speeds of today. The climate, the ice and the sea level of the past are approximate.
+- **Collisions in the sandbox** use formulas that fit published simulations. Each piece of debris stands for
+  many small ones. New moons get 0.5 to 0.8 of the published mass. Two white dwarfs hit each other directly,
+  not after a long spiral.
+- **Pictures**: mountains are 1.7 to 4 times too high so that you can see them. In the sandbox, small objects
+  are drawn larger, fast rotations are drawn slower, and gravitational waves move slower than light. The discs
+  of small black holes send out X-rays, but the picture shows visible colours. Some areas of moons have no
+  photograph. Their colours are painted.
+
+## Source code
+
+| Folder | Content |
+|---|---|
+| `src/core` | The physics and the rules of the mini-game. It has no graphics code, thus the tests need no window. |
+| `src/gfx` | OpenGL: shaders, textures, bloom, shadows, tone mapping |
+| `src/scenes` | One class for each scene. `scene.h` has the common base class. |
+| `src/app` | The main loop, the menu and the test robot |
+| `shaders` | GLSL. F5 loads them again while the program runs. |
+| `tests` | `tests.cpp` for the physics, `robot/` for the complete program |
+| `tools` | `fetch_data.py` downloads the public data, `maptool.cpp` converts maps |
+
+Good files to start with: `src/core/orbit.h` (gravity), `src/core/tdse.h` (Schrödinger equation),
+`src/core/sandbox.h` (collisions, tides) and `shaders/planet.frag` (light on a planet).
+
+## Data and licences
+
+| Data | Source | Licence |
+|---|---|---|
+| Positions of planets and moons | JPL Horizons (DE441) | Public |
+| 17 241 asteroids, 22 comets | JPL Small-Body Database | Public |
+| 109 400 stars | HYG database v4.1 | CC BY-SA 4.0 |
+| Elements | PubChem | Public |
+| 3 558 nuclides | IAEA, AME2020 | Public, name the source |
+| Planet maps | Solar System Scope (INOVE) | CC BY 4.0 |
+| Heights and moon maps | NASA, USGS, NOAA ETOPO1. Details: [assets/textures/README.md](assets/textures/README.md) | Public domain |
+| Plates of the last 1000 million years | Müller and others 2022, [doi 10.5281/zenodo.13636799](https://doi.org/10.5281/zenodo.13636799), and the GPlates Web Service | CC BY 4.0 |
+| Plates of today | PB2002, Bird 2003, digital version of H. Ahlenius | ODC-By |
+| Earthquakes, volcanoes | USGS, NOAA NCEI | Public domain |
+
+Libraries: [GLFW](https://www.glfw.org) (zlib), [GLM](https://github.com/g-truc/glm) (MIT),
+[Dear ImGui](https://github.com/ocornut/imgui) (MIT), [stb](https://github.com/nothings/stb) (public domain or
+MIT) and the OpenGL header of Khronos (MIT).
+
+The comments in `src/core` name the papers for each formula.
