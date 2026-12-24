@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Cosmos — a simulator from quarks to galaxies</title>
+<meta name="description" content="A simulator, a game and an editor in C++20 and OpenGL 4.5. From the quarks in a proton to galaxies that collide, with the equations and the measured data of each scale.">
+<meta property="og:title" content="Quantum Cosmos">
+<meta property="og:description" content="From the quarks in a proton to galaxies that collide. Real equations, real data, one program.">
+<meta property="og:image" content="https://paulmcphillips.github.io/quantum-cosmos/earth.jpg">
+<meta property="og:type" content="website">
+<style>
+/* ---- Colours and type. The page uses the colours of the program: deep space and starlight. ---- */
+:root {
+  --bg: #06070b;          /* the sky between the stars */
+  --panel: #10131b;       /* the menu panels of the game */
+  --line: #222838;
+  --ink: #d7dbe4;         /* main text */
+  --dim: #9aa3b4;         /* second text */
+  --blue: #8ab4ff;        /* links and marks, as the heliopause in the game */
+  --amber: #e8b36a;       /* the termination shock and the warm stars */
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.65 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--blue); text-decoration: none; }
+a:hover, a:focus { text-decoration: underline; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+h1, h2, h3 { line-height: 1.2; font-weight: 600; letter-spacing: -.01em; }
+h2 { font-size: 1.6rem; margin: 3.2rem 0 .8rem; }
+h3 { font-size: 1.1rem; margin: 2rem 0 .4rem; }
+p { margin: .8rem 0; }
+code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .92em; }
+code { background: #171b26; border: 1px solid var(--line); border-radius: 4px; padding: .1em .35em; }
+pre {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  padding: 14px 16px; overflow-x: auto;
+}
+pre code { background: none; border: 0; padding: 0; }
+
+/* ---- Head of the page ---- */
+header { border-bottom: 1px solid var(--line); background: linear-gradient(180deg, #0b0e16 0%, var(--bg) 100%); }
+.hero { padding: 56px 0 40px; }
+.hero h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); margin: 0 0 .5rem; }
+.hero .lead { font-size: clamp(1.05rem, 2.4vw, 1.25rem); color: var(--dim); max-width: 62ch; margin: 0; }
+.buttons { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0 0; }
+.btn {
+  display: inline-block; padding: 11px 18px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-weight: 500;
+}
+.btn:hover { border-color: var(--blue); text-decoration: none; }
+.btn-main { background: #1b3a7a; border-color: #2c54a8; color: #fff; }
+.btn-main:hover { background: #22479a; }
+
+/* ---- Pictures ---- */
+figure { margin: 0; }
+img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); background: #000; }
+figcaption { color: var(--dim); font-size: .9rem; margin-top: .5rem; }
+.shot { margin: 28px 0; }
+.grid { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); margin: 22px 0; }
+
+/* ---- The strip of the scales ---- */
+.scales { margin: 26px 0 8px; }
+.scales .bar { height: 3px; border-radius: 2px; background: linear-gradient(90deg, #35406a, var(--blue), var(--amber)); }
+.scales ol {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  list-style: none; margin: 10px 0 0; padding: 0; gap: 8px;
+}
+.scales li { color: var(--dim); font-size: .85rem; }
+.scales b { display: block; color: var(--ink); font-weight: 600; font-size: .95rem; }
+
+/* ---- Lists of facts ---- */
+.facts { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin: 20px 0; padding: 0; list-style: none; }
+.facts li { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+.facts b { display: block; margin-bottom: .25rem; }
+.facts span { color: var(--dim); font-size: .95rem; }
+table { border-collapse: collapse; width: 100%; margin: 18px 0; font-size: .95rem; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--dim); font-weight: 600; }
+.note { color: var(--dim); font-size: .92rem; }
+footer { border-top: 1px solid var(--line); margin-top: 60px; padding: 28px 0 56px; color: var(--dim); font-size: .92rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap hero">
+    <h1>Quantum Cosmos</h1>
+    <p class="lead">A simulator, a game and an editor in C++20 and OpenGL 4.5. It goes from the quarks in a
+      proton (10<sup>-15</sup> m) to galaxies that collide (10<sup>22</sup> m). Each scale uses the equations of
+      its own physics, and public measured data where they exist.</p>
+    <nav class="buttons">
+      <a class="btn btn-main" href="https://github.com/PaulMcPhillips/quantum-cosmos">Source code on GitHub</a>
+      <a class="btn" href="https://github.com/PaulMcPhillips/quantum-cosmos/releases/latest">Download for Windows</a>
+      <a class="btn" href="#pictures">Pictures</a>
+      <a class="btn" href="#run">Build it</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <figure class="shot">
+    <img src="earth.jpg" alt="The Earth from space, with the menu of the scene Universe at the right"
+         width="1600" height="900">
+    <figcaption>The Earth on 1 January 2025. The position comes from the ephemeris of NASA JPL, and the surface
+      from the maps of NASA and USGS.</figcaption>
+  </figure>
+
+  <h2>One program, 37 steps of ten</h2>
+  <p>The mouse wheel connects nine scenes. Turn it at the limit of the zoom, and the program opens the next
+    scale. In this way you go from one quark to a whole animal, and then to the galaxy.</p>
+
+  <div class="scales">
+    <div class="bar"></div>
+    <ol>
+      <li><b>10<sup>-15</sup> m</b> quark</li>
+      <li><b>10<sup>-10</sup> m</b> atom</li>
+      <li><b>10<sup>-9</sup> m</b> molecule</li>
+      <li><b>10<sup>-7</sup> m</b> cell</li>
+      <li><b>10<sup>-4</sup> m</b> embryo</li>
+      <li><b>10<sup>7</sup> m</b> planet</li>
+      <li><b>10<sup>9</sup> m</b> star</li>
+      <li><b>10<sup>13</sup> m</b> system</li>
+      <li><b>10<sup>21</sup> m</b> galaxy</li>
+    </ol>
+  </div>
+
+  <ul class="facts">
+    <li><b>Real equations</b><span>The nuclear force, the Schrödinger equation, chemical bonds, gravity with
+      the correction of general relativity, and the heat of a planet.</span></li>
+    <li><b>Real data</b><span>The ephemeris of the planets, 109 400 stars, protein structures from the Protein
+      Data Bank, the measured embryo of the worm <i>C. elegans</i>, and the maps of NASA and USGS.</span></li>
+    <li><b>All settings live</b><span>Each number of each scene has a slider. The time line plays, pauses and
+      jumps. Nothing needs a restart.</span></li>
+    <li><b>No clock has an end</b><span>The slider grows while the simulation runs. The solar system moves a
+      window of 400 years forward, thus the date can pass the year 3000.</span></li>
+  </ul>
+
+  <h2 id="pictures">Pictures</h2>
+
+  <div class="grid">
+    <figure>
+      <img src="saturn.jpg" alt="Saturn with its rings and the shadow of the planet on them" loading="lazy">
+      <figcaption>Saturn, with the shadow of the planet on the rings.</figcaption>
+    </figure>
+    <figure>
+      <img src="moon.jpg" alt="The Moon with craters and mountains" loading="lazy">
+      <figcaption>The Moon, from the heights that NASA measured with a laser.</figcaption>
+    </figure>
+    <figure>
+      <img src="heliosphere.jpg" alt="The bubble of the solar wind around the solar system" loading="lazy">
+      <figcaption>The heliosphere. Orange: the termination shock at 94.8 au. Blue: the heliopause at 121.4 au.
+        Voyager 1 measured 94 au and 121.6 au.</figcaption>
+    </figure>
+    <figure>
+      <img src="pangaea.jpg" alt="The Earth with one continent, 249 million years ago" loading="lazy">
+      <figcaption>Plate tectonics: the Earth 249 million years ago.</figcaption>
+    </figure>
+    <figure>
+      <img src="young_disc.jpg" alt="A disc of rocks and small planets around a young star" loading="lazy">
+      <figcaption>Planet formation: swarms of rocks and small planets after 1.1 million years.</figcaption>
+    </figure>
+    <figure>
+      <img src="gas_giant.jpg" alt="A gas giant with a gap in the disc of dust" loading="lazy">
+      <figcaption>After 3.6 million years a gas giant made a gap in the disc. It throws small planets
+        away.</figcaption>
+    </figure>
+    <figure>
+      <img src="moon_birth.jpg" alt="Debris around the Earth after a large impact" loading="lazy">
+      <figcaption>A planet hit the young Earth. A moon grows from the debris.</figcaption>
+    </figure>
+    <figure>
+      <img src="supernova.jpg" alt="A star explodes" loading="lazy">
+      <figcaption>A star explodes, and its planets lose their orbits.</figcaption>
+    </figure>
+    <figure>
+      <img src="black_hole.jpg" alt="A black hole that bends the light of its disc" loading="lazy">
+      <figcaption>The gravity of a black hole bends the light of its disc.</figcaption>
+    </figure>
+    <figure>
+      <img src="galaxies.jpg" alt="Two galaxies with long streams of stars between them" loading="lazy">
+      <figcaption>The Milky Way and Andromeda after their first meeting. The graphics card calculates the
+        gravity between all pairs of 40 960 particles.</figcaption>
+    </figure>
+    <figure>
+      <img src="double_slit.jpg" alt="The interference pattern of one electron" loading="lazy">
+      <figcaption>One electron goes through two slits.</figcaption>
+    </figure>
+    <figure>
+      <img src="salt.jpg" alt="Water molecules around a salt crystal" loading="lazy">
+      <figcaption>Water dissolves a salt crystal.</figcaption>
+    </figure>
+    <figure>
+      <img src="atom.jpg" alt="The cloud of an electron in a 3d state" loading="lazy">
+      <figcaption>The electron cloud of a 3d state. The colour is the sign of the wave.</figcaption>
+    </figure>
+    <figure>
+      <img src="protein.jpg" alt="A chain of amino acids that folds" loading="lazy">
+      <figcaption>A chain of 56 amino acids folds into protein G.</figcaption>
+    </figure>
+    <figure>
+      <img src="virus.jpg" alt="The shell of a virus from 60 equal proteins" loading="lazy">
+      <figcaption>60 equal proteins close to the shell of a virus.</figcaption>
+    </figure>
+    <figure>
+      <img src="minicell.jpg" alt="A living cell with its molecules and its DNA" loading="lazy">
+      <figcaption>The cell JCVI-syn3A: 40 000 molecules and its DNA, at true scale.</figcaption>
+    </figure>
+    <figure>
+      <img src="cell.jpg" alt="A protocell, cut open, with genomes inside" loading="lazy">
+      <figcaption>A protocell, cut open, with the genomes inside.</figcaption>
+    </figure>
+    <figure>
+      <img src="embryo.jpg" alt="A ball of cells that folds in" loading="lazy">
+      <figcaption>Cells follow three rules. The lower part folds in and becomes the gut.</figcaption>
+    </figure>
+    <figure>
+      <img src="worm.jpg" alt="The embryo of the worm C. elegans with coloured cells" loading="lazy">
+      <figcaption>The measured embryo of <i>C. elegans</i>, with the colours of its tissues. Every one of its
+        1332 cells follows its real path.</figcaption>
+    </figure>
+    <figure>
+      <img src="sandbox.jpg" alt="An arrow that gives a new planet its speed" loading="lazy">
+      <figcaption>The sandbox: pull the arrow to give a planet its speed.</figcaption>
+    </figure>
+  </div>
+
+  <h2>The guided tour</h2>
+  <p>The button <b>Tour</b> starts a film of 16 stops. It goes from the nucleus of an atom to a worm, to the
+    Earth, to the solar system and to two galaxies. A ruler at the bottom shows where you are, from
+    10<sup>-15</sup> m to 10<sup>22</sup> m. The arrow keys jump between the stops, and the space bar
+    pauses.</p>
+  <figure class="shot">
+    <img src="tour.jpg" alt="The guided tour with a caption box and a ruler of the sizes" loading="lazy">
+    <figcaption>Stop 12 of the tour: the embryo of the worm, 25 hours after the first division.</figcaption>
+  </figure>
+
+  <h2>The editor</h2>
+  <p>The engine is a library. The editor opens the same spaces in panels that you can move, with handles in the
+    picture, a time line, charts and a console. It saves a world as a JSON file, thus you can build your own
+    simulations without C++.</p>
+  <figure class="shot">
+    <img src="editor.jpg" alt="The editor with panels, a tree of objects, charts and a time line" loading="lazy">
+    <figcaption>The editor: the same spaces with panels, handles and charts.</figcaption>
+  </figure>
+
+  <h2>The scenes</h2>
+  <table>
+    <tr><th>Scene</th><th>Size</th><th>What you can do</th></tr>
+    <tr><td>Nucleus</td><td>10<sup>-15</sup> m</td><td>Build nuclei, watch decays, look at the quarks, start six fusion reactions.</td></tr>
+    <tr><td>Atom</td><td>10<sup>-10</sup> m</td><td>The electron clouds of all 118 elements. Mix two states and the atom sends out light.</td></tr>
+    <tr><td>Wave</td><td>10<sup>-9</sup> m</td><td>One electron through a double slit, a barrier or a crystal.</td></tr>
+    <tr><td>Molecules</td><td>10<sup>-9</sup> m</td><td>Bonds make and break. Burn hydrogen, dissolve salt, or type a molecule as SMILES.</td></tr>
+    <tr><td>Proteins</td><td>10<sup>-9</sup> m</td><td>A chain folds, a ribosome builds, and five large machines build themselves.</td></tr>
+    <tr><td>Life</td><td>10<sup>-8</sup> m</td><td>Lipids make membranes. Genomes copy themselves with errors and evolve.</td></tr>
+    <tr><td>Cell</td><td>10<sup>-7</sup> m</td><td>The bacterium JCVI-syn3A at true scale. It grows and divides each 105 minutes.</td></tr>
+    <tr><td>Tissue</td><td>10<sup>-4</sup> m</td><td>Three rules make a ball, a tube, the first gut, and sometimes a tumour.</td></tr>
+    <tr><td>Worm</td><td>10<sup>-4</sup> m</td><td>The measured embryo of <i>C. elegans</i>: 1332 cells with their family tree.</td></tr>
+    <tr><td>Forge</td><td>10<sup>4</sup>–10<sup>10</sup> m</td><td>Select mass and elements. The equations decide: asteroid, planet, star, white dwarf, neutron star or black hole.</td></tr>
+    <tr><td>Planet formation</td><td>10<sup>12</sup> m</td><td>A disc becomes a planetary system in some minutes, at millions of years each minute.</td></tr>
+    <tr><td>Universe</td><td>10<sup>6</sup>–10<sup>21</sup> m</td><td>The real solar system, 109 400 real stars, the Milky Way, and the plate tectonics of the Earth.</td></tr>
+    <tr><td>Black hole</td><td>10<sup>4</sup>–10<sup>13</sup> m</td><td>Light on curved paths. Compare your clock with a clock on the Earth.</td></tr>
+    <tr><td>Galaxies</td><td>10<sup>22</sup> m</td><td>Gravity between all pairs of 40 960 particles, on the graphics card.</td></tr>
+    <tr><td>Sandbox</td><td>10<sup>4</sup>–10<sup>15</sup> m</td><td>The mini-game: build your own planetary systems and watch them live or die.</td></tr>
+  </table>
+
+  <h2 id="run">Run it on your computer</h2>
+  <p>You need Windows 10 (version 1903 or later) or Windows 11, a graphics card with OpenGL 4.5, and Visual
+    Studio with the workload "Desktop development with C++". The program was tested with a GeForce RTX 2060
+    SUPER.</p>
+  <pre><code>git clone https://github.com/PaulMcPhillips/quantum-cosmos.git
+cd quantum-cosmos
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -Run</code></pre>
+  <p>The first build downloads the source code of GLFW, GLM and Dear ImGui into the build folder. It installs
+    nothing on your computer. Each build also writes two shortcuts on the desktop, thus one click starts the
+    newest build.</p>
+  <h3>The maps of the planets</h3>
+  <p>Git does not hold the maps, because they need 220 MB. Get them once with Python 3:</p>
+  <pre><code>python tools/fetch_data.py textures maps</code></pre>
+  <p class="note">This downloads approximately 1.7 GB from the servers of Solar System Scope, NASA, USGS and
+    NOAA. Without the maps the program also starts, but the planets get invented surfaces.</p>
+
+  <h2>Tests</h2>
+  <p>The physics is tested against measurements, not against itself. 37 groups with 565 checks compare the
+    program with published numbers, and 19 robot scripts drive the menus of the game and look at the
+    picture.</p>
+  <table>
+    <tr><th>Check</th><th>Program</th><th>Measurement</th></tr>
+    <tr><td>Radius of the Earth from iron and rock</td><td>6371 km</td><td>6371 km</td></tr>
+    <tr><td>Perihelion of Mercury, from general relativity</td><td>43.0 arcsec per century</td><td>43.0 arcsec</td></tr>
+    <tr><td>Termination shock of the solar wind</td><td>94.8 au</td><td>94 au (Voyager 1, 2004)</td></tr>
+    <tr><td>Heliopause</td><td>121.4 au</td><td>121.6 au (Voyager 1, 2012)</td></tr>
+    <tr><td>Doubling time of the cell JCVI-syn3A</td><td>107 minutes</td><td>105 minutes</td></tr>
+    <tr><td>Cells of the worm embryo at the end of the measurement</td><td>592</td><td>592 tracks</td></tr>
+  </table>
+
+  <h2>Data and licences</h2>
+  <p>The program uses public data: the ephemeris DE440 of NASA JPL, the star catalogue Hipparcos, structures
+    from the Protein Data Bank, the genome and the proteins of JCVI-syn3A, the measured embryo of
+    <i>C. elegans</i>, maps of NASA, USGS and NOAA, and plate models from published work. Each source and its
+    licence is named in the
+    <a href="https://github.com/PaulMcPhillips/quantum-cosmos#data-and-licences">README</a>. The libraries are
+    GLFW, GLM, Dear ImGui and stb.</p>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Quantum Cosmos —
+      <a href="https://github.com/PaulMcPhillips/quantum-cosmos">github.com/PaulMcPhillips/quantum-cosmos</a>.
+      This page holds pictures and instructions. The program itself is a native Windows application; it does not
+      run in a browser.</p>
+  </div>
+</footer>
+
+</body>
+</html>
