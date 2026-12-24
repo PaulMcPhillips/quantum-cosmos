@@ -19,7 +19,7 @@ expect Phase: Gas giants grow
 click Follow the largest planet
 wait 90
 expect Kind: Gas giant
-expect Mass: 1.48 Jupiter masses
+expect Mass: 1.22 Jupiter masses
 
 # Back to the time of the rocks, and forward again. The result must be the same.
 key Escape
@@ -35,7 +35,7 @@ ready
 wait 5
 click Follow the largest planet
 wait 5
-expect Mass: 1.48 Jupiter masses
+expect Mass: 1.22 Jupiter masses
 
 # The complete history, up to the age of our solar system. log(1 + 4 600 000 000 / 200 000) = 10.0432
 set time 10.0432
@@ -55,6 +55,33 @@ click Gravity
 click Magnetic
 print
 
+# The camera follows a planet near the star. At the nearest distance, this planet fills the middle of the picture.
+click Rocky planet
+click Play
+move 640 420
+wait 60
+wheel 60
+wait 120
+light 700 380 60 60: 0.2
+
+# At the end of the history, the clock stops. A new disc starts it again, and the camera shows the complete disc.
+set time 99
+ready
+wait 5
+expect Age: 10.00 billion years
+expect status: paused
+click New random disc
+move 640 420
+wait 100
+expect status: playing
+dark 700 330 60 60: 0.6
+# After the button "Pause", a new disc does not start the clock.
+click Pause
+click Restart
+wait 5
+expect status: paused
+expect Age: 0 years
+
 # The other start discs after 100 million years: log(1 + 500) = 6.2166
 click Light disc
 wait 5
@@ -65,7 +92,7 @@ wait 5
 above Planets: 4
 click Follow the largest planet
 wait 5
-expect Kind: Ice planet
+expect Kind: Rocky planet
 print
 click Red dwarf star
 wait 5

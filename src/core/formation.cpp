@@ -13,8 +13,8 @@ constexpr double au_m = k::au_km * 1000;              // one au in metres
 constexpr double gram = 10 * au_m * au_m / k::Mearth; // 1 g/cm^2 in Earth masses for each square au
 constexpr double density = 2000;                      // of the rocks, kg/m^3 (a mix of stone and ice)
 constexpr double oneAu = 2 * k::pi;                   // speed of the Earth on its orbit, au/year
-constexpr double flow = 3e-3, calm = 3e-4; // how strongly the gas flows to the star and how strongly it
-                                           // whirls (the "alpha" values of Ida and others, 2018)
+// How strongly the gas flows to the star and how strongly it whirls ("alpha" in Ida and others 2018)
+constexpr double flow = 3e-3, calm = 3e-4;
 
 // ln(1 + x) / x. For a very small x, the result is 1. Without this function, the program would divide 0 by 0.
 double logPart(double x) { return x < 1e-8 ? 1 : std::log1p(x) / x; }
@@ -108,6 +108,7 @@ double PlanetaryDisc::gasLeft() const {
 }
 
 int PlanetaryDisc::ringAt(double a) const {
+    if (a <= inner) return 0; // also for a <= 0, which has no logarithm
     return std::clamp(int(ringCount * std::log(a / inner) / std::log(outer / inner)), 0, ringCount - 1);
 }
 
@@ -212,7 +213,8 @@ double PlanetaryDisc::catchRadius(const Planet &p, double e) const {
     const double air = k::pi * k::sigmaSB / (12 * opacity * light) * std::pow(GM * 2.34 * k::mp / k::kB, 4);
     // The air must have this density to catch a rock.
     const double need = rockSize * 500 * density * (6 + e * e) / (9 * H);
-    return std::clamp(std::cbrt(air / need) / k::Rearth, surface, .3 * H / k::Rearth);
+    // Farther away than 0.3 Hill radii, the star pulls the air away. The surface always catches a rock.
+    return std::max(surface, std::min(std::cbrt(air / need), .3 * H) / k::Rearth);
 }
 
 // A large planet throws more rocks out of the system than it eats. The two speeds decide this: the speed at
@@ -264,7 +266,7 @@ double PlanetaryDisc::damping(const Planet &p) const {
 
 void PlanetaryDisc::step() {
     const double dt = s.next;
-    for (int j = 0; j < ringCount; ++j) air[j] = s.mass[j] > 0 ? gasNow(at[j]) : 0;
+    for (int j = 0; j < ringCount; ++j) air[j] = gasNow(at[j]);
     sow();
     stir(dt);
     double fastest = feed(dt); // the fastest growth decides how long the next step can be
@@ -391,6 +393,9 @@ double PlanetaryDisc::feed(double dt) {
                     bites.push_back({n, j, rate * o, eaten});
         }
     }
+    // catchRadius() above used the values of the last step. A planet without rocks in its zone gets no new
+    // value.
+    for (auto &p : s.planets) p.feeding = 0;
     const double one = rockMass() / k::Mearth;
     double loss[ringCount] = {}, gone[ringCount], got = 0, fastest = 0;
     for (auto &b : bites) loss[b.ring] += b.rate;
@@ -461,33 +466,36 @@ double PlanetaryDisc::drag(int ring, double sigma) const {
 // The gas slows the rocks down, and they come slowly nearer to the star. The result is the mean speed of the
 // rocks in a ring, au/year. (Adachi and others 1976, in the corrected form of Kobayashi 2015, equation 11)
 double PlanetaryDisc::driftSpeed(int ring, double sigma) const {
-    const double a = at[ring], h = thickness(a),
-                 lag = .5 * h * h * (slope + 1.75), // the gas is slower by this part
-        e = std::sqrt(s.e2[ring]);
+    // The gas is slower than the rocks by the part `lag`.
+    const double a = at[ring], h = thickness(a), lag = .5 * h * h * (slope + 1.75), e = std::sqrt(s.e2[ring]);
     // The formula is for one rock. The rocks of a ring have different values of e. These factors contain the
     // mean values: <e> = 0.886 e and <e^3> = 1.329 e^3.
     const double x = .861 * e * lag + (.2153 * (slope + 1.25) + .4594) * e * e * e;
     return 2 * a * drag(ring, sigma) * std::sqrt(lag * lag * (lag * lag + .405 * s.i2[ring]) + x * x);
 }
 
-// Moves the rocks from each ring to the next ring inside of it. They take their orbits with them.
+// Moves the rocks from ring to ring to the star. They take their orbits with them. The loop starts outside:
+// each ring first gets the rocks that arrive, and then a part of all its rocks goes on. Thus fast rocks can
+// go through many rings in one step. (This is an implicit step, as in stir(). It is stable for each length.)
 void PlanetaryDisc::drift(double dt) {
-    for (int j = 0; j < ringCount; ++j) {
-        if (air[j] <= 0 || s.mass[j] <= 0) continue; // an empty ring has no mean orbit
-        const double part = -std::expm1(-driftSpeed(j, air[j]) / width[j] * dt), m = s.mass[j] * part,
-                     w = s.water[j] * part;
-        s.mass[j] -= m;
+    const double one = rockMass() / k::Mearth;
+    double m = 0, w = 0, e2 = 0, i2 = 0; // the rocks between two rings: mass, ice, orbits
+    for (int j = ringCount - 1; j >= 0; --j) {
+        const double sum = s.mass[j] + m;
+        if (sum <= 0) continue; // an empty ring has no mean orbit
+        s.e2[j] = (s.e2[j] * s.mass[j] + e2 * m) / sum;
+        s.i2[j] = (s.i2[j] * s.mass[j] + i2 * m) / sum;
+        s.water[j] += w;
+        const double rings = driftSpeed(j, air[j]) * dt / width[j], part = rings / (1 + rings);
+        m = sum * part;
+        w = s.water[j] * part;
+        if (m < one) m = w = 0; // less than one rock stays in its ring
+        e2 = s.e2[j];
+        i2 = s.i2[j];
+        s.mass[j] = sum - m;
         s.water[j] -= w;
-        if (!j) {
-            s.toStar += m;
-            continue;
-        }
-        const double sum = s.mass[j - 1] + m;
-        s.e2[j - 1] = (s.e2[j - 1] * s.mass[j - 1] + s.e2[j] * m) / sum;
-        s.i2[j - 1] = (s.i2[j - 1] * s.mass[j - 1] + s.i2[j] * m) / sum;
-        s.mass[j - 1] = sum;
-        s.water[j - 1] += w;
     }
+    s.toStar += m;
 }
 
 // Inside of the snow line, the ice of the rocks becomes vapour. The light of the star at 1 au has enough
@@ -510,8 +518,9 @@ void PlanetaryDisc::melt(double dt) {
 // because the material holds them together, and large ones because their gravity does it. The values are for
 // basalt (Benz & Asphaug 1999, table 3).
 double PlanetaryDisc::breakSpeed() const {
-    const double r = rockSize / 2 * 1e5,                                            // cm
-        energy = 9e7 * std::pow(r, -.36) + .5 * density / 1000 * std::pow(r, 1.36); // erg for each gram
+    // Radius in cm, energy in erg for each gram
+    const double r = rockSize / 2 * 1e5,
+                 energy = 9e7 * std::pow(r, -.36) + .5 * density / 1000 * std::pow(r, 1.36);
     return std::sqrt(2 * energy) / 100;
 }
 
@@ -521,9 +530,10 @@ void PlanetaryDisc::grind(double dt) {
     const double r = rockSize / 2 * 1e5, limit = breakSpeed() * breakSpeed(); // cm, (m/s)^2
     for (int j = 0; j < ringCount; ++j) {
         if (s.mass[j] <= 0) continue;
+        // clear = 1: the gas is gone. While there is much gas, clear = 0. The speed is in m/s.
         const double a = at[j], clear = 1 - std::min(1., air[j] / (17 * gas * std::pow(a, -slope))),
-                     speed = std::sqrt(s.e2[j]) * keplerSpeed(a) * 4740, // m/s
-            breaks = speed * speed / (speed * speed + limit), sigma = s.mass[j] / (area[j] * gram);
+                     speed = std::sqrt(s.e2[j]) * keplerSpeed(a) * 4740,
+                     breaks = speed * speed / (speed * speed + limit), sigma = s.mass[j] / (area[j] * gram);
         if (clear <= 0) continue;
         // The time between two collisions is about density * radius / (3 * surface density * angular speed)
         const double rate = 3 * sigma * 2 * k::pi / period(a) / (density / 1000 * r) * breaks * clear,
@@ -795,10 +805,11 @@ double PlanetaryDisc::meetingSpeed(const Planet &p, const Planet &q, double angl
     const double wp = p.a * (1 - p.e * p.e), wq = q.a * (1 - q.e * q.e),
                  A = wp * q.e * std::cos(angle) - wq * p.e, B = wp * q.e * std::sin(angle), C = wq - wp,
                  f = std::atan2(B, A) + std::acos(std::clamp(C / std::max(std::hypot(A, B), 1e-12), -1., 1.)),
-                 g = f - angle, sp = oneAu * std::sqrt(starMass / wp), sq = oneAu * std::sqrt(starMass / wq),
-                 out = sp * p.e * std::sin(f) - sq * q.e * std::sin(g),      // away from the star
-        along = sp * (1 + p.e * std::cos(f)) - sq * (1 + q.e * std::cos(g)), // along the orbit
-        up = std::sqrt((p.i * p.i + q.i * q.i) / 2) * sp;                    // through the plane
+                 g = f - angle, sp = oneAu * std::sqrt(starMass / wp), sq = oneAu * std::sqrt(starMass / wq);
+    // The difference of the two speeds: away from the star, along the orbit, and up through the disc
+    const double out = sp * p.e * std::sin(f) - sq * q.e * std::sin(g),
+                 along = sp * (1 + p.e * std::cos(f)) - sq * (1 + q.e * std::cos(g)),
+                 up = std::sqrt((p.i * p.i + q.i * q.i) / 2) * sp;
     return std::sqrt(out * out + along * along + up * up) * au_m / k::year;
 }
 
@@ -847,6 +858,8 @@ bool PlanetaryDisc::collide(size_t large, size_t small, double speed) {
     if (p.e > 1e-9) p.peri = std::atan2(Y, X);
     p.a = std::pow(spin / (M + m), 2) / (1 - p.e * p.e);
     if (m > .1 * M) p.hit = s.time;
+    if (s.eater.size() < q.id) s.eater.resize(q.id);
+    if (q.id) s.eater[q.id - 1] = p.id;
     p.parts += q.parts;
     p.rock += q.rock;
     p.ice += q.ice;

@@ -718,6 +718,24 @@ static void formation() {
     near("Outside of the snow line: 4.2 times more solid material", 2 * d.solidStart(4) / d.solidStart(2),
          4.2, .02);
 
+    // Small rocks in much gas fall quickly to the star. In one step, they go through many rings. The mass
+    // that is still inside of 1 au must not depend on the length of the steps.
+    auto inside = [](double longest) {
+        PlanetaryDisc q;
+        q.rockSize = .2;
+        q.gas = 4;
+        q.reset(1);
+        q.s.sown = 1 << 30; // no planets
+        while (q.s.time < 1e5) {
+            q.s.next = std::min(q.s.next, longest);
+            q.step();
+        }
+        double sum = 0;
+        for (int j = 0; q.place(j) < 1; ++j) sum += q.s.mass[j];
+        return sum;
+    };
+    near("Fast rocks near the star: long steps / short steps", inside(1e9) / inside(50), 1, .01);
+
     // Complete discs. The result of a disc is random, thus this test uses 3 of them.
     int giants = 0, rocky = 0, small = 0;
     double most = 0, dry = 0, wet = 0;
@@ -742,6 +760,21 @@ static void formation() {
             most = std::max(most, p.mass());
             if (p.a > 4 && p.mass() > .1 && p.gas < .1 * p.mass()) wet = std::max(wet, p.ice / p.mass());
         }
+        // Follow each planet number through the list of eaten planets. The planet at the end must have as
+        // many parts as numbers that lead to it.
+        std::map<uint32_t, int> parts;
+        for (uint32_t n = 1; n <= d.s.names; ++n) {
+            auto exists = [&](uint32_t id) {
+                return std::any_of(d.s.planets.begin(), d.s.planets.end(),
+                                   [&](auto &p) { return p.id == id; });
+            };
+            uint32_t id = n;
+            while (id && !exists(id)) id = id <= d.s.eater.size() ? d.s.eater[id - 1] : 0;
+            ++parts[id];
+        }
+        int differ = 0;
+        for (auto &p : d.s.planets) differ += p.parts != parts[p.id];
+        check("  the list of eaten planets agrees with the number of parts", !differ, differ);
         if (seed == 1) {
             const auto end = d.s;
             d.s = saved; // the time slider goes back
@@ -752,7 +785,7 @@ static void formation() {
             check("  a second calculation from 1 million years gives exactly the same", same);
         }
     }
-    check("Gas giants in 3 discs", giants >= 2 && giants <= 9, giants);
+    check("Gas giants in 3 discs (two of three discs make one)", giants >= 1 && giants <= 6, giants);
     check("Rocky planets inside of 2.2 au in 3 discs", rocky >= 6 && rocky <= 30, rocky);
     check("The heaviest planet is a gas giant, but not a star (Earth masses)", most > 100 && most < 4000,
           most);

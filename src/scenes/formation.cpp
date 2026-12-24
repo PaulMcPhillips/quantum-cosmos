@@ -1,8 +1,6 @@
 // The scene "Planet formation". It has two methods (see core/formation.h), and each method is one class:
-//   DiscScene   the average growth of planets: millions of years per minute. The picture shows swarms of
-//   rocks,
-//               the gas and the planets.
-//   RockScene   the exact gravity between single rocks: up to 50 years per second.
+// - DiscScene: the average growth, millions of years per minute. It shows swarms of rocks and the gas.
+// - RockScene: the exact gravity between single rocks, up to 50 years per second.
 #include "draw.h"
 #include "planet.h"
 #include "../core/formation.h"
@@ -160,8 +158,7 @@ public:
 
     const char *info() const override {
         return "A disc of rocks, ice and gas orbits a young star. In millions of years, it becomes a "
-               "planetary "
-               "system. Each group of pixels is a swarm of rocks.";
+               "planetary system. Each group of pixels is a swarm of rocks.";
     }
 
     // ---- Time
@@ -174,7 +171,9 @@ public:
         rec.add(0, sim.s);
         clock = turn = 0;
         target = -1;
+        star = starWant();
         forget();
+        wake();
         makeSwarms();
         if (!ready) {
             cam.minDist = .25;
@@ -183,8 +182,16 @@ public:
             cam.pitch = .5;
             rate = lastRate = slowest;
         }
+        if (look) cam.wantDist = wide; // the camera was near a planet of the old disc
         look = 0;
         cam.target = {0, 0, 0};
+    }
+
+    // At the end of the history, update() stops the clock. When the player goes back in time or starts a new
+    // disc, the clock must run again. After the button "Pause", it does not.
+    void wake() {
+        if (ended) playing = true;
+        ended = false;
     }
 
     double now() const override { return clock; }
@@ -218,6 +225,7 @@ public:
         target = t;
         clock = sim.s.time;
         forget();
+        wake();
     }
 
     void update(double dt) override {
@@ -246,11 +254,14 @@ public:
             target = -1;
             forget();
         }
-        if (clock >= tMax()) playing = false;
+        if (clock >= tMax() && playing) {
+            playing = false;
+            ended = true;
+        }
         const double go = playing ? dt * pace : 0;
         turn += go;
-        news(); // before move(): the planets that do not exist any more still have a place in the picture
-                // here
+        // First news(): before move(), the planets that disappeared still have a place in the picture.
+        news();
         move(go, dt);
         watch(dt);
     }
@@ -276,7 +287,7 @@ public:
     // Radius in the picture. A real planet would be much smaller than one pixel. Near the star there is not
     // much space, thus the planet must be smaller there. Otherwise it touches the star.
     double sizeOf(const Planet &p) const {
-        const double space = p.a * (1 - p.e) - starSize();
+        const double space = p.a * (1 - p.e) - star;
         return std::min(.032 * show * std::pow(PlanetaryDisc::radius(p), .68) * std::pow(p.a, .3),
                         .35 * std::max(space, .02 * p.a));
     }
@@ -284,6 +295,7 @@ public:
     // Moves all planets along their orbits. `go` = time of the motion, dt = real time, both in s.
     void move(double go, double dt) {
         const double mu = 4 * k::pi * k::pi * sim.starMass;
+        star += (starWant() - star) * (1 - std::exp(-dt * 3));
         for (auto &[id, q] : shown) q.here = false;
         for (auto &p : sim.s.planets) {
             auto [it, fresh] = shown.try_emplace(p.id);
@@ -337,19 +349,14 @@ public:
         auto it = shown.find(id);
         if (!look) wide = cam.wantDist;
         look = it == shown.end() ? 0 : id;
-        cam.wantDist = look ? std::min(cam.wantDist, 20. * it->second.size) : wide;
+        cam.wantDist = look ? 20 * sizeOf(*planet(id)) : wide;
         aim = 1.4;
     }
 
     // The planet that has eaten the planet `id`. The result is 0 if the planet has left the system.
     uint32_t eaterOf(uint32_t id) const {
-        while (!planet(id)) {
-            uint32_t by = 0;
-            for (auto &e : sim.s.events)
-                if (e.other == id && e.fate == Fate::Merge) by = e.id;
-            if (!by) return 0;
-            id = by; // maybe a third planet has eaten this one, too
-        }
+        while (id && !planet(id)) // maybe a third planet has eaten the second one, too
+            id = id <= sim.s.eater.size() ? sim.s.eater[id - 1] : 0;
         return id;
     }
 
@@ -366,21 +373,23 @@ public:
             const Shown &q = shown.at(look);
             place = q.r;
             const double angle = std::atan2(q.r.y, q.r.x), d = angle - lastAngle;
-            if (followed == look) cam.yaw += d - 2 * k::pi * std::round(d / (2 * k::pi));
+            if (followed == look) { // the camera makes the same motion as the planet
+                cam.yaw += d - 2 * k::pi * std::round(d / (2 * k::pi));
+                cam.target += place - lastPlace;
+            }
             lastAngle = angle;
+            lastPlace = place;
             cam.minDist = 2.4 * q.size;
         }
-        if (aim >
-            0) { // turn the camera for a good view: half of the planet has light, and the sky is visible
+        // Turn the camera for a good view: half of the planet has light, and the sky is visible.
+        if (aim > 0) {
             const double part = 1 - std::exp(-dt * 4), d = lastAngle + 2.1 - cam.yaw;
             if (look) cam.yaw += (d - 2 * k::pi * std::round(d / (2 * k::pi))) * part;
             cam.pitch += ((look ? .2 : .5) - cam.pitch) * part;
             aim -= dt;
         }
         followed = look;
-        cam.target +=
-            (place - cam.target) *
-            (look && glm::distance(place, cam.target) < cam.dist * .01 ? 1. : 1 - std::exp(-dt * 7));
+        cam.target += (place - cam.target) * (1 - std::exp(-dt * 7)); // the rest of the way to a new target
     }
 
     void click(const View &v, vec2 m) override {
@@ -524,7 +533,14 @@ public:
         return starTemperature(sim.starMass) * (1 - .2 * young * sim.starMass / (sim.starMass + .5) * 1.5);
     }
 
-    double starSize() const { return .085 * std::pow(sim.starMass, .8); } // au in the picture
+    // The radius of the star in the picture, au. It is much larger than a real star. But a planet can come
+    // very near to the star, and then the star must be smaller, otherwise it hides this planet.
+    double starWant() const {
+        double size = .085 * std::pow(sim.starMass, .8);
+        for (auto &p : sim.s.planets)
+            if (p.mass() > .05) size = std::min(size, .6 * p.a * (1 - p.e));
+        return size;
+    }
 
     // The camera adapts to the colour of the light, as an eye does.
     vec3 sunColour() const {
@@ -535,8 +551,8 @@ public:
     // Temperature of a surface that glows. A planet is hot when many rocks fall on it, and after a large
     // impact.
     double heatOf(const Planet &p) const {
-        if (p.gas >
-            .3 * p.mass()) // a giant shrinks and becomes cool. This is only a rough law for the picture
+        // A gas giant shrinks and becomes cool. This is only a rough law for the picture.
+        if (p.gas > .3 * p.mass())
             return 940 * std::pow(std::max(clock, 2e5) / 1e6, -.26) * std::pow(p.mass() / 318, .55);
         const double R = PlanetaryDisc::radius(p) * k::Rearth,
                      fall = k::G * p.mass() * k::Mearth * p.feeding * k::Mearth / k::year /
@@ -588,7 +604,7 @@ public:
             const double day = .5 + .5 * glm::dot(glm::normalize(-q.r), (v.eye - q.r) / d);
             eye.body(v, q.r, q.size, day, .3);
         }
-        eye.sun(v, {0, 0, 0}, starSize());
+        eye.sun(v, {0, 0, 0}, star);
         eye.end(app.wall);
         std::sort(list.begin(), list.end(), [](const Item &a, const Item &b) { return a.away > b.away; });
 
@@ -602,7 +618,7 @@ public:
         r.vignette = .22f;
         r.contrast = float(glm::mix(1.08, 1.2, eye.dark));
         sky.draw(r, eye);
-        drawStar(app, sunS, v, {0, 0, 0}, starSize(), starHeat(), 1.5f, mat3(1), 0);
+        drawStar(app, sunS, v, {0, 0, 0}, star, starHeat(), 1.5f, mat3(1), 0);
         for (auto &i : list) {
             const bool disc = i.pixels > 3; // a smaller disc would look like a square
             if (disc) painter.draw(r, appearance(v, *i.p, *i.q));
@@ -759,11 +775,11 @@ public:
             int seed;
         };
 
-        static const Start starts[] = {{1, 1.5, 1, 1, 35, 4, 2, 0, 41},      // like our Sun
-                                       {1, 3.5, .8, 1, 40, 3, 2, 0, 5},      // heavy disc
-                                       {1, .5, .5, 1, 30, 3, 2, 0, 1},       // light disc
-                                       {.3, .25, .2, 1.5, 10, 5, 2, .02, 2}, // red dwarf star
-                                       {1, 2, 1.5, 1, 35, 4, 2, .1, 9}};     // the planets move to the star
+        static const Start starts[] = {{1, 1.5, 1, 1, 35, 4, 2, 0, 605},      // like our Sun
+                                       {1, 3.5, .8, 1, 40, 3, 2, 0, 7},       // heavy disc
+                                       {1, .5, .5, 1, 30, 3, 2, 0, 3},        // light disc
+                                       {.3, .25, .2, 1.5, 10, 5, 2, .02, 11}, // red dwarf star
+                                       {1, 2, 1.5, 1, 35, 4, 2, .1, 11}};     // the planets move to the star
         const Start &q = starts[std::clamp(i, 0, 4)];
         sim.starMass = q.star;
         sim.solids = q.solids;
@@ -1053,6 +1069,9 @@ public:
         ImGui::SetItemTooltip("Bodies with more than 0.05 Earth masses. Mercury has 0.055.");
         ui::row("Smaller bodies", "%d", int(sim.s.planets.size()) - sim.count(.05));
         ui::row("Each point is", "%s rocks", number(rocksPerPoint, 2).c_str());
+        ImGui::SetItemTooltip(
+            "The mean value. Near the star, one point is fewer rocks, because this small area\n"
+            "needs more points for a good picture.");
         // The longest of the texts decides how much space this text gets. Thus the buttons below it stay at
         // their places when the phase changes.
         const float top = ImGui::GetCursorPosY(), line = ImGui::GetContentRegionAvail().x;
@@ -1062,7 +1081,7 @@ public:
         if (const float rest = top + space - ImGui::GetCursorPosY(); rest > 0) ImGui::Dummy({0, rest});
         if (ImGui::Checkbox("The clock becomes faster with the age", &follow) && follow) rate = lastRate;
         ImGui::SetItemTooltip("On: 2 million years per minute at the start, and more when less happens.\n"
-                              "The complete history then needs about 4 minutes.\n"
+                              "The 4.6 billion years of our solar system then need about 4 minutes.\n"
                               "The speed slider below switches this off.");
         if (p) selected(*p);
         ui::title(app, "Planets");
@@ -1089,7 +1108,7 @@ public:
                                "Moving planets"};
         const char *tips[] = {
             "The disc from which our solar system probably came, with a little more material",
-            "Much more rock and ice: one or two very heavy gas giants throw other planets away",
+            "Much more rock and ice: the gas giants are very heavy and throw other planets away",
             "Little material: many small planets and no gas giant",
             "A small star with a small disc: small planets on narrow orbits",
             "The gas moves the planets to the star. Many real systems have such \"hot Jupiters\""};
@@ -1126,23 +1145,22 @@ public:
         ui::slide("Size of the rocks", &grain, .3, 4, "%.2f", true);
         ui::slide("Gas and dust", &fog, 0, 3, "%.2f");
         ui::slide("Speed of the orbits", &pace, 0, 5, "%.2f");
+        if (pace > 0) ui::row("One orbit at 1 au", "%.0f s", 2 * k::pi / (spin(1) * pace));
         ui::note(
-            "The growth has the correct speed, but the orbits in the picture are much slower than real ones: "
-            "a planet at 1 au goes around the star in 12 seconds. The planets and the rocks are larger than "
-            "real ones, and the gas is more transparent.");
+            "The growth has the correct speed, but the orbits in the picture are much slower than real "
+            "ones. The planets and the rocks are larger than real ones, and the gas is more transparent.");
         methodButtons(app);
     }
 
     void overlayNote() override {
         if (app.ov.radiation)
             ui::note("Radiation: the colours show the temperature, from 45 K (blue) to 540 K (red). The "
-                     "light of the star "
-                     "sets the snow line and the habitable zone.");
+                     "light of the star sets the snow line and the habitable zone.");
         if (app.ov.gravity)
             ui::note(
                 "Gravity: the depth of the net shows the gravitational potential. The planets have 60 times "
-                "their real "
-                "weight here. The blue circles show the zone in which a planet makes other orbits unstable.");
+                "their real weight here. The blue circles show the zone in which a planet makes other orbits "
+                "unstable.");
         if (app.ov.magnetic)
             ui::note("Magnetic: the dipole field of the young star. It is so strong that it stops the gas "
                      "near the star.");
@@ -1158,22 +1176,26 @@ private:
     double lastRate = 0; // speed in the last frame
     bool slow = false;   // the computer is too slow for the selected speed
     bool follow = true;  // the speed grows with the age
-    // The random numbers of the disc. With 41, a gas giant grows early, and two rocky planets end near the
-    // distances of Venus and the Earth.
-    int seed = 41;
-    double turn = 0; // clock for the motion in the picture, s
-    double pace = 1, show = 1, grain = 1,
-           fog = 1; // speed of the orbits, size of the planets and rocks, density of the gas
+    bool ended = false;  // the clock stopped by itself at the end of the history
+    double star = .085;  // radius of the star in the picture, au
+    // The random numbers of the disc. With 605, three rocky planets end near the distances of Mercury, Venus
+    // and the Earth, and a gas giant grows outside of them. This is one of the best results of 1100 discs.
+    int seed = 605;
+    double turn = 0;                           // clock for the motion in the picture, s
+    double pace = 1;                           // speed of the orbits
+    double show = 1, grain = 1;                // size of the planets and of the rocks
+    double fog = 1;                            // density of the gas
     std::unordered_map<uint32_t, Shown> shown; // key: the number of the planet
     std::vector<Flash> flashes;
-    double seen = 0; // the picture has shown all collisions up to this time
-    uint32_t look = 0,
-             followed = 0; // the camera follows this planet, now and in the last frame. 0 = the star
-    double lastAngle = 0,
-           wide = 15;     // place of this planet on its orbit, distance of the camera from the star before
-    double aim = 0;       // for this time (s), the camera turns by itself after a new selection
-    double gasShown = 0;  // largest density of the gas in the picture
-    double gasInside = 0; // the same, for the bright area near the star
+    double seen = 0;          // the picture has shown all collisions up to this time
+    uint32_t look = 0;        // the camera follows this planet. 0 = the star
+    uint32_t followed = 0;    // the same, in the last frame
+    double lastAngle = 0;     // direction from the star to this planet in the last frame, radians
+    dvec3 lastPlace{0};       // place of this planet in the last frame, au
+    double wide = 15;         // distance of the camera from the star, before the player selected a planet
+    double aim = 0;           // for this time (s), the camera turns by itself after a new selection
+    double gasShown = 0;      // largest density of the gas in the picture
+    double gasInside = 0;     // the same, for the bright area near the star
     double rocksPerPoint = 0; // real rocks for each point of the picture
 
     StarField sky;

@@ -104,8 +104,10 @@ public:
         // The rocks. One number for each ring: Earth masses of all rocks and of the ice in them, and the mean
         // squares of eccentricity and inclination
         std::vector<double> mass, water, e2, i2;
-        std::vector<Planet> planets;                         // sorted by distance
-        std::vector<Event> events;                           // the last large events
+        std::vector<Planet> planets; // sorted by distance
+        std::vector<Event> events;   // the last large events
+        // For each planet number - 1: the planet that ate this one. 0: it still exists, or it left the system
+        std::vector<uint32_t> eater;
         double toStar = 0, thrown = 0, dust = 0, vapour = 0; // rock and ice that left the disc, Earth masses
     };
 
@@ -147,9 +149,9 @@ public:
     double catchRadius(const Planet &p, double e) const;
     double hill(double mass) const; // Hill radius / distance: inside, the planet pulls more than the star
     double isolationMass(double a) const; // mass of a planet that ate all rocks of its zone
-    double crossingTime(const Planet &p,
-                        const Planet &q) const; // years until the orbits of two planets cross
-    double gapDepth(const Planet &p) const;     // gas at the orbit of the planet / gas without the planet
+    // Years until the orbits of two planets cross
+    double crossingTime(const Planet &p, const Planet &q) const;
+    double gapDepth(const Planet &p) const; // gas at the orbit of the planet / gas without the planet
     double gapWidth(const Planet &p) const; // width of the gap that the planet makes in the gas / distance
     int count(double minMass) const;        // number of planets with at least this mass (Earth masses)
     // Time that the first bodies need to get the given mass, years (Ida & Lin 2004, equation 7)

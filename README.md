@@ -10,6 +10,7 @@ exist.
 |---|---|
 | ![Saturn](docs/saturn.jpg) Saturn, with the shadow of the planet on the rings | ![The Moon](docs/moon.jpg) The Moon, from the heights that NASA measured with a laser |
 | ![Pangaea](docs/pangaea.jpg) Plate tectonics: the Earth 249 million years ago | ![Launch tool](docs/sandbox.jpg) The sandbox: pull the arrow to give a planet its speed |
+| ![Young disc](docs/young_disc.jpg) Planet formation: swarms of rocks and small planets after 1.1 million years | ![Gas giant](docs/gas_giant.jpg) After 3.6 million years, a gas giant made a gap in the disc. It throws small planets away |
 | ![Birth of the Moon](docs/moon_birth.jpg) A planet hit the young Earth. A moon grows from the debris | ![Supernova](docs/supernova.jpg) A star explodes, and its planets lose their orbits |
 | ![Black hole](docs/black_hole.jpg) The gravity of a black hole bends the light of its disc | ![Galaxies](docs/galaxies.jpg) The Milky Way and Andromeda after their first meeting |
 | ![Double slit](docs/double_slit.jpg) One electron goes through two slits | ![Salt](docs/salt.jpg) Water dissolves a salt crystal |
@@ -156,7 +157,7 @@ The program saves your systems and results in the folder `saves`.
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Test
 ```
 
-This starts 30 groups with 464 checks of the physics and of the game rules. They compare the results with
+This starts 30 groups with 469 checks of the physics and of the game rules. They compare the results with
 measured values, published papers or exact solutions. Some of them:
 
 | Check | Result | Reference |
@@ -221,8 +222,8 @@ The program is `QuantumCosmos.exe` in the build folder.
   happens then, thus each result is one possible system. Compared with published N-body simulations, the giant
   impacts leave about one planet more, and the largest rocky planet is 30 % lighter. The loss of the gas, the heat
   of young planets and the time between collisions of rocks are rough estimates. The picture shows the orbits much
-  slower, the planets and the rocks larger, and the gas more transparent than in reality. The method "Single
-  rocks" uses a larger collision size, otherwise it needs too much time.
+  slower, the star, the planets and the rocks larger, and the gas more transparent than in reality. The method
+  "Single rocks" uses a larger collision size, otherwise it needs too much time.
 - **Plates are rigid.** The future is one possible result, not a prediction. The strengths of the forces
   are fitted to the speeds of today. The climate, the ice and the sea level of the past are approximate.
 - **Collisions in the sandbox** use formulas that fit published simulations. Each piece of debris stands for
