@@ -28,6 +28,7 @@ bool orbitOf(const Sandbox &w, size_t i, Elements &e, Home *centre = nullptr) {
     return true;
 }
 
+// Mission 1: an object of the player completes one turn around the star.
 bool firstOrbit(const Sandbox &w, std::string &text) {
     const Thing *best = nullptr;
     for (auto &t : w.s.things)
@@ -37,6 +38,8 @@ bool firstOrbit(const Sandbox &w, std::string &text) {
     return best && best->turned >= turn;
 }
 
+// Mission 2: a rocky planet completes one turn, and its nearest and farthest points are in the habitable
+// zone.
 bool homeForLife(const Sandbox &w, std::string &text) {
     text = "Launch a planet with 0.5 to 5 Earths.";
     for (size_t i = 0; i < w.s.things.size(); ++i) {
@@ -56,6 +59,7 @@ bool homeForLife(const Sandbox &w, std::string &text) {
     return false;
 }
 
+// Mission 3: an object of the player completes three turns around a planet, not around the star.
 bool moonOfGiant(const Sandbox &w, std::string &text) {
     text = "No object of yours orbits the giant.";
     for (auto &t : w.s.things) {
@@ -68,6 +72,7 @@ bool moonOfGiant(const Sandbox &w, std::string &text) {
     return false;
 }
 
+// Mission 4: two stars of the player complete five turns around each other.
 bool twoSuns(const Sandbox &w, std::string &text) {
     int stars = 0;
     double most = 0;
@@ -81,6 +86,8 @@ bool twoSuns(const Sandbox &w, std::string &text) {
     return most >= 5;
 }
 
+// Mission 5: a planet completes five turns around the common centre of mass of two stars. For such an orbit,
+// "home" gives a centre with two members.
 bool planetWithTwoSuns(const Sandbox &w, std::string &text) {
     text = "No planet of yours orbits both stars.";
     for (size_t i = 0; i < w.s.things.size(); ++i) {
@@ -94,6 +101,8 @@ bool planetWithTwoSuns(const Sandbox &w, std::string &text) {
     return false;
 }
 
+// Mission 6: an object hits the Moon. "struck" is the distance between the launch place and the Moon, thus a
+// launch directly next to the Moon does not count.
 bool bullseye(const Sandbox &w, std::string &text) {
     double best = 0;
     for (auto &t : w.s.things)
@@ -102,6 +111,7 @@ bool bullseye(const Sandbox &w, std::string &text) {
     return best >= 2e5;
 }
 
+// Mission 7: no object hits the planet for 20 days, also not a large piece of the broken asteroid.
 bool defence(const Sandbox &w, std::string &text) {
     const Thing *home = nullptr, *intruder = nullptr;
     for (auto &t : w.s.things) {
@@ -118,6 +128,8 @@ bool defence(const Sandbox &w, std::string &text) {
     return days >= 20;
 }
 
+// Mission 8: an object starts with a negative energy (it is bound to the star) and has a positive energy
+// later. Only the gravity of the moving planet can give it this energy.
 bool slingshot(const Sandbox &w, std::string &text) {
     text = "Launch a small object that is slower than the escape speed of the system.";
     for (auto &t : w.s.things) {
@@ -136,6 +148,7 @@ bool slingshot(const Sandbox &w, std::string &text) {
     return false;
 }
 
+// Mission 9: count the pieces with a closed orbit that does not touch the planet and stays near to it.
 bool rings(const Sandbox &w, std::string &text) {
     const Thing *p = nullptr;
     for (auto &t : w.s.things)
@@ -153,6 +166,7 @@ bool rings(const Sandbox &w, std::string &text) {
     return n >= 300;
 }
 
+// Mission 10: a new moon grew from debris. Until then, the text shows the mass of the debris.
 bool birthOfMoon(const Sandbox &w, std::string &text) {
     double debris = 0;
     for (auto &t : w.s.things) {
@@ -168,6 +182,7 @@ bool birthOfMoon(const Sandbox &w, std::string &text) {
     return false;
 }
 
+// Mission 11: the brown dwarf is now a star. The change of the type is a rule of the sandbox (78.6 Jupiters).
 bool lightAStar(const Sandbox &w, std::string &text) {
     for (auto &t : w.s.things) {
         if (t.name != "Brown dwarf") continue;
@@ -178,6 +193,8 @@ bool lightAStar(const Sandbox &w, std::string &text) {
     return false;
 }
 
+// Mission 12: a white dwarf exploded. An explosion of less than 1.4 Suns comes from a collision and does not
+// count.
 bool supernova(const Sandbox &w, std::string &text) {
     for (auto &b : w.s.blasts)
         if (b.mass > 1.4 * k::Msun) {
@@ -191,6 +208,7 @@ bool supernova(const Sandbox &w, std::string &text) {
     return false;
 }
 
+// Mission 13: five planets orbit a star at the same time, and each one completed three turns.
 bool family(const Sandbox &w, std::string &text) {
     int n = 0, all = 0;
     for (auto &t : w.s.things) {
@@ -205,6 +223,7 @@ bool family(const Sandbox &w, std::string &text) {
 }
 } // namespace
 
+// The list of all missions: name, task, hint, start system, launches for three stars, and the rule.
 const std::vector<Mission> &missions() {
     static const std::vector<Mission> list{
         {"First orbit", "Launch an object that goes around the star one time.",
@@ -215,7 +234,9 @@ const std::vector<Mission> &missions() {
          "zone. There, water is liquid.",
          "Switch on \"Radiation\". The green ring shows the habitable zone.", "One star", 1, homeForLife},
         {"A moon for the giant", "Launch an object that goes around the giant planet 3 times.",
-         "Zoom to the giant. The launch plane then belongs to this planet. Stay inside of the Hill circle.",
+         "Click the giant two times: the camera follows it, and the launch plane goes through it. Then zoom "
+         "in "
+         "and launch inside of the yellow Hill circle (button \"Gravity\").",
          "A star and a giant", 1, moonOfGiant},
         {"Two suns", "Launch two stars with at least 0.3 Suns. They must go around each other 5 times.",
          "Launch the first star without speed. Launch the second one with a click beside it.", "Empty space",
@@ -239,7 +260,9 @@ const std::vector<Mission> &missions() {
          "Put the object into the way of the planet, almost without speed. It must pass near, but not hit.",
          "A star and a giant", 1, slingshot},
         {"Lord of the rings", "Give the giant planet a ring with 300 pieces.",
-         "Tides break a moon that is nearer than the Roche limit. Switch on \"Gravity\" to see this limit.",
+         "Tides break a moon that is nearer than the Roche limit. Switch on \"Gravity\" to see this limit as "
+         "a "
+         "red circle. Or launch a \"Ring of debris\".",
          "A giant without rings", 1, rings},
         {"Birth of a moon", "Hit the young Earth with a planet so that a moon grows from the debris.",
          "A planet with the mass of Mars (0.13 Earths), slow, at an angle of 45 degrees. Then wait some "

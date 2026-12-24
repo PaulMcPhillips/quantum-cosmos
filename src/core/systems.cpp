@@ -76,32 +76,40 @@ Thing real(const Body &b) {
     return t;
 }
 
+// A normal star. Its radius, light and temperature follow from its mass.
 Thing sunLike(double suns, const char *name) { return makeThing(Kind::Star, suns * k::Msun, gas, name); }
 
+// A planet with a mass in Earths and a composition in layers.
 Thing planet(double earths, Layers mix, const char *name) {
     return makeThing(Kind::Planet, earths * k::Mearth, mix, name);
 }
 
 // ------------------------------------------------------------------ Build your own
 
+// No objects. The player starts with nothing.
 void empty(Sandbox &) {}
 
+// One star like the Sun.
 void oneStar(Sandbox &w) { w.add(sunLike(1, "Star")); }
 
+// Two stars that go around their common centre of mass.
 void twoStars(Sandbox &w) {
     w.add(sunLike(.9, "Star A"));
     orbit(w, sunLike(.6, "Star B"), .25 * k::au_km, .1);
 }
 
+// A star with one planet that is three times heavier than Jupiter.
 void starAndGiant(Sandbox &w) {
     w.add(sunLike(1, "Star"));
     orbit(w, planet(3 * k::Mjup / k::Mearth, jupiter, "Giant"), 2 * k::au_km, .02, 200);
 }
 
+// The Sun, the planets and some small bodies with their positions from NASA/JPL.
 void solarSystem(Sandbox &w) {
     for (auto &b : loadPlanets(findPath("data"))) w.add(real(b));
 }
 
+// Only the Sun, the Earth and the Moon, with the same data as the complete solar system.
 void earthAndMoon(Sandbox &w) {
     for (auto &b : loadPlanets(findPath("data")))
         if (b.name == "Sun" || b.name == "Earth" || b.name == "Moon") w.add(real(b));
@@ -181,6 +189,7 @@ void giantImpact(Sandbox &w) {
     beside(w, t, earth, {std::sqrt(d * d - side * side), side, 0}, {-u, 0, 0});
 }
 
+// An ice moon inside of the Roche limit of a giant planet. The tides break it, and a ring forms.
 void moonTooNear(Sandbox &w) {
     uint32_t p = w.add(makeThing(Kind::Planet, 5.683e26, saturn, "Giant planet"));
     Thing moon = makeThing(Kind::Planet, 4 * k::pi / 3 * std::pow(300., 3) * 1.4e12, icy, "Icy moon");
@@ -188,6 +197,7 @@ void moonTooNear(Sandbox &w) {
     beside(w, moon, p, {a, 0, 0}, {0, std::sqrt(kmG * 5.683e26 / a), 0});
 }
 
+// A star passes a black hole with one million Suns so near that the tides break it.
 void starAndBlackHole(Sandbox &w) {
     double M = 1e6 * k::Msun, nearest = 5e7, d = 5e8;
     uint32_t hole = w.add(makeThing(Kind::BlackHole, M, {1, 0, 0, 0}, "Black hole"));
@@ -196,17 +206,20 @@ void starAndBlackHole(Sandbox &w) {
     beside(w, sunLike(1, "Star"), hole, {std::sqrt(d * d - side * side), side, 0}, {-v, 0, 0});
 }
 
+// Two stars fall towards each other and collide, but not exactly at the centre.
 void twoSuns(Sandbox &w) {
     uint32_t a = w.add(sunLike(1.1, "Star A"));
     double d = 6e6;
     beside(w, sunLike(.8, "Star B"), a, {d, 3e5, 0}, {-fallSpeed(1.9 * k::Msun, d), 0, 0});
 }
 
+// Two neutron stars at a distance of 130 km. Gravitational waves bring them together in seconds.
 void neutronStars(Sandbox &w) {
     w.add(makeThing(Kind::NeutronStar, 1.4 * k::Msun, {1, 0, 0, 0}, "Neutron star A"));
     orbit(w, makeThing(Kind::NeutronStar, 1.35 * k::Msun, {1, 0, 0, 0}, "Neutron star B"), 130);
 }
 
+// Two white dwarfs collide. Together they are heavier than the Chandrasekhar limit (1.44 Suns).
 void whiteDwarfs(Sandbox &w) {
     uint32_t a = w.add(makeThing(Kind::WhiteDwarf, .9 * k::Msun, {0, .3, .7, 0}, "White dwarf A"));
     double d = 90000;
@@ -214,6 +227,7 @@ void whiteDwarfs(Sandbox &w) {
            {-fallSpeed(1.6 * k::Msun, d), 0, 0});
 }
 
+// A star with 15 Suns and three planets. It explodes later: see starExplodes().
 void giantStar(Sandbox &w) {
     w.add(sunLike(15, "Giant star"));
     orbit(w, planet(3, rocky, "Inner planet"), 4 * k::au_km, .02, 20);
@@ -221,6 +235,7 @@ void giantStar(Sandbox &w) {
     orbit(w, planet(100, saturn, "Outer planet"), 18 * k::au_km, .02, 260);
 }
 
+// The later action of the system above: the giant star becomes a supernova.
 void starExplodes(Sandbox &w) {
     for (auto &t : w.s.things)
         if (t.name == "Giant star") {
@@ -229,6 +244,7 @@ void starExplodes(Sandbox &w) {
         }
 }
 
+// A red dwarf flies through a system with four planets and disturbs their orbits.
 void passingStar(Sandbox &w) {
     uint32_t star = w.add(sunLike(1, "Star"));
     orbit(w, planet(1, rocky, "Planet 1"), 1 * k::au_km, .02, 30);
@@ -238,6 +254,7 @@ void passingStar(Sandbox &w) {
     beside(w, sunLike(.4, "Red dwarf"), star, {-90 * k::au_km, 14 * k::au_km, 8 * k::au_km}, {13, 0, -1});
 }
 
+// Six giant planets with too little space between their orbits. The system is not stable.
 void tooNear(Sandbox &w) {
     w.add(sunLike(1, "Star"));
     double a = 2 * k::au_km, angle = 0;
@@ -293,10 +310,13 @@ void trojans(Sandbox &w) {
 
 // ------------------------------------------------------------------ Only for the missions
 
+// A planet like Saturn, but without rings.
 void lonelyGiant(Sandbox &w) { w.add(makeThing(Kind::Planet, 5.683e26, saturn, "Giant planet")); }
 
+// The Earth before the collision that made the Moon. It has 89 % of its present mass.
 void youngEarth(Sandbox &w) { w.add(makeThing(Kind::Planet, .887 * k::Mearth, rocky, "Young Earth")); }
 
+// A planet and an asteroid that will hit it.
 void asteroidComes(Sandbox &w) {
     uint32_t earth = w.add(planet(1, rocky, "Home planet"));
     // An asteroid with a diameter of 800 km. It hits the planet after 12 days.
@@ -307,6 +327,7 @@ void asteroidComes(Sandbox &w) {
                dvec3(.003, .003, 0));
 }
 
+// A brown dwarf that is a little too light to be a star.
 void brownDwarf(Sandbox &w) { w.add(makeThing(Kind::BrownDwarf, 66 * k::Mjup, gas, "Brown dwarf")); }
 
 void whiteDwarf(Sandbox &w) {
@@ -314,6 +335,8 @@ void whiteDwarf(Sandbox &w) {
 }
 } // namespace
 
+// The list of all start systems: group, name, text, time speed, width of the first picture, object in the
+// centre, and the function that adds the objects.
 const std::vector<Setup> &setups() {
     constexpr double au = k::au_km, day = k::day, year = k::year;
     static const std::vector<Setup> list{
@@ -331,7 +354,7 @@ const std::vector<Setup> &setups() {
          "The Sun, all planets, the Moon, Pluto and four asteroids on 1 January "
          "2025. What happens if you add a star?",
          15 * day, 5 * au, "Sun", solarSystem},
-        {Setup::Build, "Earth and Moon", "With the real distances and speeds.", 1.5 * day, 1.1e6, "Earth",
+        {Setup::Build, "Earth and Moon", "With the real distances and speeds.", 1.5 * day, 2.1e6, "Earth",
          earthAndMoon},
 
         {Setup::Real, "TRAPPIST-1",
@@ -340,8 +363,9 @@ const std::vector<Setup> &setups() {
          .3 * day, .15 * au, "TRAPPIST-1", trappist},
         {Setup::Real, "Kepler-16", "The first known planet with two suns. Data: Doyle and others (2011).",
          5 * day, 2 * au, "", kepler16},
-        {Setup::Real, "Shoemaker-Levy 9", "In July 1992 this comet came too near to Jupiter.", 3600, 4.5e5,
-         "Jupiter", shoemakerLevy},
+        {Setup::Real, "Shoemaker-Levy 9",
+         "In July 1992 this comet came too near to Jupiter. It became a chain of pieces: zoom in to see it.",
+         3600, 4.5e5, "Shoemaker-Levy 9", shoemakerLevy},
         {Setup::Real, "Gravitational waves",
          "Two black holes with 35.8 and 29.1 Suns become one: GW150914, "
          "the first gravitational waves that were measured.",
@@ -354,7 +378,7 @@ const std::vector<Setup> &setups() {
         {Setup::Watch, "A moon too near",
          "The tides of the giant planet are stronger than the gravity of the "
          "moon. It breaks and becomes a ring.",
-         7200, 5e5, "Giant planet", moonTooNear},
+         5 * 3600, 5e5, "Giant planet", moonTooNear},
         {Setup::Watch, "Star and black hole",
          "The black hole has a million Suns. It pulls the star apart, "
          "and a part of the gas falls in.",
@@ -381,7 +405,7 @@ const std::vector<Setup> &setups() {
         {Setup::Hidden, "A giant without rings", "It has the mass of Saturn.", 7200, 6e5, "Giant planet",
          lonelyGiant},
         {Setup::Hidden, "The young Earth", "It has no moon.", .7 * day, 1.6e5, "Young Earth", youngEarth},
-        {Setup::Hidden, "An asteroid comes", "It has a diameter of 800 km.", .8 * day, 2.6e7, "Home planet",
+        {Setup::Hidden, "An asteroid comes", "It has a diameter of 800 km.", .8 * day, 4.6e7, "Home planet",
          asteroidComes},
         {Setup::Hidden, "A brown dwarf", "It has the mass of 66 Jupiters.", 7200, 6e6, "Brown dwarf",
          brownDwarf},

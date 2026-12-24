@@ -20,8 +20,17 @@ struct PlanetLook {
     // Atmosphere: colour that it scatters, scale height, density (1 = Earth), ozone, amount of clouds
     vec3 airColour{.175f, .409f, 1};
     float airHeight = 0, airDensity = 0, ozone = 0, clouds = 1, cloudShift = 0;
-    float haze = 0;             // 1 = a layer of haze with the colour `colour` hides the ground
-    float heat = 0;             // temperature of a molten surface in kelvin
+    float haze = 0;    // 1 = a layer of haze with the colour `colour` hides the ground
+    float heat = 0;    // temperature of a molten surface in kelvin
+    vec3 sunColour{1}; // colour of the light. 1 = our Sun
+    // Planets with seas (kind 1) without a map
+    float seaLevel = 0;   // 0 = as on the Earth, .5 = almost no land
+    float iceFrom = .93f; // sine of the latitude where the ice starts. 0 = ice everywhere, 2 = no ice
+    float plants = 1;     // 0 = bare rock
+    // Impacts: direction in the axes of the body and size (radius of the crater / radius of the planet),
+    // and for each one its temperature in K and its strength
+    vec4 scar[6], scarNow[6];
+    int scars = 0;
     vec3 shineDir{0}, shine{0}; // light from a near planet
     vec4 shadow[6];             // other bodies that can hide the star: position and radius
     int shadows = 0;

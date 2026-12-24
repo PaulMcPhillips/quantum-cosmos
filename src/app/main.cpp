@@ -28,7 +28,8 @@ struct Options {
     bool noUi = false, tour = false;
     double wheel = 0;
     int preset = -1;
-    std::string play; // steps for the robot
+    std::string play;  // steps for the robot
+    std::string saves; // folder for the systems and the results of the player
 };
 
 static void style(App &app, float scale) { // dark theme with one accent colour
@@ -36,16 +37,20 @@ static void style(App &app, float scale) { // dark theme with one accent colour
     io.IniFilename = nullptr;
     const char *f = "C:/Windows/Fonts/segoeui.ttf", *fb = "C:/Windows/Fonts/seguisb.ttf";
     namespace fs = std::filesystem;
+    // Adds the symbols (for example the star) of a second font to the last font.
+    auto symbols = [&](float size) {
+        if (!fs::exists("C:/Windows/Fonts/seguisym.ttf")) return;
+        ImFontConfig m;
+        m.MergeMode = true;
+        io.Fonts->AddFontFromFileTTF("C:/Windows/Fonts/seguisym.ttf", size, &m);
+    };
     if (fs::exists(f)) {
         io.Fonts->AddFontFromFileTTF(f, 16.5f * scale);
-        if (fs::exists("C:/Windows/Fonts/seguisym.ttf")) {
-            ImFontConfig m;
-            m.MergeMode = true;
-            io.Fonts->AddFontFromFileTTF("C:/Windows/Fonts/seguisym.ttf", 16.f * scale, &m);
-        }
+        symbols(16.f * scale);
     } else
         io.Fonts->AddFontDefault();
     app.bold = fs::exists(fb) ? io.Fonts->AddFontFromFileTTF(fb, 18 * scale) : nullptr;
+    if (app.bold) symbols(17.f * scale);
     auto &s = ImGui::GetStyle();
     s.WindowRounding = 10;
     s.FrameRounding = 6;
@@ -111,7 +116,8 @@ static const SceneName sceneNames[] = {{"Nucleus", "nucleus"},
                                        {"Planet formation", "formation"},
                                        {"Universe", "universe"},
                                        {"Black hole", "blackhole"},
-                                       {"Galaxies", "galaxies"}};
+                                       {"Galaxies", "galaxies"},
+                                       {"Sandbox", "sandbox"}};
 static_assert(std::size(sceneNames) == SceneCount);
 
 // Changes "universe" or "7" to the number of the scene.
@@ -160,6 +166,8 @@ int main(int argc, char **argv) {
             o.preset = atoi(next());
         else if (a == "--play")
             o.play = next();
+        else if (a == "--saves")
+            o.saves = next();
         else if (a == "--size")
             sscanf(next(), "%dx%d", &o.w, &o.h);
         else {
@@ -167,7 +175,7 @@ int main(int argc, char **argv) {
                    "--rate R  "
                    "--overlay rgmtcf  --simulate SECONDS  --frames N  --shot FILE.png  --size WxH  --no-ui  "
                    "--preset N  --tour (opens all scenes, for a test)  --wheel V (turns the wheel, for a "
-                   "test)  --play FILE (a robot uses the menus, see src/app/robot.h)\n",
+                   "test)  --play FILE (a robot uses the menus, see src/app/robot.h)  --saves FOLDER\n",
                    SceneCount - 1);
             return a == "--help" ? 0 : 1;
         }
@@ -211,18 +219,22 @@ int main(int argc, char **argv) {
             printf("The element data is not complete. Run: python tools/fetch_data.py\n");
         App app{ren, atoms};
         app.focus = o.focus;
+        // A test must not change the results of the player.
+        std::error_code none;
+        app.saves = !o.saves.empty() ? o.saves
+                    : hidden ? (std::filesystem::temp_directory_path(none) / "QuantumCosmos-test").string()
+                             : (std::filesystem::path(findPath("data")).parent_path() / "saves").string();
         float sx = 1, sy = 1;
         glfwGetWindowContentScale(win, &sx, &sy);
         if (hidden) sx = 1;
         style(app, sx);
-        static double wheel = 0;
-        glfwSetScrollCallback(win, [](GLFWwindow *, double, double y) { wheel += y; });
+
         ImGui_ImplGlfw_InitForOpenGL(win, true);
-        ImGui_ImplOpenGL3_Init("#version 450"); // ImGui calls the scroll function above after its own
+        ImGui_ImplOpenGL3_Init("#version 450");
         ScenePtr scenes[SceneCount];
-        ScenePtr (*make[SceneCount])(App &) = {makeNucleus,   makeAtom,  makeWave,      makeMolecules,
-                                               makeLife,      makeForge, makeFormation, makeUniverse,
-                                               makeBlackHole, makeMerger};
+        ScenePtr (*make[SceneCount])(App &) = {makeNucleus,   makeAtom,   makeWave,      makeMolecules,
+                                               makeLife,      makeForge,  makeFormation, makeUniverse,
+                                               makeBlackHole, makeMerger, makeBuild};
         int cur = o.scene;
         float fade = 1;
         bool ui = !o.noUi, help = false;
@@ -273,7 +285,8 @@ int main(int argc, char **argv) {
         int frame = 0;
         double t0 = 0;
         dvec2 press{0, 0};
-        bool drag = false;
+        bool drag = false; // the mouse turns the camera
+        int held = -1;     // the scene that uses the left mouse button now, or -1
         // Saves the finished picture in a PNG file. Only the hidden mode uses this.
         auto save = [&](const std::string &file) {
             std::vector<unsigned char> px(size_t(o.w) * o.h * 3);
@@ -357,6 +370,7 @@ int main(int argc, char **argv) {
             s.cam.smooth(dt);
             s.update(dt);
             View v = makeView(s.cam, ren.w, ren.h, s.nearPlane(), float(app.wall));
+            double wheel = io.MouseWheel; // Dear ImGui collects the events of the wheel
             if (o.wheel != 0) {
                 wheel = o.wheel;
                 static int seen = -1;
@@ -365,9 +379,13 @@ int main(int argc, char **argv) {
                     printf("scale: %s\n", s.name());
                 }
             }
-            // ---- mouse: drag = turn, wheel = zoom, click = select
+            // ---- mouse: drag = turn, wheel = zoom, click = select. The scene can use the left button for
+            // its own tool.
+            vec2 mouse = vec2(io.MousePos.x, io.MousePos.y) * ren.renderScale;
+            if (held != cur) held = -1; // the player opened a different scene
             if (!io.WantCaptureMouse) {
-                if (ImGui::IsMouseClicked(0) || ImGui::IsMouseClicked(1)) {
+                if (ImGui::IsMouseClicked(0) && s.press(v, mouse)) held = cur;
+                if ((ImGui::IsMouseClicked(0) && held < 0) || ImGui::IsMouseClicked(1)) {
                     drag = true;
                     press = {io.MousePos.x, io.MousePos.y};
                 }
@@ -389,17 +407,22 @@ int main(int argc, char **argv) {
                     }
                 }
             }
-            wheel = 0;
             if (drag) {
                 ImVec2 d = io.MouseDelta;
                 s.cam.yaw -= d.x * .005;
                 s.cam.pitch = std::clamp(s.cam.pitch + d.y * .005, -1.55, 1.55);
-                if (!ImGui::IsMouseDown(0) && !ImGui::IsMouseDown(1)) {
+                if ((held >= 0 || !ImGui::IsMouseDown(0)) && !ImGui::IsMouseDown(1)) {
                     drag = false;
-                    if (glm::distance(press, dvec2(io.MousePos.x, io.MousePos.y)) < 4)
-                        s.click(v, vec2(io.MousePos.x, io.MousePos.y) * ren.renderScale);
+                    if (glm::distance(press, dvec2(io.MousePos.x, io.MousePos.y)) < 4) s.click(v, mouse);
                 }
             }
+            if (held >= 0 && ImGui::IsMouseDown(0))
+                s.pull(v, mouse);
+            else if (held >= 0) {
+                held = -1;
+                s.release(v, mouse);
+            }
+            s.hover(v, mouse, !io.WantCaptureMouse && !drag);
             if (!io.WantTextInput) {
                 if (ImGui::IsKeyPressed(ImGuiKey_Space)) s.playing = !s.playing;
                 if (ImGui::IsKeyPressed(ImGuiKey_H)) ui = !ui;
@@ -410,6 +433,7 @@ int main(int argc, char **argv) {
                 if (ImGui::IsKeyPressed(ImGuiKey_L)) app.ov.labels = !app.ov.labels;
                 if (ImGui::IsKeyPressed(ImGuiKey_T) && s.hasPlates()) app.ov.plates = !app.ov.plates;
                 if (ImGui::IsKeyPressed(ImGuiKey_F1)) help = !help;
+                s.keys();
                 if (ImGui::IsKeyPressed(ImGuiKey_F5)) Shader::reloadAll();
                 if (ImGui::IsKeyPressed(ImGuiKey_Period)) s.rate = std::min(s.rateMax(), s.rate * 2);
                 if (ImGui::IsKeyPressed(ImGuiKey_Comma)) s.rate = std::max(s.rateMin(), s.rate / 2);
@@ -550,6 +574,10 @@ int main(int argc, char **argv) {
                         " F11: full screen     F5: load the shaders again\n\nTime slider: drag it to go to "
                         "any time. If the time is not calculated yet,\nthe program calculates all steps up "
                         "to it.");
+                    if (*s.keyHelp()) {
+                        ImGui::Separator();
+                        ImGui::TextUnformatted(s.keyHelp());
+                    }
                     ImGui::End();
                 }
             }

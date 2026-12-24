@@ -162,6 +162,9 @@ public:
 
     void flush();         // draws the four lists above and makes them empty
     void blend(int mode); // 0 off, 1 alpha (premultiplied), 2 additive
+    // Copies the picture as it is now. A shader cannot read the picture that it writes. Thus effects that
+    // change the picture, for example the bent light near a black hole, read the copy.
+    void copyPicture();
     float exposure = 1, bloom = .08f, ao = 0, aoRadius = 1, vignette = .25f;
     // Contrast 1 = the normal film curve. Higher values make dark areas darker and bright areas brighter.
     float contrast = 1, saturation = 1;
@@ -170,6 +173,7 @@ public:
     float renderScale = 1;
     int w = 0, h = 0;
     GLuint sceneTex = 0, depthTex = 0;
+    GLuint copyTex = 0, copyDepth = 0; // see copyPicture()
 
 private:
     GLuint fbo = 0, ldrFbo = 0, ldrTex = 0, aoFbo = 0, aoTex = 0, ubo = 0, empty = 0;

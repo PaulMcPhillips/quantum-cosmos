@@ -13,6 +13,7 @@ static double elapsed(std::chrono::steady_clock::time_point start) {
 
 // ------------------------------------------------------------------ 1. Objects
 
+// The list of the objects in the menu "Launch": name, type, composition, and the limits of the mass.
 const std::vector<LaunchType> &launchTypes() {
     constexpr double moon = 7.342e22;
     constexpr Layers gas{0, 0, 0, 1}, giant{.02, .04, .02, .92};
@@ -160,6 +161,7 @@ bool Timeline::run(double until, double seconds) {
         if (sim.s.t >= until) break;
         sim.step(1e300); // always the longest possible step, thus a second calculation gives the same steps
         if (waits && sim.s.t > actions[done].time) stopAt(actions[done].time);
+        if (onStep) onStep(sim);
         if (frames.due(sim.s.t)) frames.add(sim.s.t, {sim.s, sim.opt, done});
         if (elapsed(start) > seconds) break;
     }
@@ -181,25 +183,38 @@ bool Timeline::seek(double t, double seconds) {
 }
 
 void Timeline::act(const std::string &name, std::function<void(Sandbox &)> run, bool launch) {
+    insert({now, name, std::move(run), false, launch, false});
+}
+
+void Timeline::automatic(const std::string &name, std::function<void(Sandbox &)> run) {
+    insert({now, name, std::move(run), false, false, true});
+}
+
+// Does an action at the time `now` and adds it to the list.
+void Timeline::insert(Action a) {
     // The future changes now. Later actions of the player are not correct any more.
     for (size_t i = actions.size(); i-- > done;)
         if (!actions[i].planned) actions.erase(actions.begin() + i);
+    if (onChange) onChange(now);
     stopAt(now);
     frames.removeIf([&](double t, const Frame &f) { return t > now || f.done > done; });
-    actions.insert(actions.begin() + done, {now, name, std::move(run), false, launch});
+    actions.insert(actions.begin() + done, std::move(a));
     actions[done++].run(sim);
     sim.load(sim.s);
 }
 
 bool Timeline::undo() {
     size_t i = actions.size();
-    while (i > 0 && actions[i - 1].planned) --i;
+    while (i > 0 && (actions[i - 1].planned || actions[i - 1].automatic)) --i;
     if (i == 0) return false;
     double t = actions[--i].time, at = 0;
-    actions.erase(actions.begin() + i);
+    // Later automatic actions were a result of this action, thus they go too.
+    for (size_t j = actions.size(); j-- > i;)
+        if (!actions[j].planned) actions.erase(actions.begin() + j);
     frames.removeIf([&](double, const Frame &f) { return f.done > i; });
     const Frame *f = frames.find(t, at);
     if (!f) return false;
+    if (onChange) onChange(t);
     sim.opt = f->opt;
     sim.load(f->state);
     done = f->done;
@@ -207,15 +222,21 @@ bool Timeline::undo() {
     return true;
 }
 
+// How many objects the player launched up to the present time. The missions count them for the stars.
 int Timeline::launches() const {
     int n = 0;
     for (size_t i = 0; i < done; ++i) n += actions[i].launch;
     return n;
 }
 
+bool Timeline::canUndo() const {
+    return std::any_of(actions.begin(), actions.end(),
+                       [](const Action &a) { return !a.planned && !a.automatic; });
+}
+
 int Timeline::laterActions() const {
     int n = 0;
-    for (size_t i = done; i < actions.size(); ++i) n += !actions[i].planned;
+    for (size_t i = done; i < actions.size(); ++i) n += !actions[i].planned && !actions[i].automatic;
     return n;
 }
 

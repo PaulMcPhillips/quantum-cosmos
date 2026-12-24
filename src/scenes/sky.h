@@ -21,6 +21,8 @@ public:
     // `still`: the camera does not move through the galaxy, thus the stored sky is correct.
     void draw(Renderer &r, const Look &look, float brightness, bool still);
 
+    GLuint cube() const { return now.tex; } // the stored sky, for shaders that bend the light
+
 private:
     struct Cube { // one complete sky
         GLuint tex = 0;

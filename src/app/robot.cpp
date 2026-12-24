@@ -29,8 +29,10 @@ void ImGuiTestEngineHook_ItemInfo(ImGuiContext *, ImGuiID id, const char *label,
     if (label) itemNames[label] = id;
 }
 
+// The library can write messages here. The robot does not need them.
 void ImGuiTestEngineHook_Log(ImGuiContext *, const char *, ...) {}
 
+// The library asks for the name of an item, only for its own debug windows. The robot has no answer.
 const char *ImGuiTestEngine_FindItemDebugLabel(ImGuiContext *, ImGuiID) { return nullptr; }
 
 namespace qc {
@@ -83,6 +85,7 @@ void Robot::load(const std::string &source) {
     ui::record = &rows;
 }
 
+// Counts and prints an error. The robot then continues with the next step.
 void Robot::fail(const Step &s, const char *why) {
     ++errors;
     printf("Robot: \"%s %s\": %s\n", s.verb.c_str(), s.text.c_str(), why);
@@ -100,6 +103,11 @@ static const Seen *findItem(const std::string &name) {
     if (auto *panel = ImGui::FindWindowByName("panel"))
         for (auto &n : {name, "##" + name})
             if (auto b = boxes.find(panel->GetID(n.c_str())); b != boxes.end() && visible(b->second))
+                return &b->second;
+    // On a page of a tab bar, the hash starts with the number of the tab.
+    for (auto &[label, id] : itemNames)
+        for (auto &n : {name, "##" + name})
+            if (auto b = boxes.find(ImHashStr(n.c_str(), 0, id)); b != boxes.end() && visible(b->second))
                 return &b->second;
     for (auto &[label, id] : itemNames) {
         auto b = boxes.find(id);
@@ -178,16 +186,25 @@ bool Robot::act(Step &s, bool busy) {
         io.AddMouseWheelEvent(0, float(s.x));
         return true;
     }
+    if (s.verb == "hold" || s.verb == "free") {
+        io.AddKeyEvent(s.text == "Ctrl" ? ImGuiMod_Ctrl : ImGuiMod_Shift, s.verb == "hold");
+        return true;
+    }
     if (s.verb == "key") {
-        if (now == 0)
+        // "Ctrl+Z": press Ctrl first, then the other key
+        const bool ctrl = s.text.rfind("Ctrl+", 0) == 0;
+        const std::string name = ctrl ? s.text.substr(5) : s.text;
+        if (now == 0 && ctrl) io.AddKeyEvent(ImGuiMod_Ctrl, true);
+        if (now == 1)
             for (int k = ImGuiKey_NamedKey_BEGIN; k < ImGuiKey_NamedKey_END; ++k)
-                if (s.text == ImGui::GetKeyName(ImGuiKey(k))) {
+                if (name == ImGui::GetKeyName(ImGuiKey(k))) {
                     io.AddKeyEvent(ImGuiKey(k), true);
                     io.AddKeyEvent(ImGuiKey(k), false);
                     return false;
                 }
-        if (now == 0) fail(s, "this key does not exist");
-        return now >= 2;
+        if (now == 1) fail(s, "this key does not exist");
+        if (now == 3 && ctrl) io.AddKeyEvent(ImGuiMod_Ctrl, false);
+        return now >= 4;
     }
     if (s.verb == "wait") return now >= int(s.x);
     if (s.verb == "ready") {

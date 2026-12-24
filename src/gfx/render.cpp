@@ -38,6 +38,7 @@ static std::vector<Shader *> &allShaders() {
 
 static int shaderErrors = 0;
 
+// How many shaders did not compile since the start. The tests need zero.
 int Shader::errorCount() { return shaderErrors; }
 
 static std::string
@@ -330,8 +331,9 @@ static GLuint makeTex(int w, int h, GLenum f, GLuint fbo, GLenum at) {
 // The scene uses 16-bit floats, because the Sun is thousands of times brighter than a planet at night.
 void Renderer::resize(int nw, int nh) {
     if (nw == w && nh == h) return;
-    for (GLuint t : {sceneTex, depthTex, ldrTex, aoTex})
+    for (GLuint t : {sceneTex, depthTex, ldrTex, aoTex, copyTex, copyDepth})
         if (t) glDeleteTextures(1, &t);
+    copyTex = copyDepth = 0;
     for (GLuint f : {fbo, ldrFbo, aoFbo})
         if (f) glDeleteFramebuffers(1, &f);
     for (auto &m : mips) {
@@ -387,6 +389,24 @@ void Renderer::blend(int m) {
     }
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE, m == 1 ? GL_ONE_MINUS_SRC_ALPHA : GL_ONE);
+}
+
+void Renderer::copyPicture() {
+    if (!copyTex) { // only a few scenes need the copy, thus the first call makes the textures
+        glCreateTextures(GL_TEXTURE_2D, 1, &copyTex);
+        glTextureStorage2D(copyTex, 1, GL_RGBA16F, w, h);
+        glCreateTextures(GL_TEXTURE_2D, 1, &copyDepth);
+        glTextureStorage2D(copyDepth, 1, GL_DEPTH_COMPONENT32F, w, h);
+        for (GLuint t : {copyTex, copyDepth}) {
+            GLint f = t == copyTex ? GL_LINEAR : GL_NEAREST; // a mean value of two depths has no meaning
+            glTextureParameteri(t, GL_TEXTURE_MIN_FILTER, f);
+            glTextureParameteri(t, GL_TEXTURE_MAG_FILTER, f);
+            glTextureParameteri(t, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTextureParameteri(t, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        }
+    }
+    glCopyImageSubData(sceneTex, GL_TEXTURE_2D, 0, 0, 0, 0, copyTex, GL_TEXTURE_2D, 0, 0, 0, 0, w, h, 1);
+    glCopyImageSubData(depthTex, GL_TEXTURE_2D, 0, 0, 0, 0, copyDepth, GL_TEXTURE_2D, 0, 0, 0, 0, w, h, 1);
 }
 
 // Draws one large triangle that covers the screen. The vertex shader makes its corners.

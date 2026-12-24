@@ -6,8 +6,10 @@
 
 namespace qc {
 namespace {
+// White dwarfs, neutron stars and black holes. Their matter is much denser than normal matter.
 bool isCompact(const Thing &t) { return t.kind >= Kind::WhiteDwarf; }
 
+// Objects of hot gas. They follow the collision laws of stars, not the laws of planets.
 bool isStar(const Thing &t) { return t.kind == Kind::Star || t.kind == Kind::BrownDwarf; }
 
 // A unit vector that is at 90 degrees to `a`.
@@ -580,11 +582,13 @@ void Sandbox::breakApart(int i, int host) {
         p.v += t.v;
     }
     s.pieceSpin += t.spin - L;
+    if (!t.minor) s.clouds.push_back({t.id, h.id, s.pieces[first].id, s.pieces.back().id, t.name});
+    if (s.clouds.size() > 20) s.clouds.erase(s.clouds.begin());
     quiet = t.minor;
     double d = glm::distance(t.r, h.r);
     Event *e = tell(Event::Tides, h.id, t.r - h.r, 0, t.radius,
-                    "%s breaks apart %.4g km from %s. The tides are stronger than its own gravity",
-                    t.name.c_str(), d, h.name.c_str());
+                    "%s breaks apart %s from %s. The tides are stronger than its own gravity", t.name.c_str(),
+                    distanceText(d).c_str(), h.name.c_str());
     if (e) e->span = std::sqrt(d * d * d / (kmG * opt.gravity * h.mass));
     quiet = 0;
     s.things.erase(s.things.begin() + i);
@@ -869,6 +873,7 @@ void Sandbox::promote(size_t i, const char *name) {
     t.v = p.v;
     t.heat = p.heat;
     t.minor = true;
+    t.born = s.t;
     s.things.push_back(t);
     p.mass = -1;
 }
@@ -967,7 +972,9 @@ void Sandbox::finishDiscs() {
 }
 
 // A moonlet becomes a moon when it has collected most of the debris outside of the Roche limit. Inside of the
-// limit, the rest falls onto the planet later. Sometimes two moons grow at the same time.
+// limit, the rest falls onto the planet later. Sometimes two moons grow at the same time. Sometimes smaller
+// bodies stay on stable orbits next to the moonlet. After some weeks, the moonlet thus needs only more mass
+// than all of them together.
 void Sandbox::nameMoons() {
     for (auto &t : s.things) {
         if (!t.minor || t.kind != Kind::Planet || t.name.rfind("Moonlet", 0) != 0) continue;
@@ -982,7 +989,9 @@ void Sandbox::nameMoons() {
             if (d < 30 * planet.radius) all += p.mass;
             if (d < 30 * planet.radius && d > roche) outside += p.mass;
         }
-        if (t.mass < 2.5 * outside || t.mass < .1 * all) continue;
+        double turn = 2 * k::pi * std::sqrt(roche * roche * roche / (kmG * opt.gravity * planet.mass));
+        double need = s.t - t.born > 60 * turn ? 1 : 2.5; // 60 turns at the Roche limit of the Earth: 17 days
+        if (t.mass < need * outside || t.mass < .1 * all) continue;
         t.minor = false;
         t.name = number > 1 ? "New moon " + std::to_string(number) + " of " + planet.name
                             : "New moon of " + planet.name;

@@ -99,6 +99,13 @@ struct Blast { // the gas of an exploded star: a sphere that grows with constant
     double radius(double t) const { return size + speed * std::max(0., t - time); }
 };
 
+struct Cloud { // the debris of one object that the tides broke apart. It keeps the number of the old object.
+    uint32_t id = 0;
+    uint32_t host = 0;            // the object with the strong tides
+    uint32_t first = 0, last = 0; // numbers of the pieces
+    std::string name;             // name of the old object
+};
+
 struct Event { // one line for the log, and the data for a flash in the picture
 
     enum Type { Info, Launch, Hit, Merge, Shatter, Tides, Swallow, Nova, Waves, Moon };
@@ -120,6 +127,7 @@ public:
         std::vector<Piece> pieces;
         std::vector<Touch> touches;
         std::vector<Blast> blasts;
+        std::vector<Cloud> clouds;
         std::vector<Event> events;
         uint32_t next = 1; // number for the next new object
         uint64_t dice = 1; // state of the random numbers
@@ -160,6 +168,7 @@ public:
     // belong to the lists in `before`.
     void between(size_t thing, double t, dvec3 &r, dvec3 &v) const;
     dvec3 pieceBetween(size_t piece, double t) const;
+    bool pieceGone(size_t piece, double t) const; // it hit a thing before this time
 
     Thing *find(uint32_t id);
     const Thing *find(uint32_t id) const;
@@ -236,6 +245,14 @@ private:
     std::vector<double> gm;     // G * mass of each thing
     std::vector<int> pairTouch; // number of the contact + 1 for each pair of things
     std::vector<Curve> path;    // the paths during the last step
+
+    struct Knot { // state of a piece of debris during the last step
+        double t; // time after the start of the step in s
+        dvec3 r, v;
+    };
+
+    std::vector<Knot> knots;      // for all pieces that needed more than one small step in drift()
+    std::vector<uint32_t> knotAt; // the first knot of each piece. The next number is the end of its list
     std::vector<dvec3> pieceR, pieceV, pull;
     std::vector<int> hitBy; // thing that each piece hit in this step, or -1
     std::vector<Disc> discs;
@@ -256,5 +273,6 @@ dmat3 orientation(const Thing &t);             // from the axes of the turning o
 double rocheLimit(const Thing &t, double hostMass); // km. Nearer to the host, tides break the thing apart.
 // Inner and outer edge of the habitable zone in km. Kopparapu and others (2014).
 void habitableZone(const Thing &star, double &inner, double &outer);
+std::string distanceText(double km);       // with a unit that makes the number easy to read
 inline constexpr double kmG = 6.67430e-20; // gravitational constant in km^3 / (kg s^2)
 } // namespace qc

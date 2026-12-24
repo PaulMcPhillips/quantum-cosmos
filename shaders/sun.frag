@@ -5,7 +5,7 @@ out vec4 o;
 uniform vec3 uCentre;
 uniform mat3 uRot;
 uniform float uTemp, uUnit, uOuter, uPower, uSeed;
-uniform int uHasTex;
+uniform int uHasTex, uPart; // part 0: the corona, part 1: the star itself
 layout(binding = 0) uniform sampler2D uTex;
 
 void main() {
@@ -17,8 +17,10 @@ void main() {
     float a = 0., t = b;
     float T = uRes.w * .03;
     vec3 side = q / max(r, 1e-4);
+    bool disc = h > 0. && b > 0.;
+    if (disc != (uPart == 1)) discard;
     float ang = fbm(side * 2.5 + vec3(0, 0, T) + uSeed, 4), ray = pow(fbm(side * 9. + T * .6 + uSeed, 4), 2.);
-    if (h > 0. && b > 0.) {
+    if (disc) {
         t = b - sqrt(h);
         vec3 n = d * t - uCentre, p = transpose(uRot) * n;
         float mu = max(dot(n, -d), 0.); // limb darkening, solar values for red, green, blue

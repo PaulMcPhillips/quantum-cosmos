@@ -36,6 +36,7 @@ enum SceneId {
     SceneUniverse,
     SceneBlackHole,
     SceneMerger,
+    SceneBuild,
     SceneCount
 };
 
@@ -52,6 +53,7 @@ struct App {
     ImFont *bold = nullptr;
     bool freeze = false;
     std::string focus;
+    std::string saves; // folder for the systems and the results of the player
     ImVec2 viewMin{}, viewMax{};
     mutable std::vector<ImVec4> labelBoxes; // screen areas that already have a label in this frame
 
@@ -116,6 +118,21 @@ public:
     virtual vec3 background() const { return {.006f, .008f, .014f}; }
 
     virtual void click(const View &, vec2) {}
+
+    // The mouse as a tool of the scene. If press() returns true for the left button, the camera does not
+    // turn. The scene then gets pull() for each picture until the player releases the button. All positions
+    // are in pixels of the picture.
+    virtual bool press(const View &, vec2) { return false; }
+
+    virtual void pull(const View &, vec2) {}
+
+    virtual void release(const View &, vec2) {}
+
+    virtual void hover(const View &, vec2, bool /*inside*/) {} // false: the mouse is on a menu
+
+    virtual void keys() {} // more keys for this scene
+
+    virtual const char *keyHelp() const { return ""; }
 
     virtual int zoomIn() const { return -1; }
 
@@ -276,5 +293,6 @@ ScenePtr makeFormation(App &);
 ScenePtr makeUniverse(App &);
 ScenePtr makeBlackHole(App &);
 ScenePtr makeMerger(App &);
+ScenePtr makeBuild(App &);
 std::string number(double v, int digits = 3); // 1.23 x 10^4 style for large and small numbers
 } // namespace qc

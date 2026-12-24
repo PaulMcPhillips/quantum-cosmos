@@ -17,6 +17,22 @@ void orbitLine(App &a, const View &v, dvec3 centre, double mu, dvec3 r, dvec3 ve
 void circleLine(App &a, const View &v, dvec3 centre, double radius, vec4 colour, dvec3 x = {1, 0, 0},
                 dvec3 y = {0, 1, 0}, float width = 1.7f);
 
+// The coma, the dust tail and the ion tail of a comet.
+//   star, r, vel:  place of the star in km; the comet relative to it in au and au/day
+//   mu, push:      G * mass of the star (au^3/day^2); light of the star / its mass (Sun = 1)
+//   active:        how strong the ice becomes gas, 0 to 30. `id` selects the random numbers
+void cometTail(App &a, const View &v, dvec3 star, dvec3 r, dvec3 vel, double mu, double push, double active,
+               int id);
+
+// A net that goes down where gravity is strong. It shows the potential of all bodies in the plane z =
+// centre.z. `half` = half the width of the net. Units: km, km^3/s^2.
+struct Weight {
+    dvec3 r;
+    double gm, radius;
+};
+
+void gravityNet(App &a, const View &v, dvec3 centre, double half, const std::vector<Weight> &bodies);
+
 // The camera adapts to the light, as a real camera or an eye does. Next to a sunlit planet the exposure is
 // short, thus the faint stars and the Milky Way almost disappear and space is black. A dark body, for example
 // the Moon, needs a longer exposure than white Enceladus.

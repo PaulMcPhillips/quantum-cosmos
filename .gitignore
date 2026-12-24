@@ -6,3 +6,4 @@ assets/textures/*
 data/raw/
 __pycache__/
 imgui.ini
+saves/

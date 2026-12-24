@@ -122,6 +122,13 @@ void PlanetPainter::draw(Renderer &r, const PlanetLook &p) {
     s.set("uFill", p.fill);
     s.set("uKind", p.kind);
     s.set("uHeat", p.heat);
+    s.set("uSunColour", p.sunColour);
+    s.set("uWorld", vec3(p.seaLevel, p.iceFrom, p.plants));
+    s.set("uScars", p.scars);
+    if (p.scars) {
+        s.set("uScar", p.scar, p.scars);
+        s.set("uScarNow", p.scarNow, p.scars);
+    }
     s.set("uHaze", p.haze);
     s.set("uShineDir", p.shineDir);
     s.set("uShine", p.shine);

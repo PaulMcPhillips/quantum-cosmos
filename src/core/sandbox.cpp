@@ -197,8 +197,11 @@ double feedTime(const Thing &t) { return 1000 * std::sqrt(std::pow(3 * t.radius,
 
 // ------------------------------------------------------------------ Simple functions of the sandbox
 
+// A number from 0 to 1. The counter "dice" belongs to the saved state, thus a replay gives the same numbers.
 double Sandbox::random() { return double(hash64(s.dice++) >> 11) * 0x1.0p-53; }
 
+// A unit vector. All directions have the same probability, because equal steps of z give equal areas on a
+// sphere.
 dvec3 Sandbox::randomDirection() {
     double z = random() * 2 - 1, a = random() * 2 * k::pi, q = std::sqrt(1 - z * z);
     return {q * std::cos(a), q * std::sin(a), z};
@@ -229,6 +232,8 @@ void Sandbox::changed() {
     path.clear();
     pieceR.clear();
     pieceV.clear();
+    knots.clear();
+    knotAt.clear();
     discsReady = false;
 }
 
@@ -299,6 +304,24 @@ bool Sandbox::remove(uint32_t id) {
     return s.things.size() < n;
 }
 
+std::string distanceText(double km) {
+    double a = std::abs(km);
+    char b[64];
+    if (a >= .05 * k::au_km)
+        snprintf(b, sizeof b, a < 10 * k::au_km ? "%.3g au" : "%.4g au", km / k::au_km);
+    else if (a >= 1e6)
+        snprintf(b, sizeof b, "%.3g million km", km / 1e6);
+    else if (a >= 1e4)
+        snprintf(b, sizeof b, "%.0f thousand km", km / 1e3);
+    else if (a >= 10)
+        snprintf(b, sizeof b, "%.0f km", km);
+    else if (a >= .1)
+        snprintf(b, sizeof b, "%.2f km", km);
+    else
+        snprintf(b, sizeof b, "%.3g m", km * 1000);
+    return b;
+}
+
 // Adds a line to the log. Only the last 60 lines stay. The result is the new entry, or null if the log is
 // quiet now.
 Event *Sandbox::tell(Event::Type type, uint32_t id, dvec3 at, double energy, double size, const char *text,
@@ -314,6 +337,7 @@ Event *Sandbox::tell(Event::Type type, uint32_t id, dvec3 at, double energy, dou
     return &s.events.back();
 }
 
+// Mass of all objects, debris pieces and explosion clouds in kg.
 double Sandbox::totalMass() const {
     double m = 0;
     for (auto &t : s.things) m += t.mass;
@@ -322,6 +346,8 @@ double Sandbox::totalMass() const {
     return m;
 }
 
+// Momentum of everything, with the part that left the calculation (for example in gravitational waves). The
+// laws of physics keep this sum constant. The tests use it to find errors.
 dvec3 Sandbox::momentum() const {
     dvec3 p = s.lostMomentum;
     for (auto &t : s.things) p += t.mass * t.v;
@@ -841,6 +867,8 @@ void Sandbox::discGravity() {
 void Sandbox::drift(double H) {
     size_t n = s.pieces.size(), N = s.things.size();
     hitBy.assign(n, -1);
+    knots.clear();
+    knotAt.assign(n + 1, 0);
     if (!n) return;
     // A symplectic method of order 4 with four forces for each step ("PEFRL", Omelyan and others 2002): it
     // moves and accelerates in turn. The energy of an orbit then stays constant also after thousands of
@@ -867,6 +895,7 @@ void Sandbox::drift(double H) {
     // Thus the result does not depend on the number of threads.
     int groups = int(n + 63) / 64;
     std::vector<dvec3> kick(groups * N, dvec3(0)), shift(groups * N, dvec3(0));
+    std::vector<std::vector<Knot>> saved(groups); // small steps of fast pieces, see pieceBetween()
     double g = kmG * opt.gravity;
     parallelFor(
         groups,
@@ -876,6 +905,10 @@ void Sandbox::drift(double H) {
                 for (size_t i = q * size_t(64); i < std::min(n, (q + 1) * size_t(64)); ++i) {
                     auto &p = s.pieces[i];
                     if (p.calm) continue; // see driftCalm()
+                    auto &list = saved[q];
+                    const size_t first = list.size();
+                    int made = 0, every = 1; // number of small steps, one knot for this number of steps
+                    list.push_back({0, p.r, p.v});
                     double t = 0;
                     while (t < H && hitBy[i] < 0) {
                         // The strongest attraction decides the length of the small step: 0.2 radians of an
@@ -928,11 +961,23 @@ void Sandbox::drift(double H) {
                             p.v += push[k] * h * a;
                         }
                         t += h;
-                        if (count <= 1) break;
+                        bool end = count <= 1 || hitBy[i] >= 0;
+                        if (++made % every == 0 || end) list.push_back({hitBy[i] >= 0 ? at : t, p.r, p.v});
+                        if (list.size() - first == 65) { // too long: keep each second knot
+                            for (size_t k = 1; k <= 32; ++k) list[first + k] = list[first + 2 * k];
+                            list.resize(first + 33);
+                            every *= 2;
+                        }
+                        if (end) break;
                     }
+                    // For one small step without a hit, the start and the end of the step are sufficient.
+                    if (made < 2 && hitBy[i] < 0) list.resize(first);
+                    knotAt[i + 1] = uint32_t(list.size() - first);
                 }
         },
         1);
+    for (auto &list : saved) knots.insert(knots.end(), list.begin(), list.end());
+    for (size_t i = 0; i < n; ++i) knotAt[i + 1] += knotAt[i];
     for (int q = 0; q < groups; ++q)
         for (size_t j = 0; j < N; ++j)
             if (gm[j] > 0) { // gm includes the calm debris that moves together with the thing
@@ -1125,7 +1170,15 @@ void Sandbox::between(size_t i, double t, dvec3 &r, dvec3 &v) const {
     v = path[i].slope(x) / H;
 }
 
-// The same for a piece of debris: a polynomial of degree 3 (Hermite).
+// A polynomial of degree 3 that has the correct place and velocity at both ends (Hermite). x goes from 0
+// to 1.
+static dvec3 cubic(double H, double x, const dvec3 &r0, const dvec3 &v0, const dvec3 &r1, const dvec3 &v1) {
+    double y = 1 - x;
+    return y * y * (1 + 2 * x) * r0 + x * x * (3 - 2 * x) * r1 + x * y * H * (y * v0 - x * v1);
+}
+
+// The same for a piece of debris. A fast piece can move through a large part of its orbit in one step. For
+// such a piece, the program saved the small steps ("knots"), and the curve goes through all of them.
 dvec3 Sandbox::pieceBetween(size_t i, double t) const {
     auto &p = before.pieces[i];
     double H = s.t - before.t;
@@ -1139,8 +1192,19 @@ dvec3 Sandbox::pieceBetween(size_t i, double t) const {
                 propagate(kmG * opt.gravity * o.mass, p.r - o.r, p.v - o.v, t - before.t, x, u);
                 return r + x;
             }
-    double x = std::clamp((t - before.t) / H, 0., 1.), y = 1 - x;
-    return y * y * (1 + 2 * x) * p.r + x * x * (3 - 2 * x) * pieceR[i] +
-           x * y * H * (y * p.v - x * pieceV[i]);
+    double u = t - before.t;
+    if (i + 1 < knotAt.size() && knotAt[i + 1] > knotAt[i] + 1) {
+        const Knot *a = knots.data() + knotAt[i], *b = knots.data() + knotAt[i + 1];
+        const Knot *k = std::upper_bound(a, b, u, [](double x, const Knot &q) { return x < q.t; });
+        k = std::clamp(k, a + 1, b - 1); // the curve goes from the knot before k to k
+        double h = k->t - k[-1].t;
+        return h > 0 ? cubic(h, std::clamp((u - k[-1].t) / h, 0., 1.), k[-1].r, k[-1].v, k->r, k->v) : k->r;
+    }
+    return cubic(H, std::clamp(u / H, 0., 1.), p.r, p.v, pieceR[i], pieceV[i]);
+}
+
+bool Sandbox::pieceGone(size_t i, double t) const {
+    if (i >= pieceR.size() || i >= hitBy.size() || i + 1 >= knotAt.size() || hitBy[i] < 0) return false;
+    return knotAt[i + 1] > knotAt[i] && t - before.t > knots[knotAt[i + 1] - 1].t;
 }
 } // namespace qc

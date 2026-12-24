@@ -843,8 +843,8 @@ public:
         }
     }
 
-    void comet(const View &v, int id) { // Dust: each grain leaves the comet and follows its own orbit, with
-                                        // less gravity because light pushes it (Finson & Probstein, 1968)
+    // A comet: the nucleus, its name and its tails.
+    void comet(const View &v, int id) {
         auto &c = comets[id];
         dvec3 vel, h = smallBodyPosition(c, jd, &vel);
         double r = glm::length(h);
@@ -852,53 +852,12 @@ public:
         if (r > 14 && !foc) return;
         dvec3 p = R[0] + h * k::au_km;
         auto &rd = app.r;
-        double d = glm::distance(p, v.eye);
         if (foc || r < 12) tag(v, p, c.name, IM_COL32(150, 235, 225, 230));
         rd.points.push_back({v.rel(p), 6, {.5f, 1, .9f, 1.2f}});
         if (foc) rd.spheres.push_back({v.rel(p), 5.5f, {.09f, .08f, .075f, 1}});
-        double act = std::clamp(std::pow(3.2 / r, 2.5), 0., 30.);
-        if (act < .3 || d > 40 * k::au_km) return;
-        float I = float(std::min(1.4, act * .09));
-        const int N = 1500;
-        std::vector<PointInstance> g(N);
-        const double mu = 2.9591220828559093e-4;
-        float comaPx = std::clamp(v.pixels(1.2e5, d), 4.f, 600.f);
-        rd.points.push_back({v.rel(p), comaPx, vec4(.35f, .75f, .6f, 1) * I * .5f});
-        parallelFor(
-            N,
-            [&](int a, int b) {
-                for (int i = a; i < b; ++i) {
-                    Rng q{uint64_t(id * 100003 + i) * 2654435761ull};
-                    double beta = .02 * std::pow(60., q.uniform()),
-                           age = 75 * std::pow(q.uniform(), 1.4) * std::min(1., r);
-                    dvec3 rv, rr = smallBodyPosition(c, jd - age, &rv);
-                    rv += q.direction() * (.35 / 1731.46);
-                    dvec3 g1, g2;
-                    if (beta < .98)
-                        propagate(mu * (1 - beta), rr, rv, age, g1, g2);
-                    else
-                        g1 = rr + rv * age;
-                    dvec3 w = R[0] + g1 * k::au_km;
-                    double dd = glm::distance(w, v.eye);
-                    float s = std::clamp(v.pixels(9e5 + glm::distance(w, p) * .07, dd), 2.5f, 90.f);
-                    g[i] = {v.rel(w), s,
-                            vec4(1, .86f, .62f, 1) *
-                                (I * .075f * float(1.3 - age / 75) * std::min(1.f, 700 / (s * s) + .12f))};
-                }
-            },
-            64);
-        rd.points.insert(rd.points.end(), g.begin(), g.end());
-        dvec3 out = glm::normalize(h), wind = out * 400. - vel * (k::au_km / 86400);
-        for (int i = 0; i < 260; ++i) {
-            Rng q{uint64_t(id * 77 + i) + 5};
-            double age = std::pow(i / 260., 1.3) * 86400 * 1.6;
-            dvec3 w = p + wind * age + q.direction() * (age * 7. * q.uniform() + 3000);
-            float s = std::clamp(v.pixels(3e5 + age * 6, glm::distance(w, v.eye)), 2.f, 60.f);
-            rd.points.push_back({v.rel(w), s,
-                                 vec4(.3f, .55f, 1, 1) *
-                                     (I * .16f * float(1 - i / 260.) * std::min(1.f, 500 / (s * s) + .15f))});
-        }
-    } // ion tail: the solar wind takes it straight away from the Sun
+        const double sun = 2.9591220828559093e-4; // G * mass of the Sun in au^3 / day^2
+        cometTail(app, v, R[0], h, vel, sun, 1, std::clamp(std::pow(3.2 / r, 2.5), 0., 30.), id);
+    }
 
     // The orbits of planets, moons and comets.
     void paths(const View &v) {
@@ -971,51 +930,13 @@ public:
         double rad = bodies[fp].radius;
         bool wide = cam.dist > .1 * k::au_km;
         if (app.ov.gravity) {
-            const int N = 84;
-            double S = cam.dist * 1.25;
             dvec3 c = wide && focus.kind == KBody && fp != 0 && cam.dist > 3 * k::au_km ? R[0] : cam.target;
-            std::vector<double> h((N + 1) * (N + 1));
-            auto at = [&](int i, int j) {
-                return c + dvec3((i / double(N) * 2 - 1) * S, (j / double(N) * 2 - 1) * S, 0);
-            };
-            parallelFor(
-                N + 1,
-                [&](int a, int e) {
-                    for (int j = a; j < e; ++j)
-                        for (int i = 0; i <= N; ++i) {
-                            dvec3 p = at(i, j);
-                            double q = 0;
-                            for (size_t n = 0; n < bodies.size(); ++n) {
-                                dvec3 d = R[n] - p;
-                                q += bodies[n].gm /
-                                     std::sqrt(d.x * d.x + d.y * d.y +
-                                               std::pow(std::max(bodies[n].radius, S * .012), 2));
-                            }
-                            for (size_t n = 0; n < moons.size(); ++n)
-                                if (moons[n].gm > 50) {
-                                    dvec3 d = bodyPos(bodyIndex(moons[n].parent)) + moonPos[n] - p;
-                                    q += moons[n].gm /
-                                         std::sqrt(d.x * d.x + d.y * d.y + std::pow(S * .012, 2));
-                                }
-                            h[j * (N + 1) + i] = q;
-                        }
-                },
-                4);
-            double mn = 1e300, mx = -1e300;
-            for (double q : h) mn = std::min(mn, q), mx = std::max(mx, q);
-            auto pt = [&](int i, int j) {
-                double q = (h[j * (N + 1) + i] - mn) / std::max(mx - mn, 1e-30);
-                return std::pair{v.rel(at(i, j) - dvec3(0, 0, S * (.04 + .34 * std::pow(q, .42)))),
-                                 float(std::pow(q, .3))};
-            };
-            for (int j = 0; j <= N; ++j)
-                for (int i = 0; i <= N; ++i) {
-                    auto [p, q] = pt(i, j);
-                    float edge = 1 - std::max(std::abs(i * 2.f / N - 1), std::abs(j * 2.f / N - 1));
-                    vec4 col(heat(q * .9f), .12f + .4f * std::min(edge * 4, 1.f));
-                    if (i < N) r.line(p, pt(i + 1, j).first, col, col, 1.1f);
-                    if (j < N) r.line(p, pt(i, j + 1).first, col, col, 1.1f);
-                }
+            std::vector<Weight> all;
+            for (size_t n = 0; n < bodies.size(); ++n) all.push_back({R[n], bodies[n].gm, bodies[n].radius});
+            for (size_t n = 0; n < moons.size(); ++n)
+                if (moons[n].gm > 50)
+                    all.push_back({bodyPos(bodyIndex(moons[n].parent)) + moonPos[n], moons[n].gm, 0});
+            gravityNet(app, v, c, cam.dist * 1.25, all);
             if (fp > 0) {
                 dvec3 d = R[fp] - R[0];
                 double D = glm::length(d), hill = D * std::cbrt(bodies[fp].gm / (3 * bodies[0].gm));
@@ -1453,5 +1374,6 @@ public:
     }
 };
 
+// Makes the scene "Universe".
 ScenePtr makeUniverse(App &a) { return std::make_unique<UniverseScene>(a); }
 } // namespace qc

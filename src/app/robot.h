@@ -7,7 +7,8 @@
 // see NAME         an error if no visible button has this name
 // at X Y           clicks a place in the picture
 // press X Y, move X Y, release     hold the mouse button and move the mouse
-// wheel V, key K, wait FRAMES      turn the wheel, press a key, let the time run
+// wheel V, key K, wait FRAMES      turn the wheel, press a key, let the time run. A key can be "Ctrl+Z"
+// hold Shift, free Shift           hold a key down, let it go (Shift or Ctrl)
 // ready            waits until the scene has no more work in the background
 // print            writes the time and the values of the menu
 // shot FILE        saves a picture

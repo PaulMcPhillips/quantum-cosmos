@@ -888,6 +888,51 @@ static void sandbox() {
               glm::distance(w.s.things[1].r - w.s.things[0].r, r) < 1e-7 * d,
               glm::distance(w.s.things[1].r - w.s.things[0].r, r) / d);
     }
+    { // One step can be longer than the turn of a fast piece. The picture must show the correct place then.
+        Sandbox w;
+        w.opt.relativity = w.opt.tides = w.opt.discs = false;
+        Thing planet = makeThing(Kind::Planet, 5.972e24, rock, "Planet");
+        w.add(planet);
+        double R = planet.radius, mu = kmG * planet.mass;
+        Piece p;
+        p.radius = 1;
+        for (int i = 0; i < 100; ++i) { // slow pieces that leave: they decide the length of the step
+            double a = i * .0628, r = (50 + i % 7) * R;
+            p.r = r * dvec3(std::cos(a), std::sin(a), 0);
+            p.v = 1.1 * std::sqrt(2 * mu / r) * dvec3(-std::sin(a), std::cos(a), 0);
+            p.id = i + 1;
+            w.s.pieces.push_back(p);
+        }
+        dvec3 x(10 * R, 0, 0),
+            u(0, std::sqrt(2 * mu / R * (1 / 10. - 1 / 11.005)), 0); // lowest point 1.005 R
+        p.r = x, p.v = u, p.id = 101;
+        w.s.pieces.push_back(p);
+        dvec3 fall(0, 8 * R, 0); // this piece falls onto the planet
+        p.r = fall, p.v = dvec3(0), p.id = 102;
+        w.s.pieces.push_back(p);
+        w.s.h = 1e6; // without this, the integrator starts with a very short step
+        w.load(w.s);
+        w.step(1e300);
+        double H = w.s.t, worst = 0, hit = 0;
+        bool clean = true;
+        for (int i = 0; i <= 500; ++i) {
+            double t = H * i / 500;
+            dvec3 r, v, r0, v0;
+            w.between(0, t, r0, v0);
+            propagate(mu, x, u, t, r, v);
+            worst = std::max(worst, glm::distance(w.pieceBetween(100, t) - r0, r) / R);
+            if (w.pieceGone(101, t) && !hit) hit = t;
+            clean &= !w.pieceGone(100, t);
+        }
+        double period = 2 * k::pi * std::sqrt(std::pow(5.5025 * R, 3) / mu);
+        check("A fast piece makes more than one turn in one step. Turns", H / period > 1, H / period);
+        check("  largest error of its place in the picture, planet radii", worst < .01, worst);
+        // Free fall from 8 R to 1 R: t = sqrt(r0^3 / (2 mu)) * (acos(sqrt(q)) + sqrt(q (1 - q))), q = 1 / 8
+        double q = 1 / 8., drop = std::sqrt(std::pow(8 * R, 3) / (2 * mu)) *
+                                  (std::acos(std::sqrt(q)) + std::sqrt(q * (1 - q)));
+        check("  a piece disappears when it hits the planet. Error of the time, steps of the picture",
+              clean && std::abs(hit - drop) < 1.5 * H / 500, (hit - drop) / (H / 500));
+    }
     { // Three equal stars that follow each other on a path like the number 8 (Chenciner & Montgomery 2000)
         Sandbox w;
         w.opt.relativity = false;
@@ -1262,6 +1307,13 @@ static void systems() {
         }
         // The length grows with the power 4/3 of the time: 1.5 km (2 days / 43 minutes)^(4/3) = 400 km
         check("  length of the chain after 2 days, km", hi - lo > 100 && hi - lo < 1000, hi - lo);
+        // The scene needs the name of the broken object and the numbers of its pieces.
+        size_t found = 0;
+        for (auto &c : w.s.clouds)
+            if (c.name == "Shoemaker-Levy 9")
+                for (auto &p : w.s.pieces) found += p.id >= c.first && p.id <= c.last;
+        check("  all pieces belong to the cloud of the comet", found > 300 && found == w.s.pieces.size(),
+              double(found));
         w = play("Gravitational waves", 60, has(Event::Waves));
         near("GW150914: mass after the merger, Suns", w.s.things[0].mass / k::Msun, 62, .02);
         check("  time until the merger, s", w.s.t > 1 && w.s.t < 10, w.s.t);
@@ -1350,12 +1402,19 @@ static void game() {
         return ok;
     };
     double au = k::au_km, V = std::sqrt(kmG * k::Msun / au);
+    check("Distances as text", distanceText(384400) == "384 thousand km" && distanceText(au) == "1 au" &&
+                                   distanceText(6.41e6) == "6.41 million km" && distanceText(12) == "12 km");
     { // Three launches, and a moon that breaks. Then the player goes back and forward again.
         Timeline g;
         auto &s = setups()[findSetup("A star and a giant")];
+        double changed = -1; // the scene forgets all paths after this time
+        g.onChange = [&](double t) { changed = t; };
         g.begin(s);
+        check("Before the first launch there is nothing to undo", !g.canUndo());
         play(g, 30 * k::day, .7 * k::day);
         launch(g, type("Rocky planet"), 1, {au, 0, 0}, {0, V, 0});
+        check("A launch changes the future after this time (days)", g.canUndo() && changed == g.now,
+              changed / k::day);
         play(g, 100.3 * k::day, 1.1 * k::day);
         const Thing giant = *g.at(g.now).find(2);
         double close = .7 * rocheLimit(makeLaunch(type("Moon"), .1, ""), giant.mass);
@@ -1376,7 +1435,8 @@ static void game() {
         check("Forward again: exactly the same result", same(end, g.at(260 * k::day)));
         g.undo();
         check("Undo goes to the time of the last launch",
-              g.now == when && g.launches() == 2 && g.at(g.now).s.things.size() == 3, g.now / k::day);
+              g.now == when && changed == when && g.launches() == 2 && g.at(g.now).s.things.size() == 3,
+              g.now / k::day);
         play(g, 200 * k::day, k::day);
         g.seek(110 * k::day, 1e9);
         launch(g, type("Asteroid"), 1, {3 * au, 0, 0}, {0, 0, 0});

@@ -11,6 +11,11 @@ uniform vec2 uTexSize;            // width of the colour map and of the height m
 uniform vec3 uShineDir, uShine;   // light that a near planet reflects to this moon
 uniform int uHasTex, uEarth, uCraters, uShadowCount;
 uniform vec4 uShadow[6];
+uniform vec3 uSunColour;            // colour of the light. 1, 1, 1 = our Sun
+uniform vec3 uWorld;                // only planets with seas and without a map: sea level, sine of the latitude
+                                    // where the ice starts, plants on land (1 = as on the Earth)
+uniform vec4 uScar[6], uScarNow[6]; // impacts: direction and size | temperature in K, strength
+uniform int uScars;
 uniform vec4 uRing; // inner radius, outer radius, on
 layout(binding = 0) uniform sampler2D uDay;
 layout(binding = 1) uniform sampler2D uNight;
@@ -234,7 +239,7 @@ float worldHeight(vec3 p) { // a planet with seas: 0 = sea level, 1 = about 8 km
     vec3 q = p * 1.35 + uSeed * 1.7;
     q += (vec3(fbm(q * 1.7 + 3., 3), fbm(q * 1.7 + 19., 3), fbm(q * 1.7 + 41., 3)) - .44) * .9;
     float c = fbm(q, 7) - .47;
-    return c * 1.6 + smoothstep(-.02, .12, c) * ridged(p * 4.3 + uSeed, 6) * .42;
+    return c * 1.6 + smoothstep(-.02, .12, c) * ridged(p * 4.3 + uSeed, 6) * .42 - uWorld.x;
 }
 
 float height(vec3 p) { // rock without water
@@ -273,6 +278,33 @@ vec3 gasBands(vec3 p) {
     vec3 c = mix(uColour * vec3(.5, .46, .42), uColour * 1.3, clamp(b * .8 + f * .3, 0., 1.));
     float d = length(vec2((p.y - .5) * 1.4, (y + .35) * 2.6));
     return mix(c, uColour * vec3(1.25, .55, .36), smoothstep(.26, .1, d) * step(0., p.x) * .8);
+}
+
+// Places where something hit the planet: a crater with a bright rim and rays of thrown rock. Fresh ones glow.
+void scars(vec3 p, bool gas, inout vec3 base, inout vec3 bump, inout float sea, inout vec3 glow) {
+    for (int i = 0; i < uScars; ++i) {
+        vec3 c = uScar[i].xyz, q = p / uScar[i].w, side = p - c;
+        float T = uScarNow[i].x, fade = uScarNow[i].y, d = length(side) / uScar[i].w; // d = 1 is the rim
+        if (d > 4.) continue;
+        float w = fbm(q * 2.2 + float(i) * 7., 5) - .47, a = d + w * .35;
+        if (gas) { // brown dust from the impact, high above the clouds, as on Jupiter in July 1994
+            base = mix(base, base * vec3(.16, .11, .08), smoothstep(1.6, .5, a) * fade);
+            if (T > 600.) glow += blackbody(T) * pow(T / 1700., 4.) * smoothstep(.9, .2, a);
+            continue;
+        }
+        vec3 way = normalize(side - c * dot(side, c) + 1e-6);
+        float in_ = smoothstep(1.03, .87, a), rim = exp(-pow((d + w * .14 - 1.02) / .13, 2.));
+        float ray = pow(noise(way * 7. + float(i) * 3.), 2.5), blanket = smoothstep(3.6, 1., d) * (1. - in_) * (.25 + 1.5 * ray);
+        base = mix(base, vec3(.15, .128, .112) * (.65 + .7 * noise(q * 9.)), in_ * fade * .92);
+        base = mix(base, vec3(.31, .285, .255), clamp(rim * .6 + blanket * .55, 0., 1.) * fade * .85);
+        sea *= 1. - in_ * fade;
+        bump = normalize(bump + way * (smoothstep(.72, 1., d) - 2. * smoothstep(1., 1.3, d)) * smoothstep(1.7, 1.2, d) * .42 * fade);
+        if (T > 600.) {
+            float crack = pow(ridged(q * 3. + float(i), 5), 2.), t = T * mix(.68, 1.08, crack);
+            float drops = step(.70, noise(q * 13.)) * blanket;
+            glow += blackbody(t) * pow(t / 1700., 4.) * (in_ * (.3 + crack * 2.) + rim * .3 + drops) * fade;
+        }
+    }
 }
 
 // ---- Atmosphere
@@ -445,9 +477,10 @@ void main() {
                              d * .045;
             bump = sea > .5 ? n : normalize(q);
             float lat = abs(p.z) + (fbm(p * 5. + uSeed, 4) - .47) * .22;
-            vec3 land = landColour(p.z, p, h, 1.);
+            // The climate belts move with the ice: a cold planet has tundra at the equator.
+            vec3 land = landColour(sign(p.z) * max(abs(p.z) + .93 - uWorld.y, 0.), p, h, uWorld.z);
             base = mix(land, mix(vec3(.004, .014, .034), vec3(.012, .06, .075), smoothstep(-.09, 0., h)), sea);
-            float ice = smoothstep(.93, .955, lat);
+            float ice = smoothstep(uWorld.y, uWorld.y + .025, lat);
             base = mix(base, vec3(.72, .78, .84), ice);
             sea *= 1. - ice;
         } else {
@@ -458,7 +491,11 @@ void main() {
             base = uColour * (.55 + .8 * fbm(p * 5. + uSeed * 2., 5)) * (.8 + .4 * h);
         }
         base = mix(base, uColour, uHaze); // thick haze hides the ground (Titan)
-        if (uHeat > 600.) { // molten rock: a dark crust with glowing cracks. Hot bodies glow everywhere.
+        if (uScars > 0) scars(p, uKind > 1.5, base, bump, sea, glow);
+        if (uHeat > 600. && uKind > 1.5) { // a hot giant planet: the light comes from deep below the clouds
+            float deep = 1.4 - 1.1 * clamp(dot(base, vec3(.6)), 0., 1.);
+            glow += blackbody(uHeat) * pow(uHeat / 1700., 4.) * deep;
+        } else if (uHeat > 600.) { // molten rock: a dark crust with glowing cracks. Hot bodies glow everywhere.
             float crack = pow(ridged(p * 5. + uSeed + uRes.w * .004, 6), 2.), hot = smoothstep(900., 1900., uHeat);
             float T = mix(uHeat * .62, uHeat * 1.08, clamp(crack * 1.5 + hot * .55, 0., 1.));
             glow += blackbody(T) * pow(T / 1700., 4.) * (.35 + crack * 2.);
@@ -546,7 +583,7 @@ void main() {
         lit += base * uShine * max(dot(bump, inv * uShineDir), 0.);
         if (uRing.z > .5) lit += base * .045 * smoothstep(0., .5, p.z * sign(sun.z)) * abs(sun.z) * 2.;
         lit += base * uFill;
-        col = lit * uLight + glow;
+        col = lit * uLight * uSunColour + glow;
         alpha = edge;
         tEnd = t;
     }
@@ -559,7 +596,7 @@ void main() {
             if (s1 > s0) {
                 vec3 light, pass;
                 air(ro, rd, s0, s1, solid, sun, light, pass);
-                col = col * pass + light * uLight;
+                col = col * pass + light * uLight * uSunColour;
                 if (!solid) alpha = 1. - dot(pass, vec3(.3333));
             }
         }
@@ -581,7 +618,7 @@ void main() {
             float face = same ? .62 + .3 * pow(max(-cosPh, 0.), 12.) : .30 * thin * (1. - thin * .85) * 2.2;
             vec3 rc = tint * 1.9 * face * sh * (1. + 1.6 * pow(max(cosPh, 0.), 10.) * (1. - thin));
             rc += tint * .012 * smoothstep(-.3, 1., dot(normalize(p), sun)) * (1.25 / r); // light from the planet
-            rc = rc * uLight + tint * uFill;
+            rc = rc * uLight * uSunColour + tint * uFill;
             col = rc * a + col * (1. - a);
             alpha = a + alpha * (1. - a);
             if (a > .4 && !solid) tEnd = tr;

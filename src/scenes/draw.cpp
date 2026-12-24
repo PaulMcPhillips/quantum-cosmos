@@ -20,7 +20,12 @@ void drawStar(App &a, Shader &s, const View &v, dvec3 centre, double radius, dou
     s.set("uHasTex", tex ? 1 : 0);
     glBindTextureUnit(0, tex);
     glBindVertexArray(vao);
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    // First the corona. It is only light, thus it does not hide other objects: it writes no depth.
+    for (int part = 0; part < 2; ++part) {
+        s.set("uPart", part);
+        glDepthMask(part == 1);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    }
     a.r.blend(0);
 }
 
@@ -56,6 +61,100 @@ void circleLine(App &a, const View &v, dvec3 centre, double radius, vec4 colour,
         if (q) a.r.line(last, p, colour, colour, width);
         last = p;
     }
+}
+
+// Dust: each grain leaves the comet and follows its own orbit, with less gravity because the light pushes it
+// (Finson & Probstein, 1968). Ions: the solar wind takes them straight away from the star.
+void cometTail(App &app, const View &v, dvec3 star, dvec3 h, dvec3 vel, double mu, double push, double active,
+               int id) {
+    double r = glm::length(h);
+    dvec3 p = star + h * k::au_km;
+    double d = glm::distance(p, v.eye);
+    if (active < .3 || d > 40 * k::au_km) return;
+    float I = float(std::min(1.4, active * .09));
+    const int N = 1500;
+    std::vector<PointInstance> g(N);
+    float comaPx = std::clamp(v.pixels(1.2e5, d), 4.f, 600.f);
+    app.r.points.push_back({v.rel(p), comaPx, vec4(.35f, .75f, .6f, 1) * I * .5f});
+    parallelFor(
+        N,
+        [&](int a, int b) {
+            for (int i = a; i < b; ++i) {
+                Rng q{uint64_t(id * 100003 + i) * 2654435761ull};
+                // `beta`: force of the light / force of gravity. It is large for small grains.
+                double beta = .02 * std::pow(60., q.uniform()) * push,
+                       age = 75 * std::pow(q.uniform(), 1.4) * std::min(1., r);
+                dvec3 rr, rv;
+                propagate(mu, h, vel, -age, rr, rv); // the comet at the time when the grain left it
+                rv += q.direction() * (.35 / 1731.46);
+                dvec3 g1, g2;
+                if (beta < .98)
+                    propagate(mu * (1 - beta), rr, rv, age, g1, g2);
+                else
+                    g1 = rr + rv * age;
+                dvec3 w = star + g1 * k::au_km;
+                double dd = glm::distance(w, v.eye);
+                float s = std::clamp(v.pixels(9e5 + glm::distance(w, p) * .07, dd), 2.5f, 90.f);
+                g[i] = {v.rel(w), s,
+                        vec4(1, .86f, .62f, 1) *
+                            (I * .075f * float(1.3 - age / 75) * std::min(1.f, 700 / (s * s) + .12f))};
+            }
+        },
+        64);
+    app.r.points.insert(app.r.points.end(), g.begin(), g.end());
+    dvec3 wind = glm::normalize(h) * 400. - vel * (k::au_km / 86400);
+    for (int i = 0; i < 260; ++i) {
+        Rng q{uint64_t(id * 77 + i) + 5};
+        double age = std::pow(i / 260., 1.3) * 86400 * 1.6;
+        dvec3 w = p + wind * age + q.direction() * (age * 7. * q.uniform() + 3000);
+        float s = std::clamp(v.pixels(3e5 + age * 6, glm::distance(w, v.eye)), 2.f, 60.f);
+        app.r.points.push_back(
+            {v.rel(w), s,
+             vec4(.3f, .55f, 1, 1) * (I * .16f * float(1 - i / 260.) * std::min(1.f, 500 / (s * s) + .15f))});
+    }
+}
+
+// A net with a side of 2 S around the point c. It goes down where gravity is strong: the depth follows the
+// potential (the energy per kg) of all bodies together.
+void gravityNet(App &app, const View &v, dvec3 c, double S, const std::vector<Weight> &bodies) {
+    const int N = 84;
+    std::vector<double> h((N + 1) * (N + 1));
+    auto at = [&](int i, int j) {
+        return c + dvec3((i / double(N) * 2 - 1) * S, (j / double(N) * 2 - 1) * S, 0);
+    };
+    parallelFor(
+        N + 1,
+        [&](int a, int e) {
+            for (int j = a; j < e; ++j)
+                for (int i = 0; i <= N; ++i) {
+                    dvec3 p = at(i, j);
+                    double q = 0;
+                    for (auto &b : bodies) {
+                        dvec3 d = b.r - p;
+                        q += b.gm /
+                             std::sqrt(d.x * d.x + d.y * d.y + std::pow(std::max(b.radius, S * .012), 2));
+                    }
+                    h[j * (N + 1) + i] = q;
+                }
+        },
+        4);
+    double mn = 1e300, mx = -1e300;
+    for (double q : h) mn = std::min(mn, q), mx = std::max(mx, q);
+    // The potential of a star is a million times stronger than the potential of a planet. The power .42 makes
+    // the small holes visible, too.
+    auto pt = [&](int i, int j) {
+        double q = (h[j * (N + 1) + i] - mn) / std::max(mx - mn, 1e-30);
+        return std::pair{v.rel(at(i, j) - dvec3(0, 0, S * (.04 + .34 * std::pow(q, .42)))),
+                         float(std::pow(q, .3))};
+    };
+    for (int j = 0; j <= N; ++j)
+        for (int i = 0; i <= N; ++i) {
+            auto [p, q] = pt(i, j);
+            float edge = 1 - std::max(std::abs(i * 2.f / N - 1), std::abs(j * 2.f / N - 1));
+            vec4 col(heat(q * .9f), .12f + .4f * std::min(edge * 4, 1.f));
+            if (i < N) app.r.line(p, pt(i + 1, j).first, col, col, 1.1f);
+            if (j < N) app.r.line(p, pt(i, j + 1).first, col, col, 1.1f);
+        }
 }
 
 // ------------------------------------------------------------------ The light meter

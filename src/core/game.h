@@ -59,6 +59,8 @@ public:
         std::function<void(Sandbox &)> run;
         bool planned = false; // part of the start system. "Undo" does not remove it
         bool launch = false;  // the missions count the launches
+        // The program did this, not the player. "Undo" removes it together with the last action of the player
+        bool automatic = false;
     };
 
     Sandbox sim;
@@ -74,10 +76,16 @@ public:
     bool seek(double t, double seconds); // the same, but it can also go back
     // Does something with the system at the time `now`. If there are later actions, they become invalid.
     void act(const std::string &name, std::function<void(Sandbox &)> run, bool launch = false);
+    void automatic(const std::string &name, std::function<void(Sandbox &)> run); // the same for the program
     bool undo(); // removes the last action of the player and goes to its time
     int launches() const;
+    bool canUndo() const;       // is there an action of the player?
     int laterActions() const;   // number of actions of the player after `now`
     Sandbox at(double t) const; // a copy of the system exactly at this time (before.t <= t <= s.t)
+    // run() calls this function after each step. The scene uses it to record the trails of the objects.
+    std::function<void(const Sandbox &)> onStep;
+    // act(), automatic() and undo() call this function: everything after the time t will be different now.
+    std::function<void(double t)> onChange;
 
 private:
     struct Frame {
@@ -86,6 +94,7 @@ private:
         size_t done;
     };
 
+    void insert(Action a);
     void stopAt(double t);
     Recorder<Frame> frames;
 };
