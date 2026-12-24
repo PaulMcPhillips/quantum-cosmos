@@ -1,0 +1,93 @@
+# The tools of the sandbox: launch, change an object, undo, explode, save, load and the time slider.
+click Sandbox
+ready
+click Pause
+move 500 400
+wait 5
+hold Shift
+move 500 300
+wait 5
+press 500 300
+release
+free Shift
+wait 5
+click Object
+wait 5
+above Tilt of the orbit: 1
+above Speed: 1
+
+# "Stop" removes the speed. The circle gets it back.
+click Stop
+wait 5
+below Speed: 0.001
+click Make the orbit a circle
+wait 5
+below Eccentricity: 0.0001
+# Ten percent more speed gives the eccentricity 1.1 x 1.1 - 1 = 0.21.
+click +10 %
+wait 5
+above Eccentricity: 0.2099
+below Eccentricity: 0.2101
+click Undo
+wait 5
+below Eccentricity: 0.0001
+
+# The time slider: forward, back, and forward again. The result must be the same.
+key Space
+wait 200
+at 60 864
+ready
+wait 10
+click More
+wait 5
+expect Total mass: Sun
+click Object
+wait 5
+below Eccentricity: 0.001
+
+# Remove the object, and take this back.
+key Delete
+wait 5
+key Ctrl+Z
+wait 5
+click Object
+wait 5
+
+# Save the system, start a different one, and load the first one.
+click Systems
+click ###save
+wait 5
+click Two stars
+wait 60
+click Load My system
+wait 60
+ready
+
+# An explosion, and back to the time before it.
+click Systems
+click Supernova
+wait 60
+key Space
+click Object
+click Giant star
+wait 5
+click Explode
+wait 5
+key Space
+wait 100
+key Space
+click Undo
+wait 10
+click Object
+wait 5
+expect Type: tar
+
+# All overlays at the same time
+key Space
+click Radiation
+click Gravity
+click Magnetic
+wait 60
+click Radiation
+click Gravity
+click Magnetic

@@ -1,0 +1,46 @@
+# The geological clock of the Earth, and moving plates on Mars.
+click Universe
+ready
+click Earth
+wait 60
+click ##Go to a time
+wait 5
+click -250  Pangaea
+ready
+wait 10
+expect status: million years ago
+expect Period: Triassic
+click Plate colours
+wait 20
+click Plate colours
+click Age of the sea floor
+wait 20
+click Age of the sea floor
+
+# The time slider: the future comes from the force model.
+at 1500 864
+ready
+wait 60
+above Plates: 5
+above Mean speed: 5
+above Dry land: 15
+below Dry land: 40
+click Back to the calendar
+wait 30
+expect status: 2025-01-01
+click Earthquakes from 2004 to 2012
+wait 100
+expect status: 2004-12
+
+# Mars has no plates today. With more heat and water, its shell breaks.
+click Mars
+wait 130
+below Pull / friction: 1
+set Heat from the inside (1 = real) 8
+set Water in the rock (1 = Earth) 1
+wait 10
+above Pull / friction: 1
+click Start the plates
+ready
+wait 200
+above Plates: 2

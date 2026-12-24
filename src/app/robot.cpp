@@ -16,6 +16,8 @@ struct Seen {
 
 static std::map<ImGuiID, Seen> boxes;            // position of each item
 static std::map<std::string, ImGuiID> itemNames; // name -> item
+static std::map<ImGuiID, int> namedIn;           // the last frame in which each item gave its name
+static std::set<std::string> twins;              // names that two items use in the same frame
 
 // Dear ImGui calls this for each item: remember the position of its visible part.
 void ImGuiTestEngineHook_ItemAdd(ImGuiContext *c, ImGuiID id, const ImRect &bb, const ImGuiLastItemData *) {
@@ -24,9 +26,15 @@ void ImGuiTestEngineHook_ItemAdd(ImGuiContext *c, ImGuiID id, const ImRect &bb, 
     boxes[id] = {b, c->FrameCount};
 }
 
-// Dear ImGui calls this when it knows the name of the item.
-void ImGuiTestEngineHook_ItemInfo(ImGuiContext *, ImGuiID id, const char *label, ImGuiItemStatusFlags) {
-    if (label) itemNames[label] = id;
+// Dear ImGui calls this when it knows the name of the item. The library makes the number of an item from its
+// name. Two items with the same name in one window get the same number, and then a click can go to the wrong
+// one. Thus the robot looks for such pairs.
+void ImGuiTestEngineHook_ItemInfo(ImGuiContext *c, ImGuiID id, const char *label, ImGuiItemStatusFlags) {
+    if (!label) return;
+    itemNames[label] = id;
+    int &last = namedIn[id];
+    if (last == c->FrameCount) twins.insert(label);
+    last = c->FrameCount;
 }
 
 // The library can write messages here. The robot does not need them.
@@ -59,8 +67,14 @@ void Robot::load(const std::string &source) {
             if (s.verb == "set") { // the last word is the value
                 size_t last = s.text.find_last_of(' ');
                 if (last != std::string::npos) {
-                    s.x = atof(s.text.c_str() + last);
+                    s.typed = s.text.substr(last + 1);
                     s.text = s.text.substr(0, last);
+                }
+            } else if (s.verb == "type") { // the text after the first " = "
+                size_t is = s.text.find(" = ");
+                if (is != std::string::npos) {
+                    s.typed = s.text.substr(is + 3);
+                    s.text = s.text.substr(0, is);
                 }
             } else
                 sscanf(s.text.c_str(), "%lf %lf", &s.x, &s.y);
@@ -133,7 +147,8 @@ bool Robot::act(Step &s, bool busy) {
             return 1;
         }
         auto *panel = ImGui::FindWindowByName("panel");
-        if (!panel || now > 150) return -1;
+        if (!panel) return now > 60 ? -1 : 0; // the first picture has no menu
+        if (now > 150) return -1;
         if (now % 3 == 0) {
             io.AddMousePosEvent(panel->Pos.x + 6, panel->Pos.y + panel->Size.y * .5f);
             // First go up to the start of the menu, then go down
@@ -141,7 +156,7 @@ bool Robot::act(Step &s, bool busy) {
         }
         return 0;
     };
-    if (s.verb == "click" || s.verb == "set") {
+    if (s.verb == "click" || s.verb == "set" || s.verb == "type") {
         // The phases after the item is found are negative: -10, -9, ...
         if (now >= 0) {
             int r = reach();
@@ -156,12 +171,14 @@ bool Robot::act(Step &s, bool busy) {
             io.AddMouseButtonEvent(0, false);
             if (s.verb == "set") io.AddKeyEvent(ImGuiMod_Ctrl, false);
         }
-        if (s.verb == "set" && now == -5) {
-            char b[40];
-            snprintf(b, 40, "%.9g", s.x);
-            io.AddInputCharactersUTF8(b);
+        if (s.verb == "type" && now == -7) { // Ctrl+A selects the old text, thus the new text replaces it
+            io.AddKeyEvent(ImGuiMod_Ctrl, true);
+            io.AddKeyEvent(ImGuiKey_A, true);
+            io.AddKeyEvent(ImGuiKey_A, false);
+            io.AddKeyEvent(ImGuiMod_Ctrl, false);
         }
-        if (s.verb == "set" && now == -3) {
+        if (s.verb != "click" && now == -4) io.AddInputCharactersUTF8(s.typed.c_str());
+        if (s.verb != "click" && now == -3) {
             io.AddKeyEvent(ImGuiKey_Enter, true);
             io.AddKeyEvent(ImGuiKey_Enter, false);
         }
@@ -170,6 +187,48 @@ bool Robot::act(Step &s, bool busy) {
     if (s.verb == "see") {
         if (!findItem(s.text) && now < 3) return false;
         if (!findItem(s.text)) fail(s, "no visible item has this name");
+        return true;
+    }
+    if (s.verb == "until") {
+        if (findItem(s.text)) return true;
+        if (now > 15000) return fail(s, "no item with this name appeared"), true;
+        return false;
+    }
+    if (s.verb == "expect" || s.verb == "above" || s.verb == "below") {
+        if (now < 2) return false; // the menu needs one frame after the last step
+        const size_t gap = s.text.find(": ");
+        const std::string row = s.text.substr(0, gap),
+                          want = gap < s.text.size() ? s.text.substr(gap + 2) : "";
+        std::string value;
+        bool found = row == "status" && status;
+        if (found) value = status();
+        for (auto &[k, v] : rows)
+            if (k == row && !found) value = v, found = true;
+        const double a = atof(value.c_str()), b = atof(want.c_str());
+        const bool ok = s.verb == "expect"  ? value.find(want) != std::string::npos
+                        : s.verb == "above" ? a > b
+                                            : a < b;
+        if (!found)
+            fail(s, "no line of the menu has this name");
+        else if (!ok)
+            fail(s, ("the value is \"" + value + "\"").c_str());
+        return true;
+    }
+    if (s.verb == "light" || s.verb == "dark") {
+        int x = 0, y = 0, w = 0, h = 0;
+        double want = 0;
+        if (sscanf(s.text.c_str(), "%d %d %d %d: %lf", &x, &y, &w, &h, &want) != 5 || !brightness)
+            return fail(s, "write it like this: light 700 350 200 200: 0.1"), true;
+        const double b = brightness(x, y, w, h);
+        if (s.verb == "light" ? b < want : b > want)
+            fail(s, ("the brightness is " + std::to_string(b)).c_str());
+        return true;
+    }
+    if (s.verb == "names") {
+        const int frame = ImGui::GetCurrentContext()->FrameCount;
+        for (auto &[label, id] : itemNames)
+            if (auto b = boxes.find(id); b != boxes.end() && b->second.frame >= frame - 1)
+                printf("    [%s]\n", label.c_str());
         return true;
     }
     if (s.verb == "at" || s.verb == "press" || s.verb == "move") {
@@ -233,6 +292,17 @@ bool Robot::update(bool busy) {
         printf("Robot: %d steps, %d errors\n", count, errors);
     }
     if (!running) return false;
+    // A value that is not a number is always an error, in each menu and at each time.
+    for (auto &[k, v] : rows) {
+        std::stringstream words(v);
+        for (std::string w; words >> w;)
+            if ((w == "nan" || w == "-nan" || w == "inf" || w == "-inf" || w == "-nan(ind)") &&
+                bad.insert(k).second)
+                fail(steps.front(), ("the menu line \"" + k + "\" shows " + v).c_str());
+    }
+    for (auto &name : twins)
+        if (bad.insert("two items: " + name).second)
+            fail(steps.front(), ("two items of the menu have the same name \"" + name + "\"").c_str());
     if (act(steps.front(), busy)) {
         steps.pop_front();
         phase = 0;

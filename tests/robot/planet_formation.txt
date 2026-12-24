@@ -1,0 +1,22 @@
+# A disc of rocks makes planets. The largest one goes to the Forge.
+click Planet formation
+ready
+wait 60
+above Bodies: 1000
+set Number of bodies at the start 200
+set Mass of the solids (Earth masses) 6
+wait 60
+below Bodies: 201
+set Collision size factor 600
+wait 800
+below Bodies: 190
+click Radiation
+click Gravity
+wait 20
+click Radiation
+click Gravity
+click Examine the largest body in the Forge
+ready
+wait 10
+expect status: Forge
+above Radius: 1000

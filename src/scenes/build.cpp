@@ -1070,6 +1070,7 @@ void BuildScene::banner() {
     else
         ImGui::Text("Mission %d: %s", mission + 1, m.name);
     if (app.bold) ImGui::PopFont();
+    ui::remember("Mission", won ? std::to_string(stars) + " stars" : "open");
     if (won) {
         ImGui::Text("You used %d %s. Three stars need %d or less.", line.launches(),
                     line.launches() == 1 ? "launch" : "launches", m.par);
@@ -1583,7 +1584,9 @@ void BuildScene::fileMenu() {
     std::error_code e;
     bool old = !clean.empty() && fs::exists(file, e);
     ImGui::SameLine();
-    if (ImGui::Button(old ? "Replace" : "Save") && !clean.empty()) {
+    // The text after "###" is the internal name of the button. It stays the same when the visible text
+    // changes.
+    if (ImGui::Button(old ? "Replace###save" : "Save###save") && !clean.empty()) {
         fs::create_directories(folder, e);
         fileNote = saveSystem(line.at(line.now), file.string()) ? "Saved: " + clean + ".csv"
                                                                 : "The program cannot write this file";

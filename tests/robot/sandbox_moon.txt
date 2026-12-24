@@ -1,0 +1,26 @@
+# Mission 10 of the sandbox: a planet with the mass of Mars hits the young Earth, and a moon grows from the
+# debris. The robot types the numbers of the impact.
+click Sandbox
+ready
+click Missions
+click Birth of a moon
+wait 2
+key Space
+click Launch
+click type
+wait 3
+click Rocky planet
+set Mass 0.13
+click Place it with numbers
+wait 5
+set Distance (km) 60000
+wait 3
+set Speed (circular orbit = 1) 1.4
+wait 3
+set Direction (0 = along the orbit, 90 = away) -73.6
+wait 40
+expect Forecast: it hits
+click Launch now
+key Space
+until Next mission
+expect Mission: 3 stars

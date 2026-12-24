@@ -949,7 +949,7 @@ void Tectonics::panelEarth(bool mine, const mat3 &rotation, bool &changed) {
         if (ImGui::Button("Start the geological clock", {-1, 0})) begin(5);
     }
     ImGui::SetNextItemWidth(-1);
-    if (ImGui::BeginCombo("##moments", "Go to a time (million years)")) {
+    if (ImGui::BeginCombo("##Go to a time", "Go to a time (million years)")) {
         for (int i = 0; i < moments(); ++i) {
             char b[96];
             snprintf(b, 96, "%+.0f  %s", momentList[i].time, momentList[i].name);
@@ -966,7 +966,7 @@ void Tectonics::panelEarth(bool mine, const mat3 &rotation, bool &changed) {
         ui::note(text);
         // Follow one city through the time
         ImGui::SetNextItemWidth(-1);
-        if (ImGui::BeginCombo("##follow", follow ? data->spots[follow - 1].name : "Follow a city")) {
+        if (ImGui::BeginCombo("##Follow a city", follow ? data->spots[follow - 1].name : "Follow a city")) {
             if (ImGui::Selectable("None")) follow = 0;
             for (int i = 0; i < int(data->spots.size()); ++i)
                 if (data->spots[i].city && ImGui::Selectable(data->spots[i].name)) follow = i + 1;

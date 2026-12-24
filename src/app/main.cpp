@@ -305,6 +305,17 @@ int main(int argc, char **argv) {
                 return std::string(q.name()) + ": " + q.timeText(q.now()) +
                        (q.playing ? ", playing" : ", paused") + ", " + q.rateText();
             };
+            robot.brightness = [&](int x, int y, int w, int h) {
+                x = std::clamp(x, 0, o.w - 1), y = std::clamp(y, 0, o.h - 1);
+                w = std::clamp(w, 1, o.w - x), h = std::clamp(h, 1, o.h - y);
+                std::vector<unsigned char> px(size_t(w) * h * 3);
+                glBindFramebuffer(GL_FRAMEBUFFER, shotFbo);
+                glPixelStorei(GL_PACK_ALIGNMENT, 1);
+                glReadPixels(x, o.h - y - h, w, h, GL_RGB, GL_UNSIGNED_BYTE, px.data()); // OpenGL: y goes up
+                double sum = 0;
+                for (auto c : px) sum += c;
+                return sum / px.size() / 255;
+            };
         }
         while (!glfwWindowShouldClose(win)) {
             glfwPollEvents();

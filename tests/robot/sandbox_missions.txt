@@ -1,0 +1,82 @@
+# Six missions of the sandbox. The robot solves them with the mouse, as a player does it. The unit test
+# "game" solves all 13 missions without the window.
+click Sandbox
+ready
+click Missions
+click First orbit
+wait 10
+press 650 420
+release
+until Next mission
+expect Mission: 3 stars
+
+# Mission 3. The first click selects the giant planet, the second one moves the camera to it.
+click Missions
+click A moon for the giant
+wait 2
+key Space
+at 338 446
+wait 5
+at 338 446
+wait 60
+wheel 18
+wait 150
+click Launch
+move 600 520
+wait 5
+at 600 520
+wait 10
+key Space
+until Next mission
+expect Mission: 3 stars
+
+# Mission 4: a second star.
+click Missions
+click Two suns
+wait 5
+click Launch
+click type
+wait 3
+click Star
+wait 3
+at 800 450
+wait 20
+at 620 450
+until Next mission
+expect Mission: 3 stars
+
+# Mission 7: the gravity of a heavy planet changes the path of the asteroid.
+click Missions
+click Planet defence
+wait 2
+key Space
+wait 5
+click Launch
+click type
+wait 3
+click Gas giant
+wait 5
+press 700 300
+move 712 300
+wait 60
+release
+wait 5
+key Space
+until Next mission
+expect Mission: 3 stars
+
+# Mission 9: a ring of debris around a planet.
+click Missions
+click Lord of the rings
+wait 2
+click Launch
+click type
+wait 3
+click Ring of debris
+wait 3
+press 1010 450
+move 1100 450
+wait 10
+release
+until Next mission
+expect Mission: 3 stars

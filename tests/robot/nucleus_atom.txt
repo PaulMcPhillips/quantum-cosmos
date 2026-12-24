@@ -1,0 +1,59 @@
+# The scenes Nucleus and Atom: build a nucleus, fuse two nuclei, then look at the electrons.
+click Nucleus
+ready
+expect Stability: stable
+expect   per nucleon: 7.680
+click + neutron
+wait 60
+expect Stability: stable
+click + neutron
+wait 60
+expect Stability: beta-
+click Decay now
+wait 5
+expect Stability: stable
+
+# Fusion of deuterium and tritium gives helium-4 and a free neutron.
+click D + T > He-4 + n
+wait 10
+expect Stability: neutron emission
+above Distance: 5
+wait 500
+expect Stability: stable
+expect   per nucleon: 7.074
+
+# The first reaction in the Sun gives deuterium.
+click H + H (first step in the Sun)
+wait 700
+expect   per nucleon: 1.112
+
+# The electrons of carbon. The cloud must be visible in the middle of the picture.
+set Protons (select the element) 6
+click See the electrons of this element
+ready
+wait 10
+expect status: Atom
+expect Electrons: [He]2s2 2p2
+light 700 350 200 200: 0.25
+set Atomic number Z 1
+click One electron
+wait 10
+light 740 250 120 120: 0.2
+expect Energy: -1.51
+expect Orbital: 3d
+set n of state 2 2
+wait 3
+expect Photon: 656
+set l of state 2 0
+wait 3
+expect Transition: forbidden
+click Radiation
+wait 60
+expect Part of state 2: light drives it
+click Radiation
+click Magnetic
+wait 20
+click Magnetic
+click Go into the nucleus
+ready
+expect status: Nucleus

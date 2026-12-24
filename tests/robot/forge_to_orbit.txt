@@ -1,0 +1,53 @@
+# From the Forge to the solar system: make an object, put it in orbit, change the laws, remove it.
+click Forge
+ready
+click Earth
+wait 5
+above Radius: 6200
+below Radius: 6500
+above Central pressure: 300
+below Central pressure: 420
+click Sun
+wait 5
+above Luminosity: 0.9
+below Luminosity: 1.1
+click White dwarf
+wait 5
+above Radius: 5000
+below Radius: 10000
+click Neutron star
+wait 5
+above Radius: 9
+below Radius: 14
+click Jupiter
+wait 5
+above Radius: 64000
+type Name = Big Jove
+set Distance from the Sun (au) 1.6
+click Put it in orbit
+ready
+wait 200
+expect status: Universe
+above From the Sun: 1.599
+below From the Sun: 1.602
+# The speed on a circle: v = sqrt(GM / r) = 23.55 km/s
+above Orbit speed: 23.5
+below Orbit speed: 23.6
+light 500 300 300 300: 0.1
+
+# Two times the gravity: the object falls toward the Sun.
+set Strength of gravity (1 = real) 2
+ready
+type ##Date = 2025-04-01
+click Go to date
+ready
+wait 60
+below From the Sun: 1.4
+click Remove
+ready
+wait 60
+expect Type: Star
+click Real solar system again
+ready
+wait 30
+expect status: 2025-01-01

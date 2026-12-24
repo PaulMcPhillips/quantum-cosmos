@@ -256,6 +256,11 @@ inline bool slideI(const char *n, int *v, int lo, int hi) {
 // For tests: if this pointer is not null, each row also adds its name and its value here. See app/robot.h.
 inline std::vector<std::pair<std::string, std::string>> *record = nullptr;
 
+// Gives the robot a value that is not in a normal line of the menu.
+inline void remember(const char *name, const std::string &value) {
+    if (record) record->push_back({name, value});
+}
+
 // One line with a name and a value.
 inline void row(const char *k, const char *f, ...) {
     ImGui::TextDisabled("%s", k);

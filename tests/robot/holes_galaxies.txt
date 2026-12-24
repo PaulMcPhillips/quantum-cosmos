@@ -1,0 +1,26 @@
+# The scenes Black hole and Galaxies.
+click Black hole
+ready
+wait 60
+expect Event horizon: 1.27
+light 300 300 600 300: 0.1
+click 10 solar masses (dead star)
+wait 60
+expect Event horizon: 29.53 km
+click Gravity
+wait 10
+click Gravity
+click Galaxies
+ready
+wait 60
+light 200 600 300 250: 0.005
+click One spiral galaxy
+wait 200
+light 700 350 200 200: 0.03
+click Show the dark matter
+click Colour = speed
+wait 30
+click A gas cloud makes a galaxy
+wait 60
+click Small galaxy falls in
+wait 60

@@ -1,0 +1,47 @@
+# The dates and the events in the scene Universe.
+click Universe
+ready
+type ##Date = 1994-07-16
+click Go to date
+ready
+wait 10
+expect status: 1994-07-16
+
+# The shadow of the Moon crosses Egypt.
+click ##Special events
+wait 5
+click Solar eclipse, 2 August 2027
+ready
+wait 200
+expect status: 2027-08-02  10:06
+light 780 470 40 40: 0.2
+dark 694 478 14 14: 0.05
+
+# Apophis passes the Earth. The nearest distance is 38 011 km at 21:46.
+click ##Special events
+wait 5
+click Apophis near miss, 13 April 2029
+ready
+wait 5
+type ##Find = Apophis
+wait 480
+expect status: 2029-04-13  21
+above From the Earth: 38000
+below From the Earth: 39500
+
+# The two comets are near to the Sun on these dates. Halley: 0.587 au on 9 February 1986. Hale-Bopp: 0.914 au on
+# 1 April 1997. The program uses the orbit of today, thus it gives 0.89 au.
+click ##Special events
+wait 5
+click Halley's comet, 1986
+ready
+wait 30
+above From the Sun: 0.58
+below From the Sun: 0.7
+click ##Special events
+wait 5
+click Comet Hale-Bopp, 1997
+ready
+wait 30
+above From the Sun: 0.88
+below From the Sun: 0.92

@@ -1,0 +1,57 @@
+# The scenes Wave, Molecules and Life.
+click Wave
+ready
+click Tunnel through a barrier
+wait 240
+above Total probability: 0.95
+below Right of the centre: 0.2
+above Right of the centre: 0.005
+click Measure the position
+wait 5
+above Total probability: 0.999
+click Harmonic trap
+wait 100
+above Total probability: 0.999
+click Two particles that repel
+wait 60
+click Double slit
+wait 200
+light 500 200 500 500: 0.03
+
+click Molecules
+ready
+click Water
+wait 200
+above Measured: 250
+below Measured: 370
+expect Atoms: 576
+click Salt in water
+wait 60
+click Free atoms
+wait 500
+above Heat released: 100
+click Empty the box
+wait 5
+expect Atoms: 0
+type SMILES = CCO
+click Add this molecule
+wait 5
+expect Atoms: 9
+set Count 5
+click Add free atoms
+wait 5
+expect Atoms: 14
+
+click Life
+ready
+wait 60
+above Largest group: 880
+above Alignment: 0.2
+click Two vesicles
+wait 200
+above Largest group: 890
+above Alignment: 0.2
+click Flat membrane
+wait 60
+above Alignment: 0.4
+above Generation: 10

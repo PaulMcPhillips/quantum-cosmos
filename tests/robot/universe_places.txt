@@ -1,0 +1,71 @@
+# The places in the scene Universe: planets, moons, stars and the galaxy.
+click Universe
+ready
+
+# A click on a planet in the picture selects it. On 1 January 2025 Mars is at this place.
+click Inner planets
+wait 200
+at 1079 301
+wait 130
+expect Radius: 3396 km
+
+# The sliders for the picture
+light 600 350 200 200: 0.2
+set Exposure 0.1
+wait 5
+dark 600 350 200 200: 0.1
+set Exposure 1
+set Contrast 1.5
+set Colour strength 0
+wait 5
+set Contrast 1
+set Colour strength 1
+set Field of view (degrees) 20
+wait 5
+set Field of view (degrees) 45
+
+click Venus
+wait 130
+expect Type: Planet
+light 600 350 200 200: 0.1
+click Clouds and haze
+wait 60
+type ##Find = Titan
+wait 130
+expect Type: Moon
+light 550 350 200 200: 0.02
+click Clouds and haze
+click ##Moons
+wait 5
+click Io (Jupiter)
+wait 30
+expect Orbit: 1.769
+type ##Find = Vega
+wait 130
+expect Distance: 25.04 light years
+# A flight from a far star to a planet needs two seconds.
+click Mars
+wait 130
+expect Type: Planet
+light 600 350 200 200: 0.05
+click Saturn
+wait 130
+light 600 350 200 200: 0.05
+click Near stars
+wait 150
+click Milky Way
+wait 200
+above Speed of the Sun: 220
+below Speed of the Sun: 245
+light 500 300 400 300: 0.01
+click Gravity
+click Magnetic
+click Radiation
+wait 30
+click Gravity
+click Magnetic
+click Radiation
+click Earth
+wait 200
+expect Type: Planet
+light 600 300 250 250: 0.1

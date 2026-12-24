@@ -1,5 +1,8 @@
-# Builds the program with the Visual Studio C++ tools. Usage: ./build.ps1 [-Test] [-Run]
-param([switch]$Test, [switch]$Run, [string]$BuildDir = "$PSScriptRoot\build")
+# Builds the program with the Visual Studio C++ tools. Usage: ./build.ps1 [-Test] [-Robot] [-Run]
+# -Test  runs the unit tests of the physics.
+# -Robot runs the tests of the complete program: a robot uses the menus. This needs a graphics card.
+# -Run   starts the program.
+param([switch]$Test, [switch]$Robot, [switch]$Run, [string]$BuildDir = "$PSScriptRoot\build")
 # Windows tools fail when a path has more than 260 characters. A long project path needs a short build folder.
 if (-not $PSBoundParameters.ContainsKey("BuildDir") -and $PSScriptRoot.Length -gt 110) { $BuildDir = "$env:TEMP\QuantumCosmos-build"; Write-Host "The project path is long. The build folder is $BuildDir" }
 $ErrorActionPreference = 'Stop'
@@ -22,5 +25,6 @@ $cm = "$vs\Common7\IDE\CommonExtensions\Microsoft\CMake"
 $env:PATH = "$cm\CMake\bin;$cm\Ninja;$env:PATH"
 if (-not (Test-Path "$BuildDir\build.ninja")) { cmake -S $PSScriptRoot -B $BuildDir -G Ninja -DCMAKE_BUILD_TYPE=Release; if ($LASTEXITCODE) { exit 1 } }
 cmake --build $BuildDir; if ($LASTEXITCODE) { exit 1 }
-if ($Test) { ctest --test-dir $BuildDir -j 4 --output-on-failure; if ($LASTEXITCODE) { exit 1 } }
+if ($Test) { ctest --test-dir $BuildDir -LE robot -j 4 --output-on-failure; if ($LASTEXITCODE) { exit 1 } }
+if ($Robot) { ctest --test-dir $BuildDir -L robot -j 2 --output-on-failure; if ($LASTEXITCODE) { exit 1 } }
 if ($Run) { Push-Location $PSScriptRoot; & "$BuildDir\QuantumCosmos.exe"; Pop-Location }
