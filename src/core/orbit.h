@@ -1,6 +1,6 @@
 // Orbital mechanics: two-body (Kepler) orbits, the N-body integrator and the ephemeris.
 #pragma once
-#include "util.h"
+#include "gbs.h"
 #include <atomic>
 #include <mutex>
 #include <thread>
@@ -33,10 +33,8 @@ struct GravityOptions {
     bool relativity = true;
 };
 
-// One accurate adaptive integration step for the N-body problem. The method is
-// Gragg-Bulirsch-Stoer: it does the same step with 2, 4, 6... sub-steps and extrapolates the
-// results to a sub-step length of zero. The order is high, thus steps of 1-2 days are
-// sufficient for the planets.
+// The N-body problem for the solar system: gravity, general relativity and an accurate adaptive integrator
+// (see gbs.h). Steps of 1-2 days are sufficient for the planets.
 class NBody {
 public:
     std::vector<Body> bodies;
@@ -50,8 +48,7 @@ public:
     double energy() const;
     bool mergeCollisions(); // perfect inelastic collisions
 private:
-    void midpoint(double H, int n, std::vector<dvec3> &r, std::vector<dvec3> &v) const;
-    std::vector<dvec3> a0;
+    GbsStep integrator;
 };
 
 // The motion of the planets for a range of dates. Two background threads integrate forward and

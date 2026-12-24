@@ -144,104 +144,27 @@ void NBody::accelerations(const std::vector<dvec3> &r, const std::vector<dvec3> 
         }
 }
 
-// Gragg's modified midpoint rule: goes over the interval H with n equal sub-steps.
-// Its error contains only even powers of the sub-step. This makes the extrapolation in step() so efficient.
-void NBody::midpoint(double H, int n, std::vector<dvec3> &r, std::vector<dvec3> &v) const {
-    size_t N = bodies.size();
-    double s = H / n;
-    std::vector<dvec3> rp(N), vp(N), rc(N), vc(N), a;
-    for (size_t i = 0; i < N; ++i) {
-        rp[i] = bodies[i].r;
-        vp[i] = bodies[i].v;
-        rc[i] = rp[i] + s * vp[i];
-        vc[i] = vp[i] + s * a0[i];
-    }
-    for (int q = 1; q < n; ++q) {
-        accelerations(rc, vc, a);
-        for (size_t i = 0; i < N; ++i) {
-            dvec3 rn = rp[i] + 2 * s * vc[i], vn = vp[i] + 2 * s * a[i];
-            rp[i] = rc[i];
-            vp[i] = vc[i];
-            rc[i] = rn;
-            vc[i] = vn;
-        }
-    }
-    accelerations(rc, vc, a);
-    r.resize(N);
-    v.resize(N);
-    for (size_t i = 0; i < N; ++i) {
-        r[i] = 0.5 * (rc[i] + rp[i] + s * vc[i]);
-        v[i] = 0.5 * (vc[i] + vp[i] + s * a[i]);
-    }
-}
-
-// One Bulirsch-Stoer step. Row j uses 2 (j + 1) sub-steps. The extrapolation table then estimates the result
-// for infinitely many sub-steps. If the rows do not agree, the step is too long and becomes half as long.
+// One step of the integrator in gbs.h. A body that merged into a different body moves with that body.
 void NBody::step(double dir) {
-    constexpr int K = 8;
     size_t N = bodies.size();
-    std::vector<dvec3> r0(N), v0(N);
+    std::vector<dvec3> r(N), v(N);
     for (size_t i = 0; i < N; ++i) {
-        r0[i] = bodies[i].r;
-        v0[i] = bodies[i].v;
+        r[i] = bodies[i].r;
+        v[i] = bodies[i].v;
     }
-    accelerations(r0, v0, a0);
-    std::vector<dvec3> Tr[K], Tv[K];
-    for (;;) {
-        h = std::min(h, maxStep);
-        int good = -1;
-        for (int j = 0; j < K && good < 0; ++j) {
-            std::vector<dvec3> r, v;
-            midpoint(dir * h, 2 * (j + 1), r, v);
-            double err = 0;
-            Tr[j] = r;
-            Tv[j] = v;                         // column 0 of row j
-            for (int q = j - 1; q >= 0; --q) { // Aitken-Neville extrapolation in (sub-step)^2
-                double ratio = double(j + 1) / (q + 1), f = 1 / (ratio * ratio - 1);
-                err = 0;
-                for (size_t i = 0; i < N; ++i) {
-                    dvec3 dr = (r[i] - Tr[q][i]) * f, dv = (v[i] - Tv[q][i]) * f;
-                    r[i] += dr;
-                    v[i] += dv;
-                    Tr[q][i] = r[i];
-                    Tv[q][i] = v[i];
-                    // Relative error, with the distance that the body moves in one step as the scale.
-                    if (mergedInto[i] < 0)
-                        err = std::max(err, glm::length(dr) / (glm::length(r[i] - r0[i]) +
-                                                               1e-3 * glm::length(r[i]) + 1e-9));
-                }
-            }
-            // Now r and v contain the best estimate of this row (also in Tr[0], Tv[0]).
-            if (j >= 2 && err < tolerance * 10) {
-                good = j;
-                for (size_t i = 0; i < N; ++i)
-                    if (mergedInto[i] < 0) {
-                        bodies[i].r = r[i];
-                        bodies[i].v = v[i];
-                    }
-            }
-        }
-        if (good >= 0) {
-            t += dir * h;
-            h *= good <= 4 ? 1.4 : good >= 7 ? 0.75 : 1.0;
-            break;
-        }
-        h *= 0.5;
-        if (h < 1e-3) { // A singular encounter. Take a short simple step and continue.
-            for (size_t i = 0; i < N; ++i) {
-                bodies[i].v += dir * h * a0[i];
-                bodies[i].r += dir * h * bodies[i].v;
-            }
-            t += dir * h;
-            h = 1;
-            break;
-        }
+    h = std::min(h, maxStep);
+    integrator.tolerance = tolerance;
+    t += dir * integrator.advance(
+                   r, v, dir, h, 1e300,
+                   [this](const std::vector<dvec3> &x, const std::vector<dvec3> &u, std::vector<dvec3> &a) {
+                       accelerations(x, u, a);
+                   },
+                   [this](size_t i) { return mergedInto[i] < 0; });
+    for (size_t i = 0; i < N; ++i) {
+        size_t from = mergedInto[i] < 0 ? i : size_t(mergedInto[i]);
+        bodies[i].r = r[from];
+        bodies[i].v = v[from];
     }
-    for (size_t i = 0; i < N; ++i)
-        if (mergedInto[i] >= 0) {
-            bodies[i].r = bodies[mergedInto[i]].r;
-            bodies[i].v = bodies[mergedInto[i]].v;
-        }
 }
 
 // Joins two bodies when their surfaces touch. The mass, the centre of mass and the momentum stay the same.
