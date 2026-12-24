@@ -53,6 +53,12 @@ struct SurfaceMap {
 
 const SurfaceMap *surfaceMap(const std::string &name); // nullptr when the body has no entry
 
+// Fills in the maps, the colours, the air and the rings of a real planet or moon. `radius` is in km. A body
+// with a size of a few pixels does not need its maps, then `close` is false. Without clouds, you see the
+// ground of Venus and Titan (radar and infrared pictures).
+void realLook(PlanetLook &p, TextureCache &files, const std::string &name, double radius, bool close,
+              bool clouds);
+
 // Holds the GPU program. Each scene that draws planets has one painter.
 class PlanetPainter {
 public:

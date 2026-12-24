@@ -1,17 +1,11 @@
 // The universe scene: planets, moons, asteroids, comets, 109 000 real stars and the Milky Way.
 // All positions are double precision, in kilometres, relative to the centre of mass of the solar system.
-#include "scene.h"
+#include "draw.h"
 #include "planet.h"
 #include "plates.h"
-#include "sky.h"
-#include "../core/solar.h"
 #include <algorithm>
 
 namespace qc {
-// In cosmos.cpp. Draws a star with its corona.
-void drawStar(App &a, Shader &s, const View &v, dvec3 centre, double radius, double T, float power,
-              const mat3 &rot, GLuint tex);
-
 // One continuous scene from the surface of a moon to the full galaxy. Near the Sun, the clock is a
 // calendar. Farther away than 120 pc, the clock counts millions of years. The third clock is for the plate
 // tectonics of one planet. While it runs, the calendar stands still.
@@ -26,19 +20,17 @@ class UniverseScene : public Scene {
 
 public:
     PlanetPainter planet;
-    Shader sun{"planet.vert", "sun.frag"}, starS{"stars.vert", "stars.frag"},
-        astS{"asteroids.vert", "stars.frag"}, galS{"galaxy.vert", "stars.frag"};
-    MilkyWay sky;
-    // Buffers on the GPU: real stars, asteroids and the sample stars of the galaxy model.
-    Mesh starM{sizeof(Star), {{3, 0}, {3, 12}, {2, 24}}, 0}, astM{48, {{4, 0}, {4, 16}, {4, 32}}, 0},
-        galM{48, {{4, 0}, {4, 16}, {4, 32}}, 0};
+    Shader sun{"planet.vert", "sun.frag"}, astS{"asteroids.vert", "stars.frag"},
+        galS{"galaxy.vert", "stars.frag"};
+    StarField sky; // the real stars and the glow of the Milky Way
+    // Buffers on the GPU: asteroids and the sample stars of the galaxy model.
+    Mesh astM{48, {{4, 0}, {4, 16}, {4, 32}}, 0}, galM{48, {{4, 0}, {4, 16}, {4, 32}}, 0};
     GLuint vao = 0;
     // Bodies 0 to 13 come from the JPL file. The objects of the user start at number 14.
     std::vector<Body> bodies;
     std::vector<CustomBody> custom;
     std::vector<Moon> moons;
     std::vector<SmallBody> asteroids, comets;
-    std::vector<Star> stars;
     std::vector<StarName> names;
     Ephemeris eph;
     std::vector<dvec3> R, V, moonPos;
@@ -62,12 +54,9 @@ public:
     dvec3 shift{0};
     double starBright = 1, galBright = 1, arms = 1, sizeBoost = 1, fillLight = 0;
     bool showClouds = true;
-    // Light meter of the camera: exposure, and how much the bright planets hide the stars (0 to 1)
-    double eyeExposure = 1, eyeDark = 0, meterTime = 0;
-    bool metered = false;
+    LightMeter eye;
     char search[64] = "";
     char dateText[32] = "2027-08-02";
-    mat3 toWorld;
     dvec3 sunG{-8.178, 0, .0208};
     using Scene::Scene;
 
@@ -97,7 +86,7 @@ public:
         moons = loadMoons(d, bodies);
         asteroids = loadAsteroids(d);
         comets = loadComets(d);
-        stars = loadStars(d);
+        sky.load();
         names = loadStarNames(d);
         if (bodies.size() < 10) {
             printf("The data folder is not complete. Run: python tools/fetch_data.py\n");
@@ -110,7 +99,6 @@ public:
         grav = {};
         sunMass = 1;
         restartEphemeris(true);
-        starM.upload(stars.data(), stars.size(), false);
         eph.sample(0, R, V);
         std::vector<vec4> a;
         for (auto &s : asteroids) {
@@ -129,14 +117,6 @@ public:
         }
         astM.upload(a.data(), a.size() / 3, false);
         glCreateVertexArrays(1, &vao);
-        auto dir = [](double ra, double de) {
-            ra *= k::pi / 180;
-            de *= k::pi / 180;
-            return equatorialToEcliptic({cos(de) * cos(ra), cos(de) * sin(ra), sin(de)});
-        };
-        dvec3 z = dir(192.85948, 27.12825), x = dir(266.40499, -28.93617);
-        x = glm::normalize(x - z * glm::dot(x, z));
-        toWorld = mat3(vec3(x), vec3(glm::cross(z, x)), vec3(z));
         buildGalaxy();
         rate = rates[Calendar];
         cam.maxDist = 45000 * k::pc_km;
@@ -392,10 +372,10 @@ public:
         case KAsteroid:
             return R[0] + smallBodyPosition(asteroids[f.index], jd) * k::au_km;
         case KStar:
-            return dvec3(stars[f.index].pos) * k::pc_km +
-                   dvec3(stars[f.index].vel) * k::pc_km * ((jd - k::J2000) / 365.25);
+            return dvec3(sky.stars[f.index].pos) * k::pc_km +
+                   dvec3(sky.stars[f.index].vel) * k::pc_km * ((jd - k::J2000) / 365.25);
         default:
-            return dvec3(toWorld * vec3(-sunG)) * 1000. * k::pc_km;
+            return dvec3(sky.toWorld * vec3(-sunG)) * 1000. * k::pc_km;
         }
     }
 
@@ -622,54 +602,16 @@ public:
                           float(pm->albedo * phase * rp * rp / (far_ * far_));
         }
         // The maps. A body with a size of a few pixels does not need them.
-        const SurfaceMap *m = surfaceMap(nm);
-        bool near_ = v.pixels(rad, dist) > 4, gas = b && b->radius > 20000, earth = nm == "Earth";
-        double real = b ? b->radius : moon >= 0 ? moons[moon].radius : rad;
-        p.colour = b ? b->colour : vec3(.5f, .485f, .46f);
-        if (m) {
-            p.light = m->albedo / m->mapMean;
-            p.tint = m->tint;
-            p.relief = float(m->relief / (real * 1000));
-            if (near_) {
-                p.day = r.textures.get(m->day);
-                p.heightMap = r.textures.get(m->height);
-            }
-        }
-        if (b) {
-            p.airColour = b->airColour;
-            p.airHeight = float(b->airHeight / b->radius);
-            p.airDensity = float(b->airDensity);
-        }
-        p.craters = !earth && !gas && nm != "Venus" && nm != "Titan" && nm != "Io" && nm != "Europa";
-        if (nm == "Titan") { // thick orange haze up to 200 km, and a thin blue layer above it
-            p.colour = {.62f, .36f, .10f};
-            p.haze = .93f;
-            p.airColour = {.35f, .45f, 1};
-            p.airHeight = 22 / 2574.7f;
-            p.airDensity = .3f;
-        }
-        bool ground = !showClouds || (tect.on && tect.body == nm); // the plates are below the clouds
-        if (ground && (nm == "Venus" || nm == "Titan")) {          // the radar and infrared view
-            p.haze = p.airDensity = 0;
-            if (nm == "Venus" && near_) {
-                p.day = r.textures.get("8k_venus_surface.jpg");
-                p.heightMap = r.textures.get("h_venus.png");
-                p.relief = float(3 / (real * 1000));
-                p.light = 1;
-            }
-        }
-        if (earth && near_) {
-            p.earth = true;
-            p.ozone = 1;
-            p.night = r.textures.get("8k_earth_nightmap.jpg");
-            p.cloudMap = r.textures.get("8k_earth_clouds.jpg", false);
+        bool near_ = v.pixels(rad, dist) > 4;
+        // The plates are below the clouds, thus the clouds of Venus must go.
+        realLook(p, r.textures, nm,
+                 b           ? b->radius
+                 : moon >= 0 ? moons[moon].radius
+                             : rad,
+                 near_, showClouds && !(tect.on && tect.body == nm));
+        if (nm == "Earth") {
             p.clouds = showClouds ? 1.f : 0.f;
             p.cloudShift = float(std::fmod((jd - k::epoch) * .02 / (2 * k::pi), 1.));
-        }
-        if (nm == "Saturn" && near_) {
-            p.ringMap = r.textures.get("8k_saturn_ring_alpha.png");
-            p.ringIn = float(74500 / real);
-            p.ringOut = float(140220 / real);
         }
         if (cb) { // an object that the user made
             bool giant = cb->kind.find("giant") != std::string::npos;
@@ -687,44 +629,21 @@ public:
         planet.draw(r, p);
     }
 
-    // The camera adapts to the light, as a real camera or an eye does. Next to a sunlit planet the exposure
-    // is short, thus the faint stars and the Milky Way almost disappear and space is black. A dark body,
-    // for example the Moon, needs a longer exposure than white Enceladus.
+    // Shows all large bodies to the light meter of the camera.
     void meter(const View &v) {
-        double sum = 0, weight = 0, lit = 0;
+        eye.begin();
         auto look = [&](const std::string &nm, dvec3 p, double rad) {
-            dvec3 d = p - v.eye;
-            double dist = glm::length(d), size = v.pixels(rad, dist) / (v.h * .5);
-            if (size < .004) return;
-            // Is a part of the body in the picture?
-            double off = std::acos(std::clamp(glm::dot(d / dist, dvec3(v.fwd)), -1., 1.)),
-                   half = std::atan(v.tanHalf * std::hypot(1., double(v.aspect())));
-            if (off - std::asin(std::min(1., rad / dist)) > half) return;
-            double day = .5 + .5 * glm::dot(-d / dist, glm::normalize(R[0] - p)); // lit part of the disc
-            if (tect.holds(nm) && (tect.still || tect.sideLight)) day = .82;      // see drawBody
+            if (!LightMeter::sees(v, p, rad)) return;
+            double day = .5 + .5 * glm::dot(glm::normalize(v.eye - p), glm::normalize(R[0] - p)); // lit part
+            if (tect.holds(nm) && (tect.still || tect.sideLight)) day = .82; // see drawBody
             auto *m = surfaceMap(nm);
-            double w = std::min(size * size, 1.) * (.1 + day);
-            sum += w * std::log(m ? m->albedo : .3);
-            weight += w;
-            lit += std::min(size * size, 1.) * day;
+            eye.body(v, p, rad, day, m ? m->albedo : .3);
         };
         for (size_t i = 1; i < bodies.size(); ++i) look(bodies[i].name, bodyPos(int(i)), bodies[i].radius);
         for (size_t i = 0; i < moons.size(); ++i)
             look(moons[i].name, bodyPos(bodyIndex(moons[i].parent)) + moonPos[i], moons[i].radius);
-        // The Sun fills the picture: use a dark filter, as each Sun telescope does.
-        dvec3 d0 = R[0] - v.eye;
-        double sunSize = v.pixels(695700, glm::length(d0)) / (v.h * .5), sunIn = 0;
-        if (glm::dot(d0, dvec3(v.fwd)) > 0) sunIn = std::clamp((sunSize - .04) / .3, 0., 1.);
-        double part = std::clamp(weight / .02, 0., 1.);
-        double wantE = weight > 0 ? 1 + (std::pow(.31 / std::exp(sum / weight), .62) - 1) * part : 1,
-               wantA = std::clamp(lit / .08, 0., 1.);
-        wantE = glm::mix(wantE, .8, sunIn);
-        wantA = std::max(wantA, sunIn);
-        double k_ = metered ? 1 - std::exp(-(app.wall - meterTime) / .45) : 1; // the eye needs some time
-        meterTime = app.wall;
-        metered = true;
-        eyeExposure += (wantE - eyeExposure) * k_;
-        eyeDark += (wantA - eyeDark) * k_;
+        eye.sun(v, R[0], 695700);
+        eye.end(app.wall);
     }
 
     // A name at a 3D position. A name does not appear when the planet in the focus hides the object.
@@ -740,69 +659,43 @@ public:
         app.label(v, p, text, colour, dy);
     }
 
-    // Draws the present Kepler ellipse of a body. The points are close together near the body,
-    // because the camera is frequently there.
-    void orbitLine(const View &v, dvec3 centre, double mu, dvec3 r, dvec3 vel, vec4 c, float width) {
-        auto e = elementsFromState(mu, r, vel);
-        if (!(e.e < .9995) || e.a <= 0) return;
-        dvec3 p, q;
-        orbitAxes(e.i, e.node, e.peri, p, q);
-        double E0 = solveKepler(e.M, e.e), b = std::sqrt(1 - e.e * e.e);
-        vec3 last;
-        const int N = 240;
-        for (int i = 0; i <= N; ++i) {
-            double s = i * 2. / N - 1, E = E0 + k::pi * s * std::abs(s) * (.15 + .85 * std::abs(s));
-            vec3 x = v.rel(centre + e.a * ((cos(E) - e.e) * p + b * sin(E) * q));
-            if (i) {
-                float f = float(.18 + .82 * std::pow(1 - std::clamp(-s, 0., 1.), 1.) * (s < 0 ? 1 : .35));
-                vec4 k_ = c;
-                k_.a *= f;
-                app.r.line(last, x, k_, k_, width);
-            }
-            last = x;
-        }
-    } // bright behind the body, weak in front of it
-
     // Draws from far to near: galaxy glow, stars, asteroids, paths, overlays, planets.
     void draw(const View &v) override {
         auto &r = app.r;
         r.ao = 0;
         tect.prepare(app.ov.plates);
         meter(v);
-        r.exposure = float(1.12 * eyeExposure);
-        r.bloom = float(glm::mix(.06, .012, eyeDark)); // little glow: space has no air that scatters light
+        r.exposure = float(1.12 * eye.exposure);
+        r.bloom = float(glm::mix(.06, .012, eye.dark)); // little glow: space has no air that scatters light
         r.vignette = .2f;
-        r.contrast = float(glm::mix(1.06, 1.2, eyeDark));
+        r.contrast = float(glm::mix(1.06, 1.2, eye.dark));
         dvec3 eyePc = (v.eye - R[0]) / k::pc_km;
         double fromSun = glm::length(eyePc);
-        dvec3 eyeG = sunG + dvec3(glm::transpose(toWorld) * vec3(eyePc / 1000.));
+        dvec3 eyeG = sunG + dvec3(glm::transpose(sky.toWorld) * vec3(eyePc / 1000.));
         float zoom = float(std::clamp(std::log10(std::max(fromSun, 1e-9) / 300) / 1.3, 0.,
                                       1.)); // 0 near the Sun, 1 outside of the star catalogue
         glDisable(GL_DEPTH_TEST);
         if (showGalaxy) { // the glow of the galaxy
             MilkyWay::Look look;
             look.eye = vec3(eyeG);
-            look.toWorld = toWorld;
+            look.toWorld = sky.toWorld;
             look.gyr = float(gyr);
             look.pattern = float(gal.patternSpeed * kmskpc_to_radGyr);
             look.arms = float(arms);
-            sky.draw(r, look, float(galBright * glm::mix(.035 * (1 - .95 * eyeDark), .3, double(zoom))),
-                     zoom <= 0 && clock != Galaxy);
+            sky.milky.draw(r, look,
+                           float(galBright * glm::mix(.035 * (1 - .95 * eye.dark), .3, double(zoom))),
+                           zoom <= 0 && clock != Galaxy);
         }
         r.blend(2);
         glDepthMask(0);
         if (zoom < 1) {
-            starS.use();
-            starS.set("uEye", vec3(eyePc));
-            starS.set("uYears", float((jd - k::J2000) / 365.25));
-            starS.set("uBright", float(16 * starBright * (1 - .6 * eyeDark) / eyeExposure));
-            starS.set("uFade", 1 - zoom);
-            starM.draw(GL_POINTS);
+            sky.drawStars(vec3(eyePc), (jd - k::J2000) / 365.25,
+                          float(16 * starBright * (1 - .6 * eye.dark) / eye.exposure), 1 - zoom);
         }
         if (zoom > 0 && showGalaxy) {
             galS.use();
             galS.set("uEye", vec3(eyeG));
-            galS.set("uToWorld", toWorld);
+            galS.set("uToWorld", sky.toWorld);
             galS.set("uGyr", float(gyr));
             galS.set("uPattern", float(gal.patternSpeed * kmskpc_to_radGyr));
             galS.set("uArm", float(arms));
@@ -847,7 +740,7 @@ public:
         if (app.ov.labels && (starNames || (fromSun > .3 && zoom < .4))) {
             int c = 0;
             for (auto &n : names) {
-                auto &s = stars[n.index];
+                auto &s = sky.stars[n.index];
                 double d = glm::distance(dvec3(s.pos), eyePc),
                        m = s.absMag + 5 * std::log10(std::max(d, 1e-6)) - 5;
                 if (m > 3.2 || ++c > 90) continue;
@@ -1012,13 +905,13 @@ public:
         if (!app.ov.paths) return;
         float near_ = float(std::clamp(cam.dist / 3e7, .12,
                                        1.) *
-                            (1 - .8 * eyeDark)); // near a bright planet, the paths of the others are weaker
+                            (1 - .8 * eye.dark)); // near a bright planet, the paths of the others are weaker
         double sun = bodies[0].gm * grav.gScale;
         for (size_t i = 1; i < bodies.size(); ++i) {
             if (bodies[i].name == "Moon") {
                 if (glm::distance(R[4], v.eye) < 4e7)
-                    orbitLine(v, R[3], (bodies[3].gm + bodies[4].gm) * grav.gScale, R[4] - R[3], V[4] - V[3],
-                              {.55f, .6f, .7f, .6f}, 1.4f);
+                    orbitLine(app, v, R[3], (bodies[3].gm + bodies[4].gm) * grav.gScale, R[4] - R[3],
+                              V[4] - V[3], {.55f, .6f, .7f, .6f}, 1.4f);
                 continue;
             }
             auto *b = infoFor(bodies[i].name);
@@ -1028,7 +921,7 @@ public:
             if (v.pixels(sz, glm::distance(R[0], v.eye)) < 6) continue;
             double own = glm::distance(R[i], v.eye);
             if (own < bodies[i].radius * 30) a *= float(own / bodies[i].radius / 30) * .5f;
-            orbitLine(v, R[0], sun + bodies[i].gm, R[i] - R[0], V[i] - V[0], vec4(c, a * near_), 1.6f);
+            orbitLine(app, v, R[0], sun + bodies[i].gm, R[i] - R[0], V[i] - V[0], vec4(c, a * near_), 1.6f);
         }
         for (size_t i = 0; i < moons.size(); ++i) {
             int p = bodyIndex(moons[i].parent);
@@ -1041,7 +934,7 @@ public:
                 dvec3 q = s == 0 || s == 96 ? z : moons[i].position(jd - s / 96. * 2 * k::pi / n);
                 vec3 x = v.rel(bodyPos(p) + q);
                 if (s) {
-                    vec4 c(.5f, .58f, .7f, float(.32 * (1 - .55 * eyeDark)) * (1 - s / 110.f));
+                    vec4 c(.5f, .58f, .7f, float(.32 * (1 - .55 * eye.dark)) * (1 - s / 110.f));
                     app.r.line(last, x, c, c, 1.3f);
                 }
                 last = x;
@@ -1052,24 +945,13 @@ public:
                 dvec3 w, h = smallBodyPosition(comets[i], jd, &w);
                 bool f = focus.kind == KComet && focus.index == int(i);
                 if ((f || glm::length(h) < 8) && cam.dist > 1e7)
-                    orbitLine(v, R[0], bodies[0].gm, h * k::au_km, w * (k::au_km / 86400),
+                    orbitLine(app, v, R[0], bodies[0].gm, h * k::au_km, w * (k::au_km / 86400),
                               {.3f, .8f, .75f, (f ? .8f : .3f) * near_}, 1.3f);
             }
         if (focus.kind == KAsteroid) {
             dvec3 w, h = smallBodyPosition(asteroids[focus.index], jd, &w);
-            orbitLine(v, R[0], bodies[0].gm, h * k::au_km, w * (k::au_km / 86400), {.9f, .75f, .5f, .8f},
+            orbitLine(app, v, R[0], bodies[0].gm, h * k::au_km, w * (k::au_km / 86400), {.9f, .75f, .5f, .8f},
                       1.5f);
-        }
-    }
-
-    // A circle in the plane of the axes a and b.
-    void circle(const View &v, dvec3 c, double rad, vec4 col, dvec3 a = {1, 0, 0}, dvec3 b = {0, 1, 0}) {
-        vec3 l;
-        for (int q = 0; q <= 160; ++q) {
-            double t = q * k::pi / 80;
-            vec3 x = v.rel(c + (a * cos(t) + b * sin(t)) * rad);
-            if (q) app.r.line(l, x, col, col, 1.7f);
-            l = x;
         }
     }
 
@@ -1139,7 +1021,7 @@ public:
                 double D = glm::length(d), hill = D * std::cbrt(bodies[fp].gm / (3 * bodies[0].gm));
                 dvec3 u = d / D, w = glm::normalize(glm::cross(glm::cross(d, V[fp] - V[0]), d));
                 if (v.pixels(hill, glm::distance(fpos, v.eye)) > 8)
-                    circle(v, fpos, hill, {.9f, .8f, .3f, .5f});
+                    circleLine(app, v, fpos, hill, {.9f, .8f, .3f, .5f});
 
                 struct {
                     const char *n;
@@ -1224,9 +1106,9 @@ public:
         if (app.ov.radiation) {
             double t = app.wall;
             if (wide) {
-                circle(v, R[0], .95 * k::au_km, {.3f, 1, .4f, .8f});
-                circle(v, R[0], 1.67 * k::au_km, {.3f, 1, .4f, .8f});
-                circle(v, R[0], 2.7 * k::au_km, {.45f, .7f, 1, .7f});
+                circleLine(app, v, R[0], .95 * k::au_km, {.3f, 1, .4f, .8f});
+                circleLine(app, v, R[0], 1.67 * k::au_km, {.3f, 1, .4f, .8f});
+                circleLine(app, v, R[0], 2.7 * k::au_km, {.45f, .7f, 1, .7f});
                 tag(v, R[0] + dvec3(0, 1.3 * k::au_km, 0), "habitable zone", IM_COL32(110, 255, 130, 230));
                 tag(v, R[0] + dvec3(0, 2.7 * k::au_km, 0), "snow line", IM_COL32(140, 185, 255, 230));
             }
@@ -1290,7 +1172,7 @@ public:
     void deepOverlays(const View &v, dvec3) {
         dvec3 c = position({KGalaxy, 0});
         double kpc = 1000 * k::pc_km;
-        auto at = [&](double x, double y, double z) { return c + dvec3(toWorld * vec3(x, y, z)) * kpc; };
+        auto at = [&](double x, double y, double z) { return c + dvec3(sky.toWorld * vec3(x, y, z)) * kpc; };
         auto &r = app.r;
         if (app.ov.paths) {
             vec3 l;
@@ -1379,7 +1261,7 @@ public:
             if (focus.kind == KBody) ui::row("Orbit speed", "%.2f km/s", glm::length(V[focus.index] - V[0]));
         }
         if (focus.kind == KStar) {
-            auto &s = stars[focus.index];
+            auto &s = sky.stars[focus.index];
             ui::row("Distance", "%.2f light years", glm::length(s.pos) * 3.26156);
             ui::row("Temperature", "%.0f K", colourTemperature(s.bv));
             ui::row("Luminosity", "%s Suns", number(std::pow(10, (4.83 - s.absMag) / 2.5)).c_str());

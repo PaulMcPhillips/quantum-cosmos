@@ -1,39 +1,12 @@
 // Scenes for the formation of planets, the Forge (make an object from elements), black holes and galaxy
 // collisions.
-#include "scene.h"
+#include "draw.h"
 #include "planet.h"
 #include "../core/life.h"
 #include "../core/orbit.h"
 #include <glm/gtc/type_ptr.hpp>
 
 namespace qc {
-// An empty vertex array. The shader makes the four corners from the vertex number.
-static GLuint quadVao() {
-    static GLuint v = 0;
-    if (!v) glCreateVertexArrays(1, &v);
-    return v;
-}
-
-// Draws a star. The shader calculates the exact sphere for each pixel, thus the edge is always round.
-void drawStar(App &a, Shader &s, const View &v, dvec3 centre, double radius, double T, float power,
-              const mat3 &rot, GLuint tex) { // `radius` in scene units
-    vec3 c = vec3((centre - v.eye) / radius);
-    a.r.blend(1);
-    s.use();
-    s.set("uCentre", c);
-    s.set("uOuter", 5.f);
-    s.set("uRot", rot);
-    s.set("uTemp", float(T));
-    s.set("uUnit", float(radius));
-    s.set("uPower", power);
-    s.set("uSeed", float(T * .001));
-    s.set("uHasTex", tex ? 1 : 0);
-    glBindTextureUnit(0, tex);
-    glBindVertexArray(quadVao());
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-    a.r.blend(0);
-}
-
 // ============================================================ Formation
 // A disc of rocks and ice becomes a planetary system. Units: au, years, solar masses.
 class FormationScene : public Stepped<Accretion::State> {

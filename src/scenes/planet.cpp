@@ -1,4 +1,5 @@
 #include "planet.h"
+#include "../core/solar.h"
 #include <algorithm>
 
 namespace qc {
@@ -44,6 +45,56 @@ const SurfaceMap *surfaceMap(const std::string &name) {
     for (auto &m : t)
         if (name == m.name) return &m;
     return nullptr;
+}
+
+void realLook(PlanetLook &p, TextureCache &files, const std::string &name, double radius, bool close,
+              bool clouds) {
+    const SurfaceMap *m = surfaceMap(name);
+    const BodyInfo *b = infoFor(name);
+    bool gas = b && b->radius > 20000, earth = name == "Earth";
+    p.colour = b ? b->colour : vec3(.5f, .485f, .46f);
+    if (m) {
+        p.light = m->albedo / m->mapMean;
+        p.tint = m->tint;
+        p.relief = float(m->relief / (radius * 1000));
+        if (close) {
+            p.day = files.get(m->day);
+            p.heightMap = files.get(m->height);
+        }
+    }
+    if (b) {
+        p.airColour = b->airColour;
+        p.airHeight = float(b->airHeight / b->radius);
+        p.airDensity = float(b->airDensity);
+    }
+    p.craters = !earth && !gas && name != "Venus" && name != "Titan" && name != "Io" && name != "Europa";
+    if (name == "Titan") { // thick orange haze up to 200 km, and a thin blue layer above it
+        p.colour = {.62f, .36f, .10f};
+        p.haze = .93f;
+        p.airColour = {.35f, .45f, 1};
+        p.airHeight = 22 / 2574.7f;
+        p.airDensity = .3f;
+    }
+    if (!clouds && (name == "Venus" || name == "Titan")) { // the radar and infrared view
+        p.haze = p.airDensity = 0;
+        if (name == "Venus" && close) {
+            p.day = files.get("8k_venus_surface.jpg");
+            p.heightMap = files.get("h_venus.png");
+            p.relief = float(3 / (radius * 1000));
+            p.light = 1;
+        }
+    }
+    if (earth && close) {
+        p.earth = true;
+        p.ozone = 1;
+        p.night = files.get("8k_earth_nightmap.jpg");
+        p.cloudMap = files.get("8k_earth_clouds.jpg", false);
+    }
+    if (name == "Saturn" && close) {
+        p.ringMap = files.get("8k_saturn_ring_alpha.png");
+        p.ringIn = float(74500 / radius);
+        p.ringOut = float(140220 / radius);
+    }
 }
 
 // Sends the numbers to the shader and draws one rectangle that covers the planet. The shader calculates the
