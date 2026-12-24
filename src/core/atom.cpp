@@ -137,12 +137,8 @@ double electronDensity(const Element &e, double r) { // Slater-type orbitals
     return d;
 }
 
-// Converts a CSV cell to a number. An empty or incorrect cell gives 0.
-static double num(const std::string &s) {
-    try {
-        return s.empty() ? 0 : std::stod(s);
-    } catch (...) { return 0; }
-}
+// A short name, because the function below has many numbers. An empty or incorrect cell gives 0.
+static double num(const std::string &s) { return toNumber(s); }
 
 // Reads elements.csv and nuclides.csv from the folder.
 // Returns true only if it gets 118 elements and more than 3000 nuclides.
@@ -152,14 +148,14 @@ bool AtomData::load(const std::string &folder) {
     for (auto &r : readCsv(folder + "/elements.csv")) {
         if (r.size() < 16) continue;
         Element e;
-        e.z = std::stoi(r[0]);
+        e.z = int(num(r[0]));
         e.symbol = r[1];
         e.name = r[2];
         e.weight = num(r[3]);
         e.config = r[5];
         // Column 4 is a colour as 6 hexadecimal digits (RRGGBB).
         if (r[4].size() == 6) {
-            int c = std::stoi(r[4], nullptr, 16);
+            int c = int(std::strtol(r[4].c_str(), nullptr, 16));
             e.colour = vec3(c >> 16, c >> 8 & 255, c & 255) / 255.f;
         }
         e.chi = num(r[6]);
@@ -201,7 +197,7 @@ bool AtomData::load(const std::string &folder) {
     }
     for (auto &r : readCsv(folder + "/nuclides.csv")) {
         if (r.size() < 6) continue;
-        Nuclide q{std::stoi(r[0]), std::stoi(r[1]), r[2], num(r[3]), num(r[4]), r[5] == "1"};
+        Nuclide q{int(num(r[0])), int(num(r[1])), r[2], num(r[3]), num(r[4]), r[5] == "1"};
         table[{q.z, q.n}] = q;
     }
     return elements.size() == 118 && table.size() > 3000;

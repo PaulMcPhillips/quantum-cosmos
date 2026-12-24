@@ -12,6 +12,8 @@
 #include "../src/core/tectonics.h"
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
+#include <functional>
 #include <thread>
 #include <chrono>
 #include <cstdio>
@@ -1654,6 +1656,291 @@ static void game() {
         nothing);
 }
 
+// Waits until both threads of the calculation reached the end of the range.
+static void waitFor(const Ephemeris &e, double lo, double hi) {
+    while (e.readyFrom() > std::max(lo, e.firstTime()) || e.readyTo() < std::min(hi, e.lastTime()))
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+}
+
+// The place of an asteroid as the graphics card calculates it: a copy of shaders/asteroids.vert, also with
+// 32-bit numbers. P = axis to the perihelion and a, Q = second axis and e, M = mean anomaly at the start and
+// its change for each day.
+static vec3 shaderPlace(vec4 P, vec4 Q, float M0, float rate, float days) {
+    float e = Q.w, M = M0 + rate * days;
+    if (P.w > 0) M -= 6.2831853f * std::round(M / 6.2831853f);
+    float m = std::abs(M),
+          close = std::min(m / std::max(std::abs(1.f - e), 1e-9f), std::pow(6.f * m, 1.f / 3.f) * 1.1f), E;
+    if (P.w > 0) {
+        E = std::min(close, m + e);
+        for (int i = 0; i < 6; ++i) E -= (E - e * std::sin(E) - m) / std::max(1.f - e * std::cos(E), 1e-6f);
+        E *= glm::sign(M);
+        return P.w *
+               ((std::cos(E) - e) * vec3(P) + std::sqrt(std::max(1.f - e * e, 0.f)) * std::sin(E) * vec3(Q));
+    }
+    E = close < 2.2f ? close : std::asinh(m / (e - .5f));
+    for (int i = 0; i < 6; ++i) E -= (e * std::sinh(E) - E - m) / std::max(e * std::cosh(E) - 1.f, 1e-6f);
+    E *= glm::sign(M);
+    return P.w *
+           ((std::cosh(E) - e) * vec3(P) - std::sqrt(std::max(e * e - 1.f, 0.f)) * std::sinh(E) * vec3(Q));
+}
+
+// The player changes the solar system: bodies fall into other bodies, and the laws of physics change. Each
+// change starts the calculation again. The bodies that are gone must stay gone, and no mass can get lost.
+static void restart() {
+    const double Sun = k::gmSun_km, au = k::au_km;
+    // The Sun, a planet at 1 au, and two objects at rest. They fall straight into the Sun.
+    std::vector<Body> b{{"Sun", Sun, {0, 0, 0}, {0, 0, 0}, 695700},
+                        {"Planet", 398600., {au, 0, 0}, {0, std::sqrt(Sun / au), 0}, 6371},
+                        {"First", Sun * .01, {0, .2 * au, 0}, {0, 0, 0}, 70000},
+                        {"Second", Sun * .02, {0, -.3 * au, 0}, {0, 0, 0}, 70000}};
+    const double end = 100 * k::day;
+    Ephemeris whole;
+    whole.start(b, 0, -k::day, end, {});
+    waitFor(whole, -k::day, end);
+    auto story = whole.collisions(end);
+    check("Two objects at rest fall into the Sun",
+          story.size() == 2 && story[0].body == 2 && story[1].body == 3, double(story.size()));
+    if (story.size() == 2) {
+        // Time of the fall from the distance r between two points: pi / 2 * sqrt(r^3 / (2 GM)). The other
+        // object and the size of the Sun change it a little.
+        double r = .2 * au;
+        near("  the first after this number of days", story[0].t / k::day,
+             k::pi / 2 * std::sqrt(r * r * r / (2 * Sun * 1.01)) / k::day, .05);
+    }
+    near("  mass of the Sun after both collisions", whole.gm(0, end) / Sun, 1.03, 1e-12);
+    check("  the objects have no mass then", whole.gm(2, end) == 0 && whole.gm(3, end) == 0);
+    check("  before the collisions all bodies exist", whole.mergedInto(2, 0) < 0 && whole.gm(2, 0) > 0);
+
+    // Stop at day 40 and start again from this state, as the menu does after each change.
+    std::vector<dvec3> r, v, r2, v2;
+    const double stop = 40 * k::day;
+    whole.sample(stop, r, v);
+    std::vector<int> gone;
+    for (int i = 0; i < 4; ++i) {
+        b[i].r = r[i];
+        b[i].v = v[i];
+        b[i].gm = whole.gm(i, stop);
+        gone.push_back(whole.mergedInto(i, stop));
+    }
+    Ephemeris again;
+    again.start(b, stop, stop - k::day, end, {}, gone);
+    waitFor(again, stop - k::day, end);
+    whole.sample(end, r, v);
+    again.sample(end, r2, v2);
+    check("Start again after the collisions: difference after 60 days, km", glm::distance(r[1], r2[1]) < 5,
+          glm::distance(r[1], r2[1]));
+    check("  the objects are still gone", again.mergedInto(2, end) == 0 && again.mergedInto(3, end) == 0);
+    check("  and they move with the Sun", glm::distance(r2[2], r2[0]) == 0);
+    near("  mass of the Sun", again.gm(0, end) / Sun, 1.03, 1e-12);
+    check("  no second report of the same collision", again.collisions(end).empty());
+
+    // A heavier star swallows the Sun. It is then the centre for the relativity term, and nothing divides by
+    // zero.
+    std::vector<Body> h{
+        {"Sun", Sun, {0, 0, 0}, {0, 0, 0}, 695700},
+        {"Planet", 398600., {.5 * au, 0, 0}, {0, std::sqrt(Sun / au / .5), 0}, 6371},
+        {"Moon", 4900., {.5 * au + 384400., 0, 0}, {0, std::sqrt(Sun / au / .5) + 1, 0}, 1737},
+        {"Heavy", Sun * 3, {900000, 0, 0}, {0, 0, 0}, 1.5e6}};
+    Ephemeris heavy;
+    heavy.start(h, 0, 0, end, {});
+    waitFor(heavy, 0, end);
+    heavy.sample(end, r, v);
+    check("A heavier star swallows the Sun", heavy.mergedInto(0, end) == 3 && heavy.gm(0, end) == 0);
+    near("  its mass", heavy.gm(3, end) / Sun, 4, 1e-6);
+    bool good = true;
+    for (auto &x : r) good &= std::isfinite(glm::length(x));
+    check("  all places are normal numbers", good && glm::length(r[1]) < 3 * au, glm::length(r[1]) / au);
+    // A chain: the moon falls into the planet, and then the planet falls into the Sun. Both end in the Sun.
+    NBody chain;
+    chain.bodies = {h[0], h[1], h[2]};
+    chain.init();
+    chain.bodies[2].r = chain.bodies[1].r + dvec3(5000, 0, 0);
+    chain.mergeCollisions();
+    check("The moon falls into the planet", chain.mergedInto[2] == 1 && chain.mergedInto[1] < 0);
+    chain.bodies[1].r = {100000, 0, 0};
+    chain.mergeCollisions();
+    check("  then both fall into the Sun", chain.mergedInto[2] == 0 && chain.mergedInto[1] == 0);
+    near("  all mass is there", chain.bodies[0].gm, Sun + 398600. + 4900, 1e-14);
+    chain.bodies[1].r = chain.bodies[2].r = chain.bodies[0].r;
+    check("  the energy is a normal number", std::isfinite(chain.energy()));
+
+    // Two neutron stars at 200 km turn 80 times in each second. The memory is not large enough for 100 days
+    // of this. The range of dates is then shorter, and the program must know it.
+    std::vector<Body> fast{{"A", Sun * 1.4, {-100, 0, 0}, {0, -std::sqrt(Sun * 1.4 / 400), 0}, 12},
+                           {"B", Sun * 1.4, {100, 0, 0}, {0, std::sqrt(Sun * 1.4 / 400), 0}, 12}};
+    Ephemeris full;
+    GravityOptions newton;
+    newton.relativity = false;
+    full.start(fast, 0, 0, end, newton);
+    waitFor(full, 0, end);
+    check("Two neutron stars: the range of dates is shorter, seconds",
+          full.lastTime() < end && full.lastTime() >= 0, full.lastTime());
+    check("  the end of the range is ready", full.sample(full.lastTime(), r, v));
+
+    // ---- Comets, asteroids and moons are not in the N-body calculation. They also react to a change of the
+    // gravity.
+    const double jd = julianDate(2026, 5, 4), later[] = {0, 40, 900, 20000};
+    auto stones = loadAsteroids(dataDir());
+    double jump = 0, wrong = 0, speed = 0, gpu = 0;
+    int open = 0, inexact = 0, tests = 0;
+    // On a circle, v^2 = GM / r. A body escapes if v^2 is larger than 2 GM / r. Thus with 30 % of the gravity
+    // all asteroids leave, with 50 % approximately one half of them, and with 80 % only some.
+    for (double factor : {.3, .5, .8, 3.}) {
+        for (size_t i = 0; i < stones.size(); i += 5) {
+            SmallBody s = stones[i];
+            dvec3 v0, v1, r0 = smallBodyPosition(s, jd, &v0);
+            s.changeGravity(jd, realSunMu * factor);
+            open += s.a < 0;
+            jump = std::max(jump, glm::distance(smallBodyPosition(s, jd, &v1), r0));
+            speed = std::max(speed, glm::distance(v0, v1));
+            // The elements (a, e, the date of the perihelion) must describe the same orbit as the state.
+            double n = std::sqrt(s.mu / std::pow(std::abs(s.a), 3)), M = n * (jd - s.tp);
+            if (s.a > 0) M = std::remainder(M, 2 * k::pi);
+            for (double days : later) {
+                dvec3 exact = smallBodyPosition(s, jd + days);
+                vec3 p = shaderPlace(vec4(vec3(s.axisP), s.a), vec4(vec3(s.axisQ), s.e), float(M), float(n),
+                                     float(days));
+                double error = glm::distance(exact, dvec3(p)) / glm::length(exact);
+                ++tests;
+                if (!(error < .01)) ++inexact; // also for a result that is not a number
+                if (std::isfinite(error)) gpu = std::max(gpu, error);
+            }
+        }
+    }
+    check("New gravity: no asteroid jumps, au", jump < 1e-9, jump);
+    check("  no asteroid changes its speed, au/day", speed < 1e-9, speed);
+    check("  some asteroids leave the Sun", open > 1000, open);
+    check("  places from the graphics card with an error of more than 1 %", inexact <= tests / 5000, inexact);
+    wrong = 0;
+    for (auto c : loadComets(dataDir())) {
+        dvec3 v0, v1, r0 = smallBodyPosition(c, jd, &v0), r1;
+        c.changeGravity(jd, realSunMu * .7);
+        propagate(realSunMu * .7, r0, v0, 500, r1, v1);
+        wrong = std::max(wrong, glm::distance(smallBodyPosition(c, jd + 500), r1));
+    }
+    check("  comets: error after 500 days, au", wrong < 1e-9, wrong);
+
+    auto planets = loadPlanets(dataDir());
+    double ratio = 0, size = 0;
+    int left = 0, stay = 0;
+    jump = 0;
+    for (auto &real : loadMoons(dataDir(), planets)) {
+        Moon m = real;
+        m.changeGravity(jd, .45); // less than one half: all moons on almost circular orbits leave
+        left += m.escapes();
+        jump = std::max(jump, glm::distance(m.position(jd), real.position(jd)) / real.a);
+        m = real;
+        m.changeGravity(jd, 2);
+        stay += !m.escapes();
+        // The place at the date of the change becomes the farthest place of the new orbit: a = r / 1.5.
+        ratio = std::max(ratio, std::abs(m.a / (glm::length(real.position(jd)) / 1.5) - 1));
+        m.changeGravity(jd, .5); // back to the real value: the old size of the orbit again
+        size = std::max(size, std::abs(m.a / real.a - 1));
+    }
+    check("With 45 % of the gravity, all moons leave their planets", left == 20, left);
+    check("  with two times the gravity, they stay", stay == 20, stay);
+    check("  on an orbit with 2/3 of the size: largest difference", ratio < .13, ratio);
+    check("  no moon jumps", jump < 1e-6, jump);
+    check("  with the real gravity again, the orbit has its old size", size < .03, size);
+}
+
+// Damaged data files. A download can end too early, or a disk can have an error. The program must then show a
+// message, and it must not stop with an error. This test cuts each file at different places, or it changes
+// some bytes.
+static void damage() {
+    check("Text without a number gives 0",
+          toNumber("") == 0 && toNumber("abc") == 0 && toNumber("nan") == 0 && toNumber("1e999") == 0);
+    check("  text with a number", toNumber("-1.5e3") == -1500 && toNumber(" 7 km") == 7);
+
+    namespace fs = std::filesystem;
+    const fs::path from = dataDir(), to = fs::temp_directory_path() / "QuantumCosmos-damage";
+    std::error_code none;
+    fs::create_directories(to, none);
+
+    // Each entry has the files that one part of the program reads. The first file is the damaged one.
+    struct Part {
+        std::vector<std::string> files;
+        std::function<bool(const std::string &)> load; // the result tells if the data are complete
+    };
+
+    auto grid = std::make_shared<CubeGrid>(8);
+    auto history = [grid](const std::string &f) {
+        PlateHistory h;
+        if (!h.load(f)) return false;
+        for (int c = 0; c < grid->cells; c += 7) h.shapeAt(grid->centre[c], c % 1000);
+        for (int id : h.ids) h.rotation(h.index(id), 333);
+        return !h.borders(500).empty();
+    };
+    auto today = [grid](const std::string &f) {
+        PlatesNow n;
+        if (!n.load(f)) return false;
+        for (int c = 0; c < grid->cells; ++c)
+            n.velocity(std::max(0, n.plateAt(grid->centre[c])), grid->centre[c]);
+        return n.plates.size() == 52 && n.steps.size() > 5800;
+    };
+    const std::vector<Part> parts{
+        {{"planets.csv"}, [](const std::string &f) { return loadPlanets(f, true).size() == 15; }},
+        {{"moons.csv", "planets.csv"},
+         [](const std::string &f) {
+             auto m = loadMoons(f, loadPlanets(f));
+             for (auto &x : m) x.position(2461000);
+             return m.size() == 20;
+         }},
+        {{"asteroids.csv"}, [](const std::string &f) { return loadAsteroids(f).size() > 17000; }},
+        {{"comets.csv"},
+         [](const std::string &f) {
+             auto c = loadComets(f);
+             for (auto &x : c) smallBodyPosition(x, 2461000);
+             return c.size() == 22;
+         }},
+        {{"stars.bin"}, [](const std::string &f) { return loadStars(f).size() > 109000; }},
+        {{"star_names.csv"}, [](const std::string &f) { return loadStarNames(f).size() > 300; }},
+        {{"elements.csv", "nuclides.csv"}, [](const std::string &f) { return AtomData().load(f); }},
+        {{"nuclides.csv", "elements.csv"}, [](const std::string &f) { return AtomData().load(f); }},
+        {{"plate_rotations.csv", "plate_shapes.bin", "plate_borders.bin"}, history},
+        {{"plate_shapes.bin", "plate_rotations.csv", "plate_borders.bin"}, history},
+        {{"plate_borders.bin", "plate_shapes.bin", "plate_rotations.csv"}, history},
+        {{"plates_now.csv", "plates_now.bin", "plate_steps.csv"}, today},
+        {{"plates_now.bin", "plates_now.csv", "plate_steps.csv"}, today},
+        {{"plate_steps.csv", "plates_now.csv", "plates_now.bin"}, today},
+        {{"earth_height.bin"}, [](const std::string &f) { return EarthHeights().load(f); }}};
+    Rng random{7};
+    for (auto &p : parts) {
+        std::ifstream in(from / p.files[0], std::ios::binary);
+        const std::string good{std::istreambuf_iterator<char>(in), {}};
+        for (size_t i = 1; i < p.files.size(); ++i)
+            fs::copy_file(from / p.files[i], to / p.files[i], fs::copy_options::overwrite_existing, none);
+        auto write = [&](const std::string &text) {
+            std::ofstream(to / p.files[0], std::ios::binary | std::ios::trunc) << text;
+        };
+        write(good);
+        const bool complete = p.load(utf8(to));
+        int calm = 0, noticed = 0;
+        const int cuts = 5, changes = 5;
+        for (int i = 0; i < cuts + changes; ++i) {
+            std::string bad = good;
+            if (i < cuts)
+                bad.resize(
+                    size_t(good.size() * (i ? random.uniform() : 0))); // the first one is an empty file
+            else
+                for (int n = 0; n < 40; ++n)
+                    bad[size_t(random.uniform() * bad.size())] = char(random.uniform() * 256);
+            write(bad);
+            try {
+                bool ok = p.load(utf8(to));
+                noticed += i < cuts && !ok;
+                ++calm;
+            } catch (const std::exception &e) {
+                printf("      %s, test %d: %s\n", p.files[0].c_str(), i, e.what());
+            }
+        }
+        check((p.files[0] + ": the complete file loads, a damaged file stops nothing").c_str(),
+              complete && calm == cuts + changes, calm);
+        if (!noticed) check("  the program does not see that the file is too short", false);
+    }
+    fs::remove_all(to, none);
+}
+
 // Runs the group with the given name, or all groups.
 int main(int argc, char **argv) {
     std::pair<const char *, void (*)()> g[] = {{"orbits", orbits},       {"relativity", relativity},
@@ -1667,7 +1954,8 @@ int main(int argc, char **argv) {
                                                {"accretion", accretion}, {"plates", plates},
                                                {"drift", drift},         {"collide", collide},
                                                {"sandbox", sandbox},     {"moonbirth", moonbirth},
-                                               {"systems", systems},     {"game", game}};
+                                               {"systems", systems},     {"game", game},
+                                               {"restart", restart},     {"damage", damage}};
     for (auto &[n, f] : g)
         if (argc < 2 || !strcmp(argv[1], n)) {
             printf("--- %s\n", n);

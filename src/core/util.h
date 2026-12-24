@@ -1,6 +1,7 @@
 // Small helpers that all modules share: threads, random numbers, CSV files and dates.
 #pragma once
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <string>
 #include <vector>
@@ -38,8 +39,16 @@ struct Rng { // A sequential generator that uses the same hash.
 
 // Reads a CSV file and returns its rows. The first row (the header) is not included.
 std::vector<std::vector<std::string>> readCsv(const std::string &path);
+// Changes a text into a number. A text without a normal number gives 0. (std::stod throws an exception for
+// such a text. Then one bad line in a data file would stop the complete program.)
+double toNumber(const std::string &text);
 // Finds a file or folder of the project from the folder of the program.
 std::string findPath(const std::string &relative);
+// The text of a path in UTF-8. path.string() uses the "code page" of Windows. This is an old list of 256
+// letters, and the function throws an exception for a folder name with a different letter. The file
+// utf8.manifest tells Windows that this program uses UTF-8. Thus std::ifstream and fopen can open a file with
+// this text.
+std::string utf8(const std::filesystem::path &path);
 
 // Calendar date <-> Julian date (proleptic Gregorian calendar).
 double julianDate(int y, int m, double day);

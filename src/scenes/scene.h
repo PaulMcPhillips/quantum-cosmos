@@ -233,6 +233,10 @@ public:
 
 // Small user interface helpers
 namespace ui {
+// All fixed sizes in the menus are for a display scale of 100 %. Multiply them by this number: at 150 %, the
+// letters are 1.5 times as large, and also the buttons need 1.5 times as much space.
+inline float unit() { return ImGui::GetFontSize() / 16.5f; }
+
 // A headline with a line below it.
 inline void title(App &a, const char *t) {
     ImGui::Dummy({0, 4});
@@ -272,7 +276,7 @@ inline void remember(const char *name, const std::string &value) {
 // One line with a name and a value.
 inline void row(const char *k, const char *f, ...) {
     ImGui::TextDisabled("%s", k);
-    ImGui::SameLine(140);
+    ImGui::SameLine(140 * unit());
     va_list a;
     va_start(a, f);
     if (record) {

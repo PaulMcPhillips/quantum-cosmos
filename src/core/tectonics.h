@@ -323,15 +323,17 @@ struct EarthStart {
     std::vector<std::pair<int, int>> slabs; // {plate that sinks, plate on top}
 };
 
+// When `quit` becomes true, the function returns early. Its result is then not complete.
 EarthStart earthToday(const CubeGrid &g, const PlatesNow &now, const PlateHistory &past,
-                      const EarthHeights &h);
+                      const EarthHeights &h, const std::atomic<bool> *quit = nullptr);
 
 // Calculates the future in a background thread, and keeps one frame for each 2 million years.
 class PlateFilm {
 public:
     ~PlateFilm() { stop(); }
 
-    void start(std::function<std::unique_ptr<PlateWorld>()> make, double end);
+    // `make` prepares the planet in the second thread. It can stop early when its argument becomes true.
+    void start(std::function<std::unique_ptr<PlateWorld>(const std::atomic<bool> &quit)> make, double end);
     void stop();
 
     bool running() const { return worker.joinable(); }

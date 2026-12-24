@@ -110,9 +110,20 @@ struct Tiff {
     int w = 0, h = 0, bits = 0, n = 1, rows = 1, planar = 1;
     std::vector<uint32_t> strip; // start of each strip of rows in the file
 
-    uint32_t u32(size_t p) const { return d[p] | d[p + 1] << 8 | d[p + 2] << 16 | uint32_t(d[p + 3]) << 24; }
+    // The file comes from the internet, and a download can end too early. Thus check each position.
+    void check(size_t p, size_t bytes) const {
+        if (p > d.size() || bytes > d.size() - p) stop("the TIFF file is damaged or not complete");
+    }
 
-    uint32_t u16(size_t p) const { return d[p] | d[p + 1] << 8; }
+    uint32_t u32(size_t p) const {
+        check(p, 4);
+        return d[p] | d[p + 1] << 8 | d[p + 2] << 16 | uint32_t(d[p + 3]) << 24;
+    }
+
+    uint32_t u16(size_t p) const {
+        check(p, 2);
+        return d[p] | d[p + 1] << 8;
+    }
 
     explicit Tiff(const std::string &name) : d(readFile(name)) {
         if (d.size() < 8 || d[0] != 'I' || d[1] != 'I' || u16(2) != 42)
@@ -123,6 +134,7 @@ struct Tiff {
             size_t e = p + 2 + size_t(i) * 12;
             uint32_t tag = u16(e), type = u16(e + 2), c = u32(e + 4);
             size_t size = type == 3 ? 2 : 4, at = size * c > 4 ? u32(e + 8) : e + 8;
+            if (c == 0) continue;
             auto value = [&](size_t k) { return type == 3 ? u16(at + k * 2) : u32(at + k * 4); };
             if (tag == 256) w = int(value(0));
             if (tag == 257) h = int(value(0));
@@ -134,13 +146,20 @@ struct Tiff {
             if (tag == 273)
                 for (uint32_t k = 0; k < c; ++k) strip.push_back(value(k));
         }
-        if (!w || !h || strip.empty()) stop(name + " has no picture");
+        if (rows <= 0 || rows > h) rows = h; // one strip has the complete picture
+        if (w <= 0 || h <= 0 || w > 200000 || h > 200000 || n < 1 || n > 8 || (bits != 8 && bits != 16) ||
+            strip.empty())
+            stop(name + " has no picture that this tool can read");
     }
 
     // Position of the first byte of one row. With "planar" files, each colour has its own strips.
     size_t row(int y, int c) const {
-        size_t per = (size_t(h) + rows - 1) / rows, bytes = size_t(w) * bits / 8 * (planar == 2 ? 1 : n);
-        return strip.at(size_t(y / rows) + (planar == 2 ? per * c : 0)) + size_t(y % rows) * bytes;
+        size_t per = (size_t(h) + rows - 1) / rows, bytes = size_t(w) * bits / 8 * (planar == 2 ? 1 : n),
+               i = size_t(y / rows) + (planar == 2 ? per * c : 0);
+        if (i >= strip.size()) stop("the TIFF file has not enough strips");
+        size_t at = strip[i] + size_t(y % rows) * bytes;
+        check(at, bytes);
+        return at;
     }
 };
 
@@ -245,7 +264,7 @@ static int height(const std::string &out, int w, int h, const std::string &forma
     } else {
         auto d = readFile(in);
         int sw = int(std::lround(std::sqrt(double(d.size())))), sh = sw / 2; // width x width / 2 x 2 bytes
-        if (size_t(sw) * sh * 2 != d.size()) stop(in + " has an unexpected size");
+        if (sw < 2 || size_t(sw) * sh * 2 != d.size()) stop(in + " has an unexpected size");
         im = shrink(sw, sh, 1, w, h, [&](int y, float *o) {
             const uint8_t *p = &d[size_t(y) * sw * 2];
             for (int x = 0; x < sw; ++x)
@@ -376,6 +395,8 @@ static int colour(const std::string &out, int w, int h, const std::string &in,
 
 int main(int argc, char **argv) {
     std::vector<std::string> a(argv + 1, argv + argc);
+    if (a.size() >= 5 && (std::atoi(a[2].c_str()) < 2 || std::atoi(a[3].c_str()) < 2))
+        stop("the size of the result is not correct");
     if (a.size() >= 6 && a[0] == "height")
         return height(a[1], std::atoi(a[2].c_str()), std::atoi(a[3].c_str()), a[4], a[5],
                       a.size() > 6 ? float(std::atof(a[6].c_str())) : 1.f);

@@ -54,6 +54,7 @@ void realLook(PlanetLook &p, TextureCache &files, const std::string &name, doubl
     const SurfaceMap *m = surfaceMap(name);
     const BodyInfo *b = infoFor(name);
     bool gas = b && b->radius > 20000, earth = name == "Earth";
+    if (gas) p.kind = 2; // clouds, and no solid ground
     p.colour = b ? b->colour : vec3(.5f, .485f, .46f);
     if (m) {
         p.light = m->albedo / m->mapMean;

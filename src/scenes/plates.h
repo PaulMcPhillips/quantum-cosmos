@@ -82,6 +82,11 @@ public:
 
     void update(double dt, bool &playing);
     bool late() const; // the force model did not reach the selected time yet
+
+    bool reading() const { // a thread still reads the data files
+        return loading.valid() && loading.wait_for(std::chrono::seconds(0)) != std::future_status::ready;
+    }
+
     std::string timeText(double t) const;
     void moment(int number); // goes to a key moment, for example to Pangaea
     static int moments();

@@ -1,5 +1,9 @@
 // QuantumCosmos: a simulator for all scales, from quarks to galaxies.
 // This file makes the window, the menu and the main loop. Each scale is a "Scene".
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
 #include "robot.h"
 #include "../scenes/scene.h"
 #include "imgui_impl_glfw.h"
@@ -30,6 +34,7 @@ struct Options {
     int preset = -1;
     std::string play;  // steps for the robot
     std::string saves; // folder for the systems and the results of the player
+    double scale = 0;  // size of the menus. 0 = as the display scale of Windows
 };
 
 static void style(App &app, float scale) { // dark theme with one accent colour
@@ -168,6 +173,8 @@ int main(int argc, char **argv) {
             o.play = next();
         else if (a == "--saves")
             o.saves = next();
+        else if (a == "--scale")
+            o.scale = atof(next());
         else if (a == "--size")
             sscanf(next(), "%dx%d", &o.w, &o.h);
         else {
@@ -175,7 +182,8 @@ int main(int argc, char **argv) {
                    "--rate R  "
                    "--overlay rgmtcf  --simulate SECONDS  --frames N  --shot FILE.png  --size WxH  --no-ui  "
                    "--preset N  --tour (opens all scenes, for a test)  --wheel V (turns the wheel, for a "
-                   "test)  --play FILE (a robot uses the menus, see src/app/robot.h)  --saves FOLDER\n",
+                   "test)  --play FILE (a robot uses the menus, see src/app/robot.h)  --saves FOLDER  "
+                   "--scale 1.5 (size of the menus)\n",
                    SceneCount - 1);
             return a == "--help" ? 0 : 1;
         }
@@ -215,18 +223,28 @@ int main(int argc, char **argv) {
     {
         Renderer ren;
         AtomData atoms;
-        if (!atoms.load(findPath("data")))
-            printf("The element data is not complete. Run: python tools/fetch_data.py\n");
+        if (!atoms.load(findPath("data"))) {
+            // All small scales need this data, thus the program cannot continue.
+            const char *why =
+                "The data folder is not complete. Run this command in the folder of the project:\n\n"
+                "python tools/fetch_data.py atoms";
+            printf("%s\n", why);
+#ifdef _WIN32
+            if (!hidden) MessageBoxA(nullptr, why, "Quantum Cosmos", MB_ICONERROR);
+#endif
+            return 1;
+        }
         App app{ren, atoms};
         app.focus = o.focus;
         // A test must not change the results of the player.
         std::error_code none;
         app.saves = !o.saves.empty() ? o.saves
-                    : hidden ? (std::filesystem::temp_directory_path(none) / "QuantumCosmos-test").string()
-                             : (std::filesystem::path(findPath("data")).parent_path() / "saves").string();
+                    : hidden         ? utf8(std::filesystem::temp_directory_path(none) / "QuantumCosmos-test")
+                                     : utf8(std::filesystem::path(findPath("data")).parent_path() / "saves");
         float sx = 1, sy = 1;
         glfwGetWindowContentScale(win, &sx, &sy);
         if (hidden) sx = 1;
+        if (o.scale > 0) sx = float(std::clamp(o.scale, .5, 4.));
         style(app, sx);
 
         ImGui_ImplGlfw_InitForOpenGL(win, true);
@@ -530,12 +548,16 @@ int main(int argc, char **argv) {
                 ImGui::TextDisabled("Speed");
                 ImGui::SameLine();
                 ImGui::SetNextItemWidth(190 * sx);
-                if (ImGui::SliderScalar("##rate", ImGuiDataType_Double, &lr, &l0, &l1, ""))
+                // "AlwaysClamp" keeps a value that the user types (Ctrl + click) inside of the limits
+                if (ImGui::SliderScalar("##rate", ImGuiDataType_Double, &lr, &l0, &l1, "",
+                                        ImGuiSliderFlags_AlwaysClamp))
                     s.rate = std::pow(10, lr);
                 ImGui::SameLine();
                 ImGui::TextUnformatted(s.rateText().c_str());
                 ImGui::SetNextItemWidth(-1);
-                if (ImGui::SliderScalar("##time", ImGuiDataType_Double, &t, &lo, &hi, "")) s.seek(t);
+                if (ImGui::SliderScalar("##time", ImGuiDataType_Double, &t, &lo, &hi, "",
+                                        ImGuiSliderFlags_AlwaysClamp))
+                    s.seek(t);
                 if (ImGui::IsItemHovered() && !ImGui::IsItemActive()) {
                     float f = (io.MousePos.x - ImGui::GetItemRectMin().x) / ImGui::GetItemRectSize().x;
                     ImGui::SetTooltip("%s", s.timeText(lo + (hi - lo) * f).c_str());

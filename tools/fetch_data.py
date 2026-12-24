@@ -23,7 +23,7 @@ Sources
     NOAA NCEI            volcanoes that were active in the last 12 000 years (public domain)
     NASA/JPL/SSI/LPI     maps of the moons of Saturn, Triton, Pluto and Charon (public domain)
 """
-import concurrent.futures, csv, io, json, math, os, re, shutil, struct, subprocess, sys, tempfile, time
+import concurrent.futures, contextlib, csv, io, json, math, os, re, shutil, struct, subprocess, sys, tempfile, time
 import urllib.parse, urllib.request, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -43,6 +43,24 @@ def get(url, tries=4):
             if k == tries - 1:
                 raise RuntimeError(f"{url}: {err}")
             time.sleep(3 * (k + 1))
+
+
+@contextlib.contextmanager
+def new_file(name, binary=False):
+    """Open a file of the data folder for writing.
+
+    The new content goes to a file with the end ".part" first. It replaces the old file only when it is complete.
+    Thus the old file stays as it is if a download fails.
+    """
+    path = os.path.join(DATA, name)
+    part = path + ".part"
+    try:
+        with open(part, "wb") if binary else open(part, "w", newline="", encoding="utf-8") as f:
+            yield f
+        os.replace(part, path)
+    finally:
+        if os.path.exists(part):
+            os.remove(part)
 
 
 def horizons(target, centre, dates):
@@ -84,8 +102,7 @@ CHECK_APOPHIS = [2461041.5, 2461771.5, 2462137.5]
 
 
 def planets():
-    with open(os.path.join(DATA, "planets.csv"), "w", newline="") as f, \
-         open(os.path.join(DATA, "planets_check.csv"), "w", newline="") as g:
+    with new_file("planets.csv") as f, new_file("planets_check.csv") as g:
         w, c = csv.writer(f), csv.writer(g)
         w.writerow("name gm x y z vx vy vz".split())
         c.writerow("name jd x y z".split())
@@ -135,7 +152,7 @@ def moons():
     grows with time. So compare the orbital angle at longer and longer times, and correct
     the rate at each step.
     """
-    with open(os.path.join(DATA, "moons.csv"), "w", newline="") as f:
+    with new_file("moons.csv") as f:
         w = csv.writer(f)
         w.writerow("name parent gm radius x y z vx vy vz n cx cy cz cjd".split())
         for name, ident, parent, centre, gm, radius, period in MOONS:
@@ -185,7 +202,7 @@ def small():
     q = {"fields": "full_name,epoch,e,a,i,om,w,ma,H,class", "sb-kind": "a",
          "sb-cdata": json.dumps({"AND": ["H|LT|13"]})}
     rows = json.loads(get(base + urllib.parse.urlencode(q)))["data"]
-    with open(os.path.join(DATA, "asteroids.csv"), "w", newline="", encoding="utf-8") as f:
+    with new_file("asteroids.csv") as f:
         w = csv.writer(f)
         w.writerow("name epoch e a i om w ma H class".split())
         for r in rows:
@@ -197,7 +214,7 @@ def small():
     famous = ("1P/", "2P/", "9P/", "12P/", "19P/", "46P/", "55P/", "67P/", "81P/", "103P/", "109P/", "153P/", "C/1995 O1", "C/1996 B2",
               "C/2006 P1", "C/2011 L4", "C/2020 F3", "C/2023 A3", "C/2024 G3", "C/1965 S1-A", "C/1577 V1", "C/1680 V1", "2I/", "3I/")
     keep = [r for r in rows if r[0].strip().startswith(famous) and all(r[1:8])]
-    with open(os.path.join(DATA, "comets.csv"), "w", newline="", encoding="utf-8") as f:
+    with new_file("comets.csv") as f:
         w = csv.writer(f)
         w.writerow("name epoch e q i om w tp M1 K1".split())
         for r in keep:
@@ -215,8 +232,7 @@ def stars():
     """Write stars.bin (8 floats for each star) and star_names.csv."""
     text = get("https://raw.githubusercontent.com/astronexus/HYG-Database/main/hyg/CURRENT/hygdata_v41.csv").decode()
     count = 0
-    with open(os.path.join(DATA, "stars.bin"), "wb") as f, \
-         open(os.path.join(DATA, "star_names.csv"), "w", newline="", encoding="utf-8") as g:
+    with new_file("stars.bin", binary=True) as f, new_file("star_names.csv") as g:
         w = csv.writer(g)
         w.writerow("index name spectrum".split())
         for r in csv.DictReader(text.splitlines()):
@@ -231,10 +247,10 @@ def stars():
 
 
 def atoms():
-    with open(os.path.join(DATA, "elements.csv"), "wb") as f:
+    with new_file("elements.csv", binary=True) as f:
         f.write(get("https://pubchem.ncbi.nlm.nih.gov/rest/pug/periodictable/CSV"))
     text = get("https://www-nds.iaea.org/amdc/ame2020/mass_1.mas20.txt").decode()
-    with open(os.path.join(DATA, "nuclides.csv"), "w", newline="") as f:
+    with new_file("nuclides.csv") as f:
         w = csv.writer(f)
         w.writerow("z n symbol mass_excess_kev binding_per_a_kev measured".split())
         n = 0
@@ -261,10 +277,10 @@ def textures():
         path = os.path.join(TEX, name + ext)
         if not os.path.exists(path):
             data = get("https://www.solarsystemscope.com/textures/download/" + name + ext)
-            with open(path + ".part", "wb") as f:
-                f.write(data)
             if data[:2] != b"\xff\xd8" and data[:4] != b"\x89PNG":
                 raise RuntimeError(name + " is not an image")
+            with open(path + ".part", "wb") as f:
+                f.write(data)
             os.replace(path + ".part", path)  # An interrupted download cannot leave a bad file.
             time.sleep(1)  # Do not overload the server.
         print("texture", name, flush=True)
@@ -327,8 +343,9 @@ def maps():
         if name.startswith("h_"):
             command = [tool, "height", part, *size, opt[0], raw, opt[1]]
             if name == "h_earth.png":  # a small copy with 0.5 degree for the plate tectonics model
-                small = os.path.join(DATA, "earth_height.bin")
+                small = os.path.join(DATA, "earth_height.part.bin")
                 subprocess.run([*command[:2], small, "720", "360", *command[5:]], check=True, stdout=subprocess.DEVNULL)
+                os.replace(small, os.path.join(DATA, "earth_height.bin"))
         else:
             command = [tool, "colour", part, *size, raw, *opt]
         subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
@@ -368,7 +385,7 @@ def plate_history():
         return z.read(z.namelist()[-1]).decode("utf8", "replace")
 
     # One rotation in each line: moving plate, age, latitude and longitude of the pole, angle, fixed plate.
-    with open(os.path.join(DATA, "plate_rotations.csv"), "w", newline="") as f:
+    with new_file("plate_rotations.csv") as f:
         w = csv.writer(f)
         w.writerow("plate age lat lon angle fixed".split())
         for line in unzip("Rotations").splitlines():
@@ -387,7 +404,7 @@ def plate_history():
             if len(pts) > 2:
                 shapes.append(struct.pack("<IBxh", plate, kind, min(round(start*4), 32000)) + line_bytes(pts))
                 n += len(pts)
-    with open(os.path.join(DATA, "plate_shapes.bin"), "wb") as f:
+    with new_file("plate_shapes.bin", binary=True) as f:
         f.write(struct.pack("<4sI", b"QCPS", len(shapes)) + b"".join(shapes))
     print("plate shapes", len(shapes), "points", n, flush=True)
 
@@ -411,9 +428,9 @@ def plate_borders():
     ages = range(0, 1001, 5)
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         parts = list(pool.map(one, ages))
-    with open(os.path.join(DATA, "plate_borders.bin"), "wb") as f:
+    with new_file("plate_borders.bin", binary=True) as f:
         f.write(struct.pack("<4sI", b"QCPB", len(parts)) + b"".join(parts))
-    with open(os.path.join(DATA, "plates_check.csv"), "w", newline="") as f:
+    with new_file("plates_check.csv") as f:
         w = csv.writer(f)
         w.writerow("place lon lat age oldlon oldlat".split())
         points = ",".join(f"{lon},{lat}" for _, lon, lat in PLACES)
@@ -442,17 +459,17 @@ def plates_now():
         for part in g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]:
             shapes.append((code, part[0][:-1]))
     codes = sorted(names)
-    with open(os.path.join(DATA, "plates_now.csv"), "w", newline="") as f:
+    with new_file("plates_now.csv") as f:
         w = csv.writer(f)
         w.writerow("code name lat lon rate".split())  # rate in degrees per million years
         for c in codes:
             w.writerow([c, names[c], *poles[c]])
-    with open(os.path.join(DATA, "plates_now.bin"), "wb") as f:
+    with new_file("plates_now.bin", binary=True) as f:
         f.write(struct.pack("<4sI", b"QCPN", len(shapes)))
         for c, pts in shapes:
             f.write(struct.pack("<H", codes.index(c)) + line_bytes(pts))
     # OSR ridge, OTF transform, SUB subduction, CRB rift, CTF continental transform, CCB collision, OCB closing sea
-    with open(os.path.join(DATA, "plate_steps.csv"), "w", newline="") as f:
+    with new_file("plate_steps.csv") as f:
         w = csv.writer(f)
         w.writerow("lon1 lat1 lon2 lat2 plates type speed azimuth height age".split())
         for q in json.loads(get(BIRD + "steps.json"))["features"]:
@@ -466,7 +483,7 @@ def quakes():
     """Large earthquakes and volcanoes. They mark the plate borders."""
     text = get("https://earthquake.usgs.gov/fdsnws/event/1/query?format=csv&starttime=1900-01-01"
                "&minmagnitude=6.5&orderby=time-asc").decode()
-    with open(os.path.join(DATA, "earthquakes.csv"), "w", newline="") as f:
+    with new_file("earthquakes.csv") as f:
         w = csv.writer(f)
         w.writerow("jd lon lat depth mag".split())
         for r in csv.DictReader(io.StringIO(text)):
@@ -482,7 +499,7 @@ def quakes():
         q = json.loads(get(api + str(page)))
         items += q["items"]
         page, pages = page + 1, q["totalPages"]
-    with open(os.path.join(DATA, "volcanoes.csv"), "w", newline="", encoding="utf8") as f:
+    with new_file("volcanoes.csv") as f:
         w = csv.writer(f)
         w.writerow("name type lon lat height".split())
         for r in items:

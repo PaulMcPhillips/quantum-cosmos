@@ -180,6 +180,17 @@ std::vector<std::vector<std::string>> readCsv(const std::string &path) {
     return rows;
 }
 
+double toNumber(const std::string &text) {
+    char *end = nullptr;
+    double v = std::strtod(text.c_str(), &end);
+    return end != text.c_str() && std::isfinite(v) ? v : 0;
+}
+
+std::string utf8(const std::filesystem::path &path) {
+    auto u = path.u8string(); // C++20 gives a text of the type char8_t
+    return {u.begin(), u.end()};
+}
+
 // Looks for rel in the folder of the program (Windows) and in the current folder.
 // In each case it also looks in up to 4 parent folders.
 std::string findPath(const std::string &rel) {
@@ -193,7 +204,7 @@ std::string findPath(const std::string &rel) {
 #endif
     for (auto p : starts)
         for (int up = 0; up < 5; ++up) {
-            if (fs::exists(p / rel, ec)) return (p / rel).string();
+            if (fs::exists(p / rel, ec)) return utf8(p / rel);
             p = p.parent_path();
         }
 #ifdef QC_SOURCE_DIR

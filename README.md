@@ -19,7 +19,8 @@ exist.
 
 You need:
 
-- Windows 10 or 11, and a graphics card with OpenGL 4.5. The program was tested with a GeForce RTX 2060 SUPER.
+- Windows 10 (version 1903 or later) or Windows 11, and a graphics card with OpenGL 4.5. The program was tested
+  with a GeForce RTX 2060 SUPER.
 - Visual Studio with the workload "Desktop development with C++".
 - Python 3, but only to download the maps of the planets again.
 
@@ -79,6 +80,14 @@ to go to the next scale, and use the buttons that give an object to a different 
 
 The time slider at the bottom goes to any time of the simulation. When a time is not calculated yet, the
 program first calculates all steps up to it. To type an exact number, hold Ctrl and click on a slider.
+
+## Change the solar system
+
+The menu of the scene Universe has the part "Laws and masses". Change the strength of gravity or the mass of the
+Sun: from this date on, all planets, moons, asteroids and comets move on new orbits. With less than half of the
+gravity, most of them escape. You can also put an object from the Forge into orbit. A heavy object pulls the
+planets out of their orbits. When bodies touch, the heavier one swallows the other one, and the menu shows a list
+of these collisions. The button "Real solar system again" repairs everything.
 
 ## Plate tectonics
 
@@ -166,6 +175,7 @@ The program is `QuantumCosmos.exe` in the build folder.
 | `--shot FILE.png`, `--size WxH`, `--no-ui` | Save a picture without a window |
 | `--play FILE` | A robot does the steps in the file |
 | `--saves FOLDER` | Use a different folder for saved systems |
+| `--scale S` | Size of the menus, for example 1.5. Without this option, the program uses the display scale of Windows |
 
 ## What is simplified
 
@@ -178,7 +188,8 @@ The program is `QuantumCosmos.exe` in the build folder.
   simulate a complete living cell.
 - **Asteroids, comets and moons** move on two-body orbits. Only Halley's comet has a separate orbit for each of
   its five passages from 1835 to 2134. The Sun, the planets, the Moon, the large asteroids and Apophis use the
-  full N-body calculation. After 2029 the path of Apophis is not accurate.
+  full N-body calculation. After 2029 the path of Apophis is not accurate. A planet from the Forge thus does not
+  pull the small asteroids, comets and moons.
 - **Black holes do not rotate** in the scene "Black hole".
 - **Galaxies** have no gas pressure and make no new stars.
 - **Planet formation** uses bodies with a larger collision size, otherwise it needs too much time.

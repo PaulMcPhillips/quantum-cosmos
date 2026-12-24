@@ -1575,30 +1575,32 @@ void BuildScene::physicsMenu() {
 }
 
 void BuildScene::fileMenu() {
-    ImGui::SetNextItemWidth(-90 * ImGui::GetFontSize() / 16.5f);
+    ImGui::SetNextItemWidth(-90 * ui::unit());
     ImGui::InputText("##file", fileName, sizeof fileName);
-    std::string clean; // only characters that each file system accepts
-    for (char c : std::string(fileName))
-        if (isalnum(static_cast<unsigned char>(c)) || strchr(" -_", c)) clean += c;
-    fs::path file = folder / (clean + ".csv");
+    // Only characters that each file system accepts. In UTF-8, all bytes of a letter such as "é" are >= 128.
+    std::u8string clean;
+    for (unsigned char c : std::string(fileName))
+        if (c >= 128 || isalnum(c) || strchr(" -_", c)) clean += char8_t(c);
+    const fs::path file = folder / (clean + u8".csv");
     std::error_code e;
     bool old = !clean.empty() && fs::exists(file, e);
     ImGui::SameLine();
     // The text after "###" is the internal name of the button. It stays the same when the visible text
     // changes.
-    if (ImGui::Button(old ? "Replace###save" : "Save###save") && !clean.empty()) {
+    if (ImGui::Button(old ? "Replace###save" : "Save###save")) {
         fs::create_directories(folder, e);
-        fileNote = saveSystem(line.at(line.now), file.string()) ? "Saved: " + clean + ".csv"
-                                                                : "The program cannot write this file";
+        fileNote = clean.empty()                               ? "Write a name first"
+                   : saveSystem(line.at(line.now), utf8(file)) ? "Saved: " + utf8(file.filename())
+                                                               : "The program cannot write this file";
     }
     if (!fileNote.empty()) ui::note(fileNote.c_str());
     if (fs::exists(folder, e))
         for (auto &f : fs::directory_iterator(folder, e)) {
             if (f.path().extension() != ".csv") continue;
-            std::string n = f.path().stem().string();
+            std::string n = utf8(f.path().stem());
             if (!ImGui::Button(("Load " + n).c_str())) continue;
             Sandbox w;
-            if (loadSystem(f.path().string(), w)) {
+            if (loadSystem(utf8(f.path()), w)) {
                 loaded = w;
                 fileRate = rate;
                 double far_ = 1000;

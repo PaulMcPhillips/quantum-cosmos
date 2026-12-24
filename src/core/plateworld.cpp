@@ -936,14 +936,15 @@ PlateFrame PlateWorld::frame() const {
 }
 
 // Starts a thread that calculates the future in advance. The time slider can then go to each time at once.
-void PlateFilm::start(std::function<std::unique_ptr<PlateWorld>()> make, double end) {
+void PlateFilm::start(std::function<std::unique_ptr<PlateWorld>(const std::atomic<bool> &)> make,
+                      double end) {
     stop();
     quit = false;
     done = 0;
     frames.clear();
     story.clear();
     worker = std::thread([this, make, end] {
-        auto w = make();
+        auto w = make(quit);
         while (w && !quit) {
             auto f = std::make_shared<const PlateFrame>(w->frame());
             {

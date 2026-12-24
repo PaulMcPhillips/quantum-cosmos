@@ -11,6 +11,8 @@ namespace qc {
 std::string number(double v, int d) {
     char b[64];
     if (v == 0) return "0";
+    // Infinity and "not a number" have no exponent. The lines below would read outside of the list of digits.
+    if (!std::isfinite(v)) return std::isnan(v) ? "?" : "unlimited";
     double a = std::abs(v);
     // e is the decimal exponent. s holds the superscript digits 0 to 9 as UTF-8 text.
     if (a >= 1e5 || a < 1e-3) {
@@ -223,12 +225,12 @@ public:
         auto *q = app.atoms.nuclide(Z, N);
         ui::row("Atomic mass", "%s",
                 q ? (std::to_string(Z + N + q->massExcess / 931494.1) + " u").c_str() : "no data");
-        if (ImGui::Button("+ proton", {138, 0})) sim.add(true);
+        if (ImGui::Button("+ proton", {138 * ui::unit(), 0})) sim.add(true);
         ImGui::SameLine();
-        if (ImGui::Button("+ neutron", {138, 0})) sim.add(false);
-        if (ImGui::Button("- proton", {138, 0})) sim.remove(true);
+        if (ImGui::Button("+ neutron", {138 * ui::unit(), 0})) sim.add(false);
+        if (ImGui::Button("- proton", {138 * ui::unit(), 0})) sim.remove(true);
         ImGui::SameLine();
-        if (ImGui::Button("- neutron", {138, 0})) sim.remove(false);
+        if (ImGui::Button("- neutron", {138 * ui::unit(), 0})) sim.remove(false);
         // A stable or empty nucleus cannot decay.
         ImGui::BeginDisabled(mode == "stable" || mode == "empty");
         if (ImGui::Button("Decay now", {-1, 0})) sim.decay();

@@ -2,7 +2,8 @@
 click Universe
 ready
 click Earth
-wait 60
+wait 5
+ready
 click ##Go to a time
 wait 5
 click -250  Pangaea

@@ -417,18 +417,14 @@ dmat3 bodyRotation(const BodyInfo &b, double jd) {
     return dmat3(equatorialToEcliptic(x), equatorialToEcliptic(y), equatorialToEcliptic(pole));
 }
 
-// Text to number. An empty field gives 0.
-static double N(const std::string &s) {
-    try {
-        return std::stod(s);
-    } catch (...) { return 0; }
-}
+// A short name, because the functions below have many numbers. An empty field gives 0.
+static double N(const std::string &s) { return toNumber(s); }
 
 // Reads the start states from NASA JPL Horizons (km, km/s, ecliptic J2000).
 std::vector<Body> loadPlanets(const std::string &f, bool apophis) {
     std::vector<Body> v;
     for (auto &r : readCsv(f + "/planets.csv")) {
-        if (r[0] == "Apophis" && !apophis) continue;
+        if (r.size() < 8 || (r[0] == "Apophis" && !apophis)) continue; // a line can be incomplete
         Body b;
         b.name = r[0];
         b.gm = N(r[1]);
@@ -442,7 +438,9 @@ std::vector<Body> loadPlanets(const std::string &f, bool apophis) {
 
 // Calculates the constants of the orbit from the state at the epoch.
 // Each moon moves on an ellipse. The flat shape of its planet turns this ellipse slowly.
-void Moon::prepare(double mu) {
+void Moon::prepare(double parentGm) {
+    mu = parentGm;
+    changed = false;
     h = glm::normalize(glm::cross(r0, v0));
     double R = glm::length(r0);
     dvec3 ev = glm::cross(v0, glm::cross(r0, v0)) / mu - r0 / R;
@@ -476,9 +474,29 @@ static dvec3 turn_(dvec3 v, dvec3 k_, double a) {
 // Kepler position in the start plane, then two slow rotations: the ellipse turns in its plane,
 // and the plane turns around the pole of the planet.
 dvec3 Moon::position(double jd) const {
+    if (changed) { // the player changed the gravity: a simple two-body orbit
+        dvec3 r2, v2;
+        propagate(mu, r1, v1, (jd - t1) * 86400, r2, v2);
+        return r2;
+    }
     double t = (jd - k::epoch) * 86400, E = solveKepler(M0 + (n - apsis - node * glm::dot(h, pole)) * t, e);
     dvec3 r = a * ((cos(E) - e) * p + std::sqrt(1 - e * e) * sin(E) * q);
     return turn_(turn_(r, h, std::fmod(apsis * t, 2 * k::pi)), pole, std::fmod(node * t, 2 * k::pi));
+}
+
+void Moon::changeGravity(double jd, double factor) {
+    // The speed is the difference of two places. One second before and after the date is short enough: Phobos
+    // moves 2 km in one second, on an orbit with a radius of 9376 km.
+    const double s = 1 / 86400.;
+    dvec3 place = position(jd), speed = (position(jd + s) - position(jd - s)) / 2.;
+    r1 = place;
+    v1 = speed;
+    t1 = jd;
+    mu *= factor;
+    changed = true;
+    h = glm::normalize(glm::cross(r1, v1));
+    a = 1 / (2 / glm::length(r1) - glm::dot(v1, v1) / mu); // from the energy. Negative: the moon escapes
+    n = std::sqrt(mu / std::pow(std::abs(a), 3));
 }
 
 // Reads the moons and calculates their orbit constants.
@@ -496,6 +514,7 @@ std::vector<Moon> loadMoons(const std::string &f, const std::vector<Body> &plane
     };
     std::vector<Moon> v;
     for (auto &r : readCsv(f + "/moons.csv")) {
+        if (r.size() < 15 || !infoFor(r[1])) continue; // incomplete, or the planet is not known
         Moon m;
         m.name = r[0];
         m.parent = r[1];
@@ -512,17 +531,39 @@ std::vector<Moon> loadMoons(const std::string &f, const std::vector<Body> &plane
     return v;
 }
 
-static constexpr double muDay =
-    2.9591220828559093e-4; // GM of the Sun, au^3/day^2 (Gaussian constant squared)
-
 // Calculates the state at the perihelion. From there, propagate() can go to any date.
 static void start(SmallBody &s) {
-    dvec3 p, q;
-    orbitAxes(s.i, s.node, s.peri, p, q);
-    s.r0 = p * s.q;
-    s.v0 = q * std::sqrt(muDay * (1 + s.e) / s.q);
+    s.mu = realSunMu;
+    orbitAxes(s.i, s.node, s.peri, s.axisP, s.axisQ);
+    s.r0 = s.axisP * s.q;
+    s.v0 = s.axisQ * std::sqrt(s.mu * (1 + s.e) / s.q);
     s.t0 = s.tp;
 } // state at the perihelion
+
+void SmallBody::changeGravity(double jd, double newMu) {
+    dvec3 v, r = smallBodyPosition(*this, jd, &v);
+    passages.clear(); // the known passages belong to the real orbit
+    r0 = r;
+    v0 = v;
+    t0 = jd;
+    mu = newMu;
+    // The elements of the new orbit, for the asteroids on the graphics card. The eccentricity vector points
+    // to the perihelion. The energy gives the semi-major axis a.
+    const double R = glm::length(r), rv = glm::dot(r, v);
+    const dvec3 h = glm::cross(r, v), ev = glm::cross(v, h) / mu - r / R;
+    e = glm::length(ev);
+    double inverse = 2 / R - glm::dot(v, v) / mu; // 1 / a. Zero is a parabola: its a is infinite
+    if (std::abs(inverse) < 1e-9) inverse = 1e-9;
+    a = 1 / inverse;
+    q = a * (1 - e);
+    axisP = e > 1e-9 ? ev / e : r / R;
+    axisQ = glm::cross(glm::normalize(h), axisP);
+    // The time since the perihelion: Kepler's equation, for an ellipse or for a hyperbola
+    const double s = rv / std::sqrt(mu * std::abs(a)), c = 1 - R / a,
+                 n = std::sqrt(mu / std::pow(std::abs(a), 3)),
+                 M = a > 0 ? std::atan2(s, c) - s : s - std::asinh(s / e);
+    tp = jd - M / n;
+}
 
 // Position of an asteroid or comet on its two-body orbit around the Sun. For a comet with more than one
 // passage, the orbit of the nearest passage is valid. In the middle between two passages, far from the Sun,
@@ -530,7 +571,7 @@ static void start(SmallBody &s) {
 dvec3 smallBodyPosition(const SmallBody &b, double jd, dvec3 *vel) {
     dvec3 r, v;
     if (b.passages.size() < 2)
-        propagate(muDay, b.r0, b.v0, jd - b.t0, r, v);
+        propagate(b.mu, b.r0, b.v0, jd - b.t0, r, v);
     else {
         size_t i = 0; // passages i and i + 1 are before and after the date
         while (i + 2 < b.passages.size() && jd > b.passages[i + 1].tp) ++i;
@@ -539,8 +580,8 @@ dvec3 smallBodyPosition(const SmallBody &b, double jd, dvec3 *vel) {
         double width = (q.tp - p.tp) / 4, x = std::clamp((jd - (p.tp + q.tp) / 2) / width + .5, 0., 1.),
                w = x * x * (3 - 2 * x), dw = 6 * x * (1 - x) / width;
         dvec3 r2, v2;
-        propagate(muDay, p.r0, p.v0, jd - p.t0, r, v);
-        propagate(muDay, q.r0, q.v0, jd - q.t0, r2, v2);
+        propagate(p.mu, p.r0, p.v0, jd - p.t0, r, v);
+        propagate(q.mu, q.r0, q.v0, jd - q.t0, r2, v2);
         v = glm::mix(v, v2, w) + (r2 - r) * dw; // the derivative of the line below
         r = glm::mix(r, r2, w);
     }
@@ -563,7 +604,7 @@ std::vector<SmallBody> loadAsteroids(const std::string &f) {
         s.peri = N(r[6]) * deg;
         if (s.e >= 1 || s.a <= 0) continue;
         s.q = s.a * (1 - s.e);
-        double n = std::sqrt(muDay / (s.a * s.a * s.a));
+        double n = std::sqrt(realSunMu / (s.a * s.a * s.a));
         s.tp = s.epoch - N(r[7]) * deg / n;
         s.H = N(r[8]);
         s.cls = r[9];
@@ -587,6 +628,7 @@ std::vector<SmallBody> loadComets(const std::string &f) {
         s.i = N(r[4]) * deg;
         s.node = N(r[5]) * deg;
         s.peri = N(r[6]) * deg;
+        if (s.q <= 0 || s.e < 0) continue;
         s.tp = N(r[7]);
         s.H = N(r[8]);
         s.comet = true;
@@ -623,7 +665,7 @@ std::vector<Star> loadStars(const std::string &f) {
 std::vector<StarName> loadStarNames(const std::string &f) {
     std::vector<StarName> v;
     for (auto &r : readCsv(f + "/star_names.csv"))
-        if (r.size() > 2) v.push_back({std::stoi(r[0]), r[1], r[2]});
+        if (r.size() > 2) v.push_back({int(N(r[0])), r[1], r[2]});
     return v;
 }
 

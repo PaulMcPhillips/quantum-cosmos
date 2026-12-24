@@ -11,7 +11,9 @@ void drawStar(App &a, Shader &s, const View &v, dvec3 centre, double radius, dou
               const mat3 &rot, GLuint tex);
 
 // Draws the Kepler ellipse for a position and a speed relative to `centre`. mu = G * mass of both bodies.
-void orbitLine(App &a, const View &v, dvec3 centre, double mu, dvec3 r, dvec3 vel, vec4 c, float width);
+// With `open`, the function also draws a part of a parabola or a hyperbola: the path of a body that escapes.
+void orbitLine(App &a, const View &v, dvec3 centre, double mu, dvec3 r, dvec3 vel, vec4 c, float width,
+               bool open = false);
 
 // A circle in the plane of the axes x and y.
 void circleLine(App &a, const View &v, dvec3 centre, double radius, vec4 colour, dvec3 x = {1, 0, 0},

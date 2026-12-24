@@ -263,7 +263,7 @@ public:
             ui::row("Photon energy", "%.2f eV", k::hc_eVnm / sim.uvWavelength);
         }
         ui::title(app, "Add matter");
-        ImGui::SetNextItemWidth(-70);
+        ImGui::SetNextItemWidth(-70 * ui::unit());
         ImGui::InputText("SMILES", smiles, 128);
         if (ImGui::Button("Add this molecule", {-1, 0})) {
             // SMILES is a line notation for molecules. New matter starts a new history.

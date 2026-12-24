@@ -115,8 +115,16 @@ void propagate(double mu, dvec3 r0, dvec3 v0, double dt, dvec3 &r, dvec3 &v) {
     v = fd * r0 + gd * v0;
 }
 
-// All bodies exist at the start.
-void NBody::init() { mergedInto.assign(bodies.size(), -1); }
+// Prepares the list of the collisions. A body that is already gone moves with the body that swallowed it.
+void NBody::init(std::vector<int> gone) {
+    mergedInto = std::move(gone);
+    mergedInto.resize(bodies.size(), -1);
+    for (size_t i = 0; i < bodies.size(); ++i)
+        if (mergedInto[i] >= 0) {
+            bodies[i].r = bodies[mergedInto[i]].r;
+            bodies[i].v = bodies[mergedInto[i]].v;
+        }
+}
 
 // The acceleration of each body from all other bodies. The double loop visits each pair one time only,
 // because the forces on the two bodies are equal and opposite (Newton's third law).
@@ -134,13 +142,13 @@ void NBody::accelerations(const std::vector<dvec3> &r, const std::vector<dvec3> 
             a[j] -= d * (bodies[i].gm * f);
         }
     }
-    // General relativity, first post-Newtonian term of the heaviest body (body 0, the Sun).
-    // This term moves the perihelion of Mercury by 43 arcseconds in each century.
-    if (opt.relativity)
-        for (size_t i = 1; i < n; ++i) {
-            if (mergedInto[i] >= 0) continue;
-            dvec3 x = r[i] - r[0], u = v[i] - v[0];
-            double R = glm::length(x), mu = bodies[0].gm * opt.gScale;
+    // General relativity, first post-Newtonian term of the Sun. This term moves the perihelion of Mercury by
+    // 43 arcseconds in each century.
+    if (const size_t c = centre(); opt.relativity)
+        for (size_t i = 0; i < n; ++i) {
+            if (i == c || mergedInto[i] >= 0) continue;
+            dvec3 x = r[i] - r[c], u = v[i] - v[c];
+            double R = glm::length(x), mu = bodies[c].gm * opt.gScale;
             a[i] += mu / (k::c_km * k::c_km * R * R * R) *
                     ((4 * mu / R - glm::dot(u, u)) * x + 4 * glm::dot(x, u) * u);
         }
@@ -177,7 +185,8 @@ bool NBody::mergeCollisions() {
         for (size_t j = i + 1; j < bodies.size(); ++j) {
             if (mergedInto[i] >= 0 || mergedInto[j] >= 0) continue;
             double R = bodies[i].radius + bodies[j].radius;
-            if (glm::distance(bodies[i].r, bodies[j].r) > R) continue;
+            // "Not smaller" is not the same as "larger": a distance that is not a number is no collision.
+            if (!(glm::distance(bodies[i].r, bodies[j].r) <= R)) continue;
             size_t a = i, b = j;
             if (bodies[a].gm < bodies[b].gm) std::swap(a, b);
             double M = bodies[a].gm + bodies[b].gm;
@@ -197,9 +206,11 @@ bool NBody::mergeCollisions() {
 double NBody::energy() const { // units: GM * km^2/s^2 (G is included in gm)
     double e = 0;
     for (size_t i = 0; i < bodies.size(); ++i) {
+        if (mergedInto[i] >= 0) continue;
         e += 0.5 * bodies[i].gm * glm::dot(bodies[i].v, bodies[i].v);
         for (size_t j = i + 1; j < bodies.size(); ++j)
-            e -= opt.gScale * bodies[i].gm * bodies[j].gm / glm::distance(bodies[i].r, bodies[j].r);
+            if (mergedInto[j] < 0)
+                e -= opt.gScale * bodies[i].gm * bodies[j].gm / glm::distance(bodies[i].r, bodies[j].r);
     }
     return e;
 }
@@ -213,64 +224,76 @@ void Ephemeris::stop() {
 }
 
 // Deletes the old tracks and starts one thread for the future and one thread for the past.
-void Ephemeris::start(std::vector<Body> bodies, double t0, double tMin, double tMax, GravityOptions opt) {
+void Ephemeris::start(std::vector<Body> bodies, double t0, double tMin, double tMax, GravityOptions opt,
+                      std::vector<int> gone) {
     stop();
-    initial = std::move(bodies);
-    options = opt;
-    start_ = t0;
+    NBody sim;
+    sim.bodies = std::move(bodies);
+    sim.opt = opt;
+    sim.t = start_ = t0;
+    sim.init(std::move(gone));
+    initial = sim.bodies;
+    before = sim.mergedInto;
     fwd = {};
     back = {};
     merges.clear();
     from = to = t0;
-    a = std::thread([this, tMax] { run(fwd, 1, tMax); });
-    b = std::thread([this, tMin] { run(back, -1, tMin); });
+    first = tMin;
+    last = tMax;
+    save(sim, fwd); // the state at t0 is ready immediately
+    save(sim, back);
+    a = std::thread([this, sim, tMax] { run(sim, fwd, 1, tMax); });
+    b = std::thread([this, sim, tMin] { run(sim, back, -1, tMin); });
+}
+
+// Adds the present state of the calculation to a track.
+// The mutex protects the track, because the main thread reads it at the same time.
+void Ephemeris::save(const NBody &sim, Track &track) {
+    size_t N = sim.bodies.size();
+    std::vector<dvec3> r(N), v(N), acc;
+    for (size_t i = 0; i < N; ++i) {
+        r[i] = sim.bodies[i].r;
+        v[i] = sim.bodies[i].v;
+    }
+    sim.accelerations(r, v, acc);
+    std::lock_guard l(m);
+    track.t.push_back(sim.t);
+    for (size_t i = 0; i < N; ++i) {
+        track.data.push_back(r[i]);
+        track.data.push_back(v[i]);
+        track.data.push_back(acc[sim.mergedInto[i] < 0 ? i : size_t(sim.mergedInto[i])]);
+    }
 }
 
 // The work of one thread: integrates to the limit and saves each step.
-// The mutex protects the track, because the main thread reads it at the same time.
-void Ephemeris::run(Track &track, double dir, double limit) {
-    NBody sim;
-    sim.bodies = initial;
-    sim.opt = options;
-    sim.t = start_;
-    sim.init();
-    size_t N = initial.size();
-    std::vector<dvec3> r(N), v(N), acc;
-    auto save = [&] {
-        for (size_t i = 0; i < N; ++i) {
-            r[i] = sim.bodies[i].r;
-            v[i] = sim.bodies[i].v;
-        }
-        sim.accelerations(r, v, acc);
-        for (size_t i = 0; i < N; ++i)
-            if (sim.mergedInto[i] >= 0) acc[i] = acc[sim.mergedInto[i]];
-        std::lock_guard l(m);
-        track.t.push_back(sim.t);
-        for (size_t i = 0; i < N; ++i) {
-            track.data.push_back(r[i]);
-            track.data.push_back(v[i]);
-            track.data.push_back(acc[i]);
-        }
-        (dir > 0 ? to : from) = sim.t;
-    };
-    save();
-    while (!quit && (limit - sim.t) * dir > 0 && track.t.size() < 400000) {
+void Ephemeris::run(NBody sim, Track &track, double dir, double limit) {
+    size_t steps = 0;
+    while (!quit && (limit - sim.t) * dir > 0 && ++steps < maxSteps) {
         sim.step(dir);
-        auto before = sim.mergedInto;
+        auto old = sim.mergedInto;
         if (dir > 0 && sim.mergeCollisions()) {
             std::lock_guard l(m);
-            for (size_t i = 0; i < N; ++i)
-                if (before[i] < 0 && sim.mergedInto[i] >= 0)
-                    merges.push_back({sim.t, int(i), sim.mergedInto[i]});
+            // One step can bring more than one collision. Each entry has the mass at the end of the step.
+            for (size_t i = 0; i < old.size(); ++i)
+                if (old[i] < 0 && sim.mergedInto[i] >= 0)
+                    merges.push_back({sim.t, int(i), sim.mergedInto[i], sim.bodies[sim.mergedInto[i]].gm});
         }
-        save();
+        save(sim, track);
+        (dir > 0 ? to : from) = sim.t;
+    }
+    // The memory is full before the limit: the range ends here. One minute less is safe for rounding errors.
+    if (!quit && (limit - sim.t) * dir > 0) {
+        if (dir > 0)
+            last = std::max(start_, sim.t - 60);
+        else
+            first = std::min(start_, sim.t + 60);
     }
 }
 
 // Follows the chain of collisions: if A fell into B and B fell into C, the result for A is C.
 int Ephemeris::mergedInto(int body, double t) const {
     std::lock_guard l(m);
-    int into = -1;
+    int into = body < int(before.size()) ? before[body] : -1;
     for (auto &e : merges)
         if (t >= e.t) {
             if (e.body == body)
@@ -279,6 +302,24 @@ int Ephemeris::mergedInto(int body, double t) const {
                 into = e.into;
         }
     return into;
+}
+
+// The mass grows with each body that falls in.
+double Ephemeris::gm(int body, double t) const {
+    if (body >= int(initial.size()) || mergedInto(body, t) >= 0) return 0;
+    std::lock_guard l(m);
+    double now = initial[body].gm;
+    for (auto &e : merges)
+        if (e.into == body && t >= e.t) now = e.gm;
+    return now;
+}
+
+std::vector<Ephemeris::Collision> Ephemeris::collisions(double t) const {
+    std::lock_guard l(m);
+    std::vector<Collision> all;
+    for (auto &e : merges)
+        if (t >= e.t) all.push_back(e);
+    return all;
 }
 
 // Reads the state at any time from the saved steps. Returns false when the thread has not calculated

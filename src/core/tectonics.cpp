@@ -128,6 +128,18 @@ struct Reader { // reads numbers from a file in memory
         return v;
     }
 
+    // false: the file ended too early, or a number in it is wrong. Then nothing of it is safe to use.
+    bool complete() const { return p <= d.size(); }
+
+    // Reads the number of the parts that follow. Each part needs a minimum of `bytes` bytes in the file. Thus
+    // a damaged file cannot ask for more memory than its own size allows.
+    size_t count(size_t bytes) {
+        size_t n = get<uint32_t>();
+        if (p <= d.size() && n <= (d.size() - p) / bytes) return n;
+        p = d.size() + 1;
+        return 0;
+    }
+
     std::vector<vec3> line() { // number of points, then longitude and latitude in 0.01 degree
         std::vector<vec3> v(get<uint16_t>());
         for (auto &q : v) {
@@ -161,30 +173,32 @@ bool PlateHistory::load(const std::string &folder) {
     };
     for (auto &r : readCsv(folder + "/plate_rotations.csv")) {
         if (r.size() < 6) continue;
-        double angle = std::stod(r[4]) * deg;
+        double angle = toNumber(r[4]) * deg;
         // Plate 0 is the mantle below the plates: it does not move. Call at() before the push_back below,
         // because at() can move the list in the memory.
-        int plate = at(std::stoi(r[0])), fixed = std::stoi(r[5]);
+        int plate = at(int(toNumber(r[0]))), fixed = int(toNumber(r[5]));
         fixed = fixed ? at(fixed) : -1;
         rows[plate].push_back(
-            {std::stod(r[1]), glm::angleAxis(angle, onGlobe(std::stod(r[3]), std::stod(r[2]))), fixed});
+            {toNumber(r[1]), glm::angleAxis(angle, onGlobe(toNumber(r[3]), toNumber(r[2]))), fixed});
     }
     Reader f;
     if (rows.empty() || !f.open(folder + "/plate_shapes.bin")) return false;
     f.p = 4;
-    shapes.resize(f.get<uint32_t>());
+    shapes.resize(f.count(10));
     for (auto &s : shapes) {
         s.plate = at(int(f.get<uint32_t>()));
         s.land = f.get<uint8_t>() != 0;
         f.p += 1;
         s.from = f.get<int16_t>() * .25f;
         s.ring = f.line();
+        if (s.ring.size() < 3) return false; // an outline needs a minimum of three points
         bound(s);
     }
+    if (!f.complete()) return false;
     Reader g;
     if (g.open(folder + "/plate_borders.bin")) {
         g.p = 4;
-        lines.resize(g.get<uint32_t>());
+        lines.resize(g.count(4));
         for (auto &t : lines) {
             g.get<uint16_t>(); // the age: 0, 5, 10, ... million years
             t.resize(g.get<uint16_t>());
@@ -194,6 +208,7 @@ bool PlateHistory::load(const std::string &folder) {
                 b.line = g.line();
             }
         }
+        if (!g.complete()) lines.clear(); // the plates move correctly also without the lines
     }
     return true;
 }
@@ -264,16 +279,19 @@ const std::vector<PlateBorder> &PlateHistory::borders(double age) const {
 // ---------------------------------------------------------------- today
 bool PlatesNow::load(const std::string &folder) {
     for (auto &r : readCsv(folder + "/plates_now.csv"))
-        plates.push_back({r[0], r[1], onGlobe(std::stod(r[3]), std::stod(r[2])) * std::stod(r[4]) * deg, 0});
+        if (r.size() >= 5)
+            plates.push_back({r[0], r[1], onGlobe(toNumber(r[3]), toNumber(r[2])) * toNumber(r[4]) * deg, 0});
     Reader f;
     if (plates.empty() || !f.open(folder + "/plates_now.bin")) return false;
     f.p = 4;
-    shapes.resize(f.get<uint32_t>());
+    shapes.resize(f.count(4));
     for (auto &s : shapes) {
         s.plate = f.get<uint16_t>();
         s.ring = f.line();
+        if (s.ring.size() < 3 || s.plate >= int(plates.size())) return false;
         bound(s);
     }
+    if (!f.complete()) return false;
     // The file gives all speeds relative to the Pacific plate. It is better to use the mean of all plates as
     // the reference ("no net rotation"). Then the plates together do not turn relative to the inner Earth.
     CubeGrid g(40);
@@ -293,14 +311,14 @@ bool PlatesNow::load(const std::string &folder) {
     for (auto &r : readCsv(folder + "/plate_steps.csv")) {
         if (r.size() < 10) continue;
         PlateStep s;
-        s.a = vec3(onGlobe(std::stod(r[0]), std::stod(r[1])));
-        s.b = vec3(onGlobe(std::stod(r[2]), std::stod(r[3])));
+        s.a = vec3(onGlobe(toNumber(r[0]), toNumber(r[1])));
+        s.b = vec3(onGlobe(toNumber(r[2]), toNumber(r[3])));
         s.plates = r[4];
         s.type = r[5];
-        s.speed = std::stof(r[6]);
-        s.azimuth = std::stof(r[7]);
-        s.height = std::stof(r[8]);
-        s.age = std::stof(r[9]);
+        s.speed = float(toNumber(r[6]));
+        s.azimuth = float(toNumber(r[7]));
+        s.height = float(toNumber(r[8]));
+        s.age = float(toNumber(r[9]));
         auto k_ = kinds.find(s.type);
         s.kind = k_ == kinds.end() ? BorderOther : k_->second;
         steps.push_back(s);
@@ -406,13 +424,14 @@ double EarthHeights::at(dvec3 p) const {
 
 // Makes the start of the force model: the crust, the plates and the speeds of today.
 EarthStart earthToday(const CubeGrid &g, const PlatesNow &now, const PlateHistory &past,
-                      const EarthHeights &h) {
+                      const EarthHeights &h, const std::atomic<bool> *quit) {
     EarthStart s;
     s.cells.resize(g.cells);
     parallelFor(
         g.cells,
         [&](int b, int e) {
             for (int c = b; c < e; ++c) {
+                if (quit && *quit) return;
                 dvec3 p = g.centre[c];
                 auto &q = s.cells[c];
                 q.plate = std::max(0, now.plateAt(p));

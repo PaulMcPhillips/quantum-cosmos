@@ -1,0 +1,103 @@
+# The player changes the solar system: collisions, a restart after them, and changes of the laws.
+# A white dwarf from the Forge has almost the mass of the Sun. It pulls Mars and Jupiter out of their orbits.
+click Forge
+ready
+click White dwarf
+wait 5
+set Distance from the Sun (au) 1.5
+click Put it in orbit
+ready
+type ##Date = 2030-01-01
+click Go to date
+ready
+wait 60
+above Collisions: 1
+expect Last collision: Jupiter fell into the Sun
+
+# Mars is gone, thus its button shows the body that swallowed it. The Earth is still there, and it is not black.
+click Mars
+wait 200
+expect Type: Star
+click Earth
+wait 200
+expect Type: Planet
+above Sunlight: 10
+light 500 250 250 350: 0.05
+
+# A small change of the gravity starts the calculation again. The planets that are gone stay gone.
+set Strength of gravity (1 = real) 1.1
+ready
+wait 60
+above Collisions: 1
+click Mars
+wait 200
+expect Type: Star
+light 650 300 200 200: 0.3
+click Remove
+ready
+wait 30
+click Real solar system again
+ready
+wait 30
+expect status: 2025-01-01
+click Mars
+wait 200
+expect Type: Planet
+above From the Sun: 1.3
+below From the Sun: 1.7
+
+# The Sun at the end of its life is a red giant. It swallows the young Sun.
+click Forge
+ready
+click Old Sun
+wait 5
+set Distance from the Sun (au) 0.15
+click Put it in orbit
+ready
+type ##Date = 2025-02-01
+click Go to date
+ready
+wait 100
+click Sun
+wait 200
+expect Type: Red giant star
+light 650 300 200 200: 0.05
+click Real solar system again
+ready
+wait 30
+click Sun
+wait 200
+expect Type: Star
+
+# An object from the Forge moves on a circle. At half of the gravity, its speed is lower: v = sqrt(0.5 GM / r).
+set Strength of gravity (1 = real) 0.5
+ready
+click Forge
+ready
+click Earth
+wait 5
+type Name = Mars
+set Distance from the Sun (au) 1.5
+click Put it in orbit
+ready
+wait 200
+above From the Sun: 1.499
+below From the Sun: 1.501
+above Orbit speed: 17.1
+below Orbit speed: 17.3
+type ##Date = 2035-01-01
+click Go to date
+ready
+wait 60
+above From the Sun: 1.45
+below From the Sun: 1.55
+
+# A wrong date changes nothing.
+type ##Date = tomorrow
+click Go to date
+wait 20
+expect status: 2035-01-0
+click Real solar system again
+ready
+wait 30
+expect status: 2025-01-01

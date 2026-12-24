@@ -317,8 +317,7 @@ struct Tectonics::Data {
 
     std::vector<Quake> quakes; // in the order of time
     std::vector<vec3> volcanoes;
-    std::once_flag once; // calculates `start` only one time, although two films can need it
-    EarthStart start;
+    EarthStart start; // the state of today for the force model. The thread of the film calculates it once
 };
 
 // Colours of the plates. The large plates have fixed colours, so that neighbours look different. The other
@@ -352,7 +351,12 @@ bool Tectonics::ready(bool wait) {
     if (data) return data->ok;
     if (!loading.valid()) loading = std::async(std::launch::async, readPlates);
     if (!wait && loading.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return false;
-    data = loading.get();
+    try {
+        data = loading.get(); // an error of the other thread also comes out here
+    } catch (const std::exception &e) {
+        printf("The plate data are damaged: %s\n", e.what());
+        data = std::make_shared<Data>(); // "not ok": the menu then shows a note
+    }
     return data->ok;
 }
 
@@ -454,11 +458,11 @@ static std::shared_ptr<Tectonics::Data> readPlates() {
     }
     for (auto &r : readCsv(dir + "/earthquakes.csv"))
         if (r.size() >= 5)
-            d->quakes.push_back({std::stod(r[0]), vec3(onGlobe(std::stod(r[1]), std::stod(r[2]))),
-                                 std::stof(r[3]), std::stof(r[4])});
+            d->quakes.push_back({toNumber(r[0]), vec3(onGlobe(toNumber(r[1]), toNumber(r[2]))),
+                                 float(toNumber(r[3])), float(toNumber(r[4]))});
     std::sort(d->quakes.begin(), d->quakes.end(), [](auto &a, auto &b) { return a.jd < b.jd; });
     for (auto &r : readCsv(dir + "/volcanoes.csv"))
-        if (r.size() >= 4) d->volcanoes.push_back(vec3(onGlobe(std::stod(r[2]), std::stod(r[3]))));
+        if (r.size() >= 4) d->volcanoes.push_back(vec3(onGlobe(toNumber(r[2]), toNumber(r[3]))));
     d->ok = true;
     return d;
 }
@@ -501,10 +505,15 @@ void Tectonics::startFilm() {
             std::clamp(force(w, heat, water < 0 ? w.water : water) / force(*worldOf("Earth"), 1, 1), .3, 3.);
     }
     film.start(
-        [d = data, s, number = seed]() -> std::unique_ptr<PlateWorld> {
+        [d = data, s, number = seed](const std::atomic<bool> &quit) -> std::unique_ptr<PlateWorld> {
             if (s.earth) {
-                std::call_once(d->once,
-                               [&] { d->start = earthToday(*d->grid, d->now, d->past, d->heights); });
+                // The preparation needs up to one second. If the player closes the clock before its end, the
+                // result is not complete: throw it away and do it again the next time.
+                if (d->start.cells.empty()) {
+                    auto start = earthToday(*d->grid, d->now, d->past, d->heights, &quit);
+                    if (quit) return nullptr;
+                    d->start = std::move(start);
+                }
                 return std::make_unique<PlateWorld>(d->grid, s, d->start.cells, d->start.spins, number,
                                                     d->start.slabs);
             }
@@ -923,7 +932,7 @@ bool Tectonics::panel(const std::string &name, const mat3 &rotation) {
         for (size_t i = story.size(); i-- > 0 && shownEvents < 5;)
             if (story[i].time <= t) {
                 ImGui::TextDisabled("+%.0f", story[i].time);
-                ImGui::SameLine(44);
+                ImGui::SameLine(44 * ui::unit());
                 ImGui::TextWrapped("%s", story[i].text.c_str());
                 ++shownEvents;
             }

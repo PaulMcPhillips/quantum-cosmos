@@ -526,7 +526,7 @@ public:
         for (auto &[e, f] : mix) {
             auto *el = app.atoms.bySymbol(e);
             ImGui::PushID(e.c_str());
-            ImGui::SetNextItemWidth(-90);
+            ImGui::SetNextItemWidth(-90 * ui::unit());
             double lo = 0, hi = 100;
             if (ImGui::SliderScalar(el->name.c_str(), ImGuiDataType_Double, &f, &lo, &hi, "%.1f"))
                 dirty = true;
@@ -538,7 +538,7 @@ public:
         ui::title(app, "Start from");
         for (int i = 0; i < int(presets().size()); ++i) {
             if (i % 3) ImGui::SameLine();
-            if (ImGui::Button(presets()[i].name, {92, 0})) choose(i);
+            if (ImGui::Button(presets()[i].name, {92 * ui::unit(), 0})) choose(i);
         }
         if (!prof.r.empty()) {
             ui::title(app, "Inside the object");
@@ -557,7 +557,7 @@ public:
             ui::row("Central density", "%.2f g/cm\u00b3", prof.centralRho / 1000);
         }
         ui::title(app, "Send it to the solar system");
-        ImGui::SetNextItemWidth(-60);
+        ImGui::SetNextItemWidth(-60 * ui::unit());
         ImGui::InputText("Name", nm, 48);
         ui::slide("Distance from the Sun (au)", &au, .02, 60, "%.2f", true);
         if (planet)

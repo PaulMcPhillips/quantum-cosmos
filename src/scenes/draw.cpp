@@ -31,17 +31,30 @@ void drawStar(App &a, Shader &s, const View &v, dvec3 centre, double radius, dou
 
 // The points of the line are close together near the body, because the camera is frequently there. The line
 // is bright behind the body and weak in front of it.
-void orbitLine(App &a, const View &v, dvec3 centre, double mu, dvec3 r, dvec3 vel, vec4 c, float width) {
+void orbitLine(App &a, const View &v, dvec3 centre, double mu, dvec3 r, dvec3 vel, vec4 c, float width,
+               bool open) {
     auto e = elementsFromState(mu, r, vel);
-    if (!(e.e < .9995) || e.a <= 0) return;
+    const bool ellipse = e.e < .9995 && e.a > 0;
+    if (!ellipse && !open) return;
     dvec3 p, q;
-    orbitAxes(e.i, e.node, e.peri, p, q);
-    double E0 = solveKepler(e.M, e.e), b = std::sqrt(1 - e.e * e.e);
+    double E0 = 0, b = 0;
+    if (ellipse) {
+        orbitAxes(e.i, e.node, e.peri, p, q);
+        E0 = solveKepler(e.M, e.e);
+        b = std::sqrt(1 - e.e * e.e);
+    }
+    // An open orbit has no end. Show the places in this time before and after the present date, in s.
+    const double reach = 6 * glm::length(r) / glm::length(vel);
     vec3 last;
     const int N = 240;
     for (int i = 0; i <= N; ++i) {
         double s = i * 2. / N - 1, E = E0 + k::pi * s * std::abs(s) * (.15 + .85 * std::abs(s));
-        vec3 x = v.rel(centre + e.a * ((cos(E) - e.e) * p + b * sin(E) * q));
+        dvec3 place, speed;
+        if (ellipse)
+            place = e.a * ((cos(E) - e.e) * p + b * sin(E) * q);
+        else
+            propagate(mu, r, vel, reach * s * std::abs(s), place, speed);
+        vec3 x = v.rel(centre + place);
         if (i) {
             float f = float(.18 + .82 * std::pow(1 - std::clamp(-s, 0., 1.), 1.) * (s < 0 ? 1 : .35));
             vec4 k_ = c;
@@ -174,6 +187,9 @@ void LightMeter::body(const View &v, dvec3 place, double radius, double day, dou
     if (!sees(v, place, radius)) return;
     double size = v.pixels(radius, glm::distance(place, v.eye)) / (v.h * .5),
            area = std::min(size * size, 1.), w = area * (.1 + day);
+    // The exposure of one picture is the start value for the next picture. Thus one value that is not a
+    // number would make all later pictures black.
+    if (!std::isfinite(w)) return;
     sum += w * std::log(albedo);
     weight += w;
     lit += area * day;

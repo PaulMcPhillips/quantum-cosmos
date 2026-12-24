@@ -21,6 +21,11 @@ if(MSVC)
   add_compile_options(/MP /utf-8 /permissive- /D_CRT_SECURE_NO_WARNINGS /DNOMINMAX)
 endif()
 
+# Windows then gives all programs file names in UTF-8. See the comment in this file.
+if(MSVC)
+  set(MANIFEST ${CMAKE_SOURCE_DIR}/src/app/utf8.manifest)
+endif()
+
 # 1. The physics library. It has no graphics code.
 file(GLOB CORE CONFIGURE_DEPENDS src/core/*.cpp src/core/*.h)
 add_library(qc_core STATIC ${CORE})
@@ -33,7 +38,7 @@ endif()
 # 2. The program.
 file(GLOB APP CONFIGURE_DEPENDS src/app/*.cpp src/gfx/*.cpp src/scenes/*.cpp src/app/*.h src/gfx/*.h src/scenes/*.h)
 if(APP)
-  add_executable(QuantumCosmos ${APP}
+  add_executable(QuantumCosmos ${APP} ${MANIFEST}
     ${imgui_SOURCE_DIR}/imgui.cpp ${imgui_SOURCE_DIR}/imgui_draw.cpp ${imgui_SOURCE_DIR}/imgui_tables.cpp ${imgui_SOURCE_DIR}/imgui_widgets.cpp
     ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp)
   target_include_directories(QuantumCosmos PRIVATE src third_party ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
@@ -43,12 +48,12 @@ if(APP)
 endif()
 
 # 3. A tool that converts public map files into textures. "tools/fetch_data.py maps" uses it.
-add_executable(maptool tools/maptool.cpp)
+add_executable(maptool tools/maptool.cpp ${MANIFEST})
 target_include_directories(maptool PRIVATE third_party)
 
 # 4. The unit tests. "ctest -j 6" runs the groups in parallel.
 enable_testing()
-add_executable(qc_tests tests/tests.cpp)
+add_executable(qc_tests tests/tests.cpp ${MANIFEST})
 target_link_libraries(qc_tests PRIVATE qc_core)
 # Each file in tests/robot is also a test: a robot opens the complete program without a window and uses the menus
 # with the mouse. These tests need a graphics card. "ctest -L robot" starts only them.
@@ -58,6 +63,6 @@ foreach(file ${ROBOT})
   add_test(NAME robot_${name} COMMAND QuantumCosmos --play ${file} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   set_tests_properties(robot_${name} PROPERTIES LABELS robot TIMEOUT 300)
 endforeach()
-foreach(group orbits relativity ephemeris moons quantum tdse nuclear nucleus eclipse structure galaxy chemistry reactions soup life lipids accretion plates drift collide sandbox moonbirth systems game)
+foreach(group orbits relativity ephemeris moons quantum tdse nuclear nucleus eclipse structure galaxy chemistry reactions soup life lipids accretion plates drift collide sandbox moonbirth systems game restart damage)
   add_test(NAME ${group} COMMAND qc_tests ${group})
 endforeach()
