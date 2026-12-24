@@ -475,7 +475,7 @@ dvec3 BuildScene::middle() {
     std::sort(now.begin(), now.end());
     // A different group has a different centre. The camera then moves smoothly from the old one to the new
     // one.
-    if (now != family && !family.empty()) glide = target - r;
+    if (now != family && !family.empty()) glide = target - r, pace = 5;
     family = std::move(now);
     return r;
 }
@@ -501,6 +501,7 @@ void BuildScene::follow(double dt) {
             }
         }
         glide = target - (b ? b->r : dvec3(0));
+        pace = 5;
         focus = b ? b->t->id : 0;
     }
     // In a scenario to watch, the camera comes nearer to the debris. If the player turns the mouse wheel, the
