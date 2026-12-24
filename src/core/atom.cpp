@@ -254,6 +254,12 @@ std::string AtomData::decayMode(int z, int n) const {
     // A nucleon "drips" off if the nucleus without it, plus the free nucleon, has less mass.
     if (n > 0 && nuclide(z, n - 1) && qValue({{z, n}}, {{z, n - 1}, {0, 1}}) > 0) return "neutron emission";
     if (z > 1 && nuclide(z - 1, n) && qValue({{z, n}}, {{z - 1, n}, {1, 0}}) > 0) return "proton emission";
+    // Pairs: in light nuclei like beryllium-6, one proton cannot leave alone, but two can leave together. In
+    // heavier nuclei, the electric barrier is too high, and a beta decay is faster.
+    if (z > 2 && z < 13 && nuclide(z - 2, n) && qValue({{z, n}}, {{z - 2, n}, {1, 0}, {1, 0}}) > 0)
+        return "two protons leave";
+    if (n > 2 && nuclide(z, n - 2) && qValue({{z, n}}, {{z, n - 2}, {0, 1}, {0, 1}}) > 0)
+        return "two neutrons leave";
     // Beryllium-8 is a special case.
     if (z == 4 && n == 4) return "splits into 2 alpha particles";
     // The limit 0.001 MeV ignores very small differences.

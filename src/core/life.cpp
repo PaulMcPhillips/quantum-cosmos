@@ -79,14 +79,14 @@ void Membrane::reset(int p, int n, uint64_t seed) {
         for (auto &r : s.r) m = std::max(m, glm::length(r));
         box = 2 * m + 10;
     } else {
-        // Two vesicles: build one as a test to get its radius R. Then put two side by side.
-        int h = n / 2;
+        // Two vesicles: build one as a test to get its radius R. Then put two side by side. Each one gets n
+        // lipids. With 450 lipids or less, there is no space inside, and the bubble loses its shape.
         Membrane t;
-        t.reset(2, h, seed);
+        t.reset(2, n, seed);
         float R = (t.box - 10) / 2;
         box = 4 * R + 10;
-        sphere(vec3(-R - .6f, 0, 0), h);
-        sphere(vec3(R + .6f, 0, 0), h);
+        sphere(vec3(-R - .6f, 0, 0), n);
+        sphere(vec3(R + .6f, 0, 0), n);
     }
     f.clear();
     // Run 400 steps with a very small time step.
@@ -540,11 +540,12 @@ dvec3 Accretion::momentum() const {
     return m;
 }
 
-// Counts the bodies with more than 0.05 Earth masses.
+// Counts the bodies with more than 0.05 Earth masses. A body that is still in its start state is not a
+// planet, also if it is heavy.
 int Accretion::planets() const {
     int n = 0;
     for (auto &p : s.p)
-        if (p.m > 0.05 * ME) ++n;
+        if (p.m > 0.05 * ME && p.count > 2) ++n;
     return n;
 }
 } // namespace qc

@@ -320,15 +320,23 @@ static void nucleus() {
     n.set(92, 146);
     n.decay();
     check("Alpha decay: uranium-238 becomes thorium-234", n.protons() == 90 && n.neutrons() == 144);
-    n.collide(1, 1, 1, 2, 1.2);
-    int free = 0;
-    bool alpha = false;
-    for (int i = 0; i < 400 && !free; ++i) {
-        n.step(20);
-        for (auto &q : n.s.rays) free += q.type == Nucleus::FreeNeutron;
+    // Each reaction of the collider must give its product within 2000 fm/c.
+    for (auto &q : Nucleus::reactions()) {
+        n.collide(q.z1, q.n1, q.z2, q.n2, q.energy);
+        int particles[7] = {}; // number of each type that left the nucleus
+        for (int i = 0; i < 850 && (n.s.flying || n.s.touch >= 0); ++i) {
+            size_t old = n.s.rays.size();
+            n.step(20);
+            for (size_t k = old; k < n.s.rays.size(); ++k) ++particles[n.s.rays[k].type];
+        }
+        int free = particles[Nucleus::FreeNeutron] + particles[Nucleus::FreeProton];
+        check(q.name,
+              n.protons() == q.z && n.neutrons() == q.n && free == q.z1 + q.n1 + q.z2 + q.n2 - q.z - q.n,
+              n.protons() * 100 + n.neutrons());
+        if (q.z1 + q.n1 + q.z2 + q.n2 == 2)
+            check("  it also gives a positron and a neutrino",
+                  particles[Nucleus::Positron] == 1 && particles[Nucleus::Neutrino] == 1);
     }
-    alpha = n.protons() == 2 && n.neutrons() == 2;
-    check("D + T makes helium-4 and a neutron", alpha && free == 1, n.protons() * 10 + n.neutrons());
 }
 
 static void eclipse() { // The N-body result against the published values for the total eclipse of 2 August
@@ -515,6 +523,11 @@ static void life() {
     m.clusters(&big);
     check("The flat membrane stays together", big > 480, big);
     check("The lipids stay parallel", m.order() > .5, m.order());
+    m.reset(3, 900); // two vesicles
+    m.step(1200);
+    m.clusters(&big);
+    check("Two vesicles: the lipids stay in the bubbles", big >= 895, big);
+    check("  and the bubbles stay hollow (order of the lipids)", m.order() > .22, m.order());
     Evolution e;
     e.mutation = .004;
     e.reset(1000, 3);

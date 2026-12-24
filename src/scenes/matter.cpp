@@ -285,7 +285,7 @@ public:
             {"Glucose", "OCC1OC(O)C(O)C(O)C1O"},
             {"Caffeine", "CN1C=NC2=C1C(=O)N(C)C(=O)N2C"},
             {"Palmitic acid (fat)", "CCCCCCCCCCCCCCCC(=O)O"}};
-        if (ImGui::BeginCombo("##lib", "Library of molecules")) {
+        if (ImGui::BeginCombo("##Library of molecules", "Library of molecules")) {
             for (auto &[n, s] : lib)
                 if (ImGui::Selectable(n)) snprintf(smiles, 128, "%s", s);
             ImGui::EndCombo();
@@ -550,6 +550,7 @@ public:
                 start();
             }
         if (ui::slideI("Number of lipids", &lipids, 200, 2500)) start();
+        ImGui::SetItemTooltip("For two vesicles: the number in each of them");
         // The model holds float values, but the slider needs a double.
         double q = sim.kT;
         if (ui::slide("Temperature (kT / \u03b5)", &q, .7, 1.8, "%.2f")) sim.kT = float(q);

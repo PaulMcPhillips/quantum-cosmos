@@ -83,7 +83,7 @@ public:
     void step(int count);
     double energy() const;
     dvec3 momentum() const;
-    int planets() const; // bodies above 0.05 Earth masses
+    int planets() const; // bodies above 0.05 Earth masses that grew from three or more bodies
 private:
     void accel(std::vector<dvec3> &a, std::vector<std::pair<int, int>> *hit) const;
     std::vector<dvec3> acc;

@@ -108,6 +108,12 @@ public:
                 glm::mix(vec3(1, .55f, .25f), vec3(.35f, .5f, .8f), float(std::clamp((R - 1.2) / 3, 0., 1.)));
             r.points.push_back({v.rel(p), s, vec4(c, float(.028 * clear / (.35 + R * .35)))});
         } // the dust and gas: it becomes thin while the planets grow
+        // The limits for paths and names: only the heaviest planets get them, otherwise they hide the disc.
+        std::vector<double> heavy;
+        for (auto &p : P) heavy.push_back(p.m);
+        std::sort(heavy.rbegin(), heavy.rend());
+        auto limit = [&](size_t n) { return std::max(.05 * ME, heavy.size() > n ? heavy[n] : 0.); };
+        const double named = limit(8), traced = limit(16);
         for (size_t i = 0; i < P.size(); ++i) {
             auto &p = P[i];
             double R = p.radius * show * 40;
@@ -117,7 +123,7 @@ public:
                 r.points.push_back({v.rel(p.r), 5 + 3 * std::sqrt(px), vec4(c, 1.5f)});
             else
                 r.spheres.push_back({v.rel(p.r), float(R), vec4(c, 1), .05f});
-            if (p.m > .05 * ME) {
+            if (p.m > named) {
                 char b[64];
                 snprintf(b, 64, "%.2f Earth masses", p.m / ME);
                 if (px > 1.5f) app.label(v, p.r, b, IM_COL32(200, 215, 235, 230));
@@ -125,7 +131,7 @@ public:
         }
         if (app.ov.paths) {
             for (size_t i = 0; i < P.size(); ++i)
-                if (P[i].m > .05 * ME) {
+                if (P[i].m > traced) {
                     auto e = elementsFromState(4 * k::pi * k::pi * sim.starMass, P[i].r, P[i].v);
                     if (e.e >= 1) continue;
                     dvec3 a, b;
@@ -204,7 +210,8 @@ public:
         const double ME = k::Mearth / k::Msun;
         ui::title(app, "Disc");
         ui::row("Bodies", "%d", int(sim.s.p.size()));
-        ui::row("Planets (> 0.05 Earth)", "  %d", sim.planets());
+        ui::row("Planets", "%d", sim.planets());
+        ImGui::SetItemTooltip("Bodies with more than 0.05 Earth masses that grew from three or more bodies");
         bool c = ui::slideI("Number of bodies at the start", &count, 200, 3000);
         c |= ui::slide("Mass of the solids (Earth masses)", &sim.discMass, .5, 60, "%.1f", true);
         c |= ui::slide("Mass of the star (Sun = 1)", &sim.starMass, .1, 3, "%.2f");
@@ -453,6 +460,10 @@ public:
              air = gas || (obj.mass > 2e24);
         p.colour = gas ? (obj.layers.gas > .5 ? vec3(.8f, .66f, .5f) : vec3(.3f, .55f, .8f))
                        : vec3(.42f, .36f, .31f) + vec3(.25f, -.04f, -.1f) * float(obj.layers.iron);
+        // Water without air is ice. Dust makes it a little darker and warmer, as on the moon Ganymede.
+        if (ocean && !air && !gas)
+            p.colour =
+                glm::mix(p.colour, vec3(.74f, .75f, .76f), std::min(1.f, float(obj.layers.water) * 1.3f));
         p.airHeight = gas ? .0012f : .0016f;
         p.airDensity = air ? (gas ? .4f : 1.f) : 0.f;
         p.ozone = obj.layers.water > .0002 ? 1.f : 0.f;

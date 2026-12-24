@@ -187,26 +187,42 @@ public:
             app.label(v, q.r, nm[q.type], IM_COL32(230, 230, 200, 255));
         }
         r.flush();
-        if (app.ov.labels)
-            // The name of the nucleus, a little above it.
-            app.label(v, dvec3(0, 0, 1.6 * std::cbrt(sim.s.r.size() + 1.) + 1.2), sim.label(),
-                      IM_COL32(255, 255, 255, 255));
+        if (!app.ov.labels) return;
+        // The name of the nucleus, a little above it. During a collision, each nucleus has its own name.
+        const dvec3 above(0, 0, 1.6 * std::cbrt(sim.s.r.size() + 1.) + 1.2);
+        dvec3 at(0);
+        for (int g = 0; g < 2 && sim.s.flying; ++g) {
+            const std::string name = sim.label(g, at);
+            app.label(v, at + above * .7, name, IM_COL32(255, 255, 255, 255));
+        }
+        if (!sim.s.flying) app.label(v, above, sim.label(), IM_COL32(255, 255, 255, 255));
     }
 
     // The side panel: data of the nucleus, buttons to change it, the fusion collider and the parameters.
     void panel() override {
         int Z = sim.protons(), N = sim.neutrons();
-        ui::title(app, sim.label().c_str());
-        bool meas;
-        // B is the binding energy in MeV. meas is false when the value comes from the liquid-drop formula.
-        double B = app.atoms.binding(Z, N, &meas);
-        ui::row("Binding energy", "%.2f MeV%s", B, meas ? "" : " (estimate)");
-        ui::row("  per nucleon", "%.3f MeV", Z + N ? B / (Z + N) : 0);
-        auto mode = app.atoms.decayMode(Z, N);
+        const auto mode = app.atoms.decayMode(Z, N);
+        // Both cases have four lines. Otherwise the buttons below would jump at the moment of the contact.
+        if (sim.s.flying) {
+            dvec3 a, b;
+            const std::string one = sim.label(0, a), two = sim.label(1, b);
+            ui::title(app, (one + " + " + two).c_str());
+            ui::row("Distance", "%.1f fm", glm::distance(a, b));
+            ui::row("If they touch", "%s", sim.label().c_str());
+        } else {
+            ui::title(app, sim.label().c_str());
+            bool meas;
+            // B is the binding energy in MeV. meas is false when the value comes from the liquid-drop
+            // formula.
+            double B = app.atoms.binding(Z, N, &meas);
+            ui::row("Binding energy", "%.2f MeV%s", B, meas ? "" : " (estimate)");
+            ui::row("  per nucleon", "%.3f MeV", Z + N ? B / (Z + N) : 0);
+        }
         ui::row("Stability", "%s", mode.c_str());
-        if (auto *q = app.atoms.nuclide(Z, N))
-            // Atomic mass = A + mass excess. The excess is in keV and 1 u = 931494.1 keV.
-            ui::row("Atomic mass", "%.6f u", Z + N + q->massExcess / 931494.1);
+        // Atomic mass = A + mass excess. The excess is in keV and 1 u = 931494.1 keV.
+        auto *q = app.atoms.nuclide(Z, N);
+        ui::row("Atomic mass", "%s",
+                q ? (std::to_string(Z + N + q->massExcess / 931494.1) + " u").c_str() : "no data");
         if (ImGui::Button("+ proton", {138, 0})) sim.add(true);
         ImGui::SameLine();
         if (ImGui::Button("+ neutron", {138, 0})) sim.add(false);
@@ -230,25 +246,13 @@ public:
         }
         ui::title(app, "Fusion collider");
 
-        // Fusion reactions for the collider: the name, {Z1, N1, Z2, N2} and a start energy in MeV.
-        static const struct {
-            const char *n;
-            int a[4];
-            double e;
-        } p[] = {{"D + T > He-4 + n", {1, 1, 1, 2}, .6},
-                 {"H + H (first step in the Sun)", {1, 0, 1, 0}, .7},
-                 {"He-3 + He-3 > He-4 + 2 H", {2, 1, 2, 1}, 1.9},
-                 {"He-4 + C-12 > O-16", {2, 2, 6, 6}, 4},
-                 {"C-12 + C-12", {6, 6, 6, 6}, 9},
-                 {"Si-28 + Si-28 > Ni-56", {14, 14, 14, 14}, 33}};
-
-        for (auto &q : p)
-            if (ImGui::Button(q.n, {-1, 0})) {
-                tz = q.a[0];
-                tn = q.a[1];
-                pz = q.a[2];
-                pn = q.a[3];
-                energy = q.e;
+        for (auto &q : Nucleus::reactions())
+            if (ImGui::Button(q.name, {-1, 0})) {
+                tz = q.z1;
+                tn = q.n1;
+                pz = q.z2;
+                pn = q.n2;
+                energy = q.energy;
                 fire();
             }
         // The Coulomb barrier is the energy that two positive nuclei need to touch.
@@ -271,6 +275,9 @@ public:
     // Starts a new collision of the two selected nuclei and moves the camera back to show both.
     void fire() {
         sim.collide(tz, tn, pz, pn, energy);
+        // The nuclei start about 9 fm from the contact. Select the clock so that the flight needs about 4 s.
+        const double a = tz + tn, b = pz + pn, mu = 939 * a * b / (a + b);
+        rate = std::clamp(9 / std::sqrt(2 * energy / mu) / 4, 10., 200.);
         begin(5, 600);
         cam.wantDist = 42;
         playing = true;
@@ -370,9 +377,10 @@ public:
             mode = z > 1;
             app.forgeElement = 0;
         }
-        dirty = true;
         t = 0;
         cam.pitch = .45;
+        build(); // after this, the size of the atom is known
+        cam.setDist(box * 3.3);
     }
 
     // Moves the time forwards and switches the light drive with the radiation overlay.
@@ -392,6 +400,7 @@ public:
     // It first keeps the quantum numbers inside their permitted ranges.
     void build() { // calculate psi on a 3D grid with all processor cores
         dirty = false;
+        const double old = box;
         n2 = std::max(1, n2);
         l = std::min(l, n - 1);
         m = std::clamp(m, -l, l);
@@ -485,10 +494,10 @@ public:
             for (auto &q : d) q.a = std::pow(q.a / float(mx), .6f);
             glTextureSubImage1D(lut, 0, 0, 1024, GL_RGBA, GL_FLOAT, d.data());
         }
-        // Adapt the camera to the new size. Keep the user's distance if it is still useful.
+        // Adapt the camera to the new size: the cloud then has the same size on the screen as before.
         cam.minDist = box * .12;
         cam.maxDist = box * 8;
-        if (cam.dist < box * .5 || cam.dist > box * 6 || !ready) cam.setDist(box * 3.3);
+        cam.setDist(std::clamp(cam.dist * box / old, cam.minDist, cam.maxDist));
     }
 
     // The probability of state 2. With light it follows a Rabi oscillation, sin^2(W t).
@@ -542,13 +551,16 @@ public:
         double w1 = mode ? 0 : levelEnergy(z, n) / 0.6582119569,
                w2 = mode ? 0 : levelEnergy(z, n2) / 0.6582119569;
         float P = excited();
-        // The cloud is a full-screen pass with transparency. The shader reads the depth texture itself.
+        // The cloud is a full-screen pass with transparency. The shader needs the depth of the nucleus. It
+        // cannot read the depth texture that is in use for this picture, thus it gets a copy.
+        r.copyPicture();
         glDisable(GL_DEPTH_TEST);
         r.blend(1);
         vol.use();
         vol.set("uEye", vec3(v.eye));
         vol.set("uBox", float(box));
-        vol.set("uGain", float(gain * (mode ? 2.2 : 6)));
+        // All shells: a thin cloud, thus the inner shells are visible through the outer shells.
+        vol.set("uGain", float(gain * (mode ? .32 : 6)));
         // Phase factor exp(-i E t / hbar). remainder() keeps the angle small, thus float stays precise.
         vol.set("uPhase1", float(std::remainder(-w1 * t, 2 * k::pi)));
         vol.set("uPhase2", float(std::remainder(-w2 * t, 2 * k::pi)));
@@ -563,6 +575,7 @@ public:
                               : 0.f); // Larmor rotation, e B / 2 m_e = 0.0879 rad/fs per kilotesla
         glBindTextureUnit(0, tex);
         glBindTextureUnit(1, lut);
+        glBindTextureUnit(2, r.copyDepth);
         r.fullscreen();
         glEnable(GL_DEPTH_TEST);
         r.blend(0);
@@ -579,7 +592,7 @@ public:
         ui::row("Group", "%s", e.group.c_str());
         ui::row("Ionisation", "%.2f eV", e.ionisation);
         if (e.chi > 0) ui::row("Electronegativity", "%.2f", e.chi);
-        if (e.density > 0) ui::row("Density", "%.4g g/cm\u00b3", e.density);
+        if (e.density > 0) ui::row("Density", "%s g/cm\u00b3", number(e.density).c_str());
         ui::row("State at 25 \u00b0C", "%s", e.state.c_str());
         if (ImGui::RadioButton("One electron", &mode, 0)) dirty = true;
         ImGui::SameLine();

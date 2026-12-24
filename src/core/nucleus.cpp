@@ -63,6 +63,19 @@ std::string Nucleus::label() const {
     return data->elements[std::min(z, 118) - 1].name + "-" + std::to_string(a);
 }
 
+// The name and the centre of one of the two nuclei that fly to each other.
+std::string Nucleus::label(int group, dvec3 &at) const {
+    int z = 0, n = 0;
+    at = dvec3(0);
+    for (size_t i = 0; i < s.r.size(); ++i) {
+        if (s.group[i] != group) continue;
+        at += s.r[i];
+        ++(s.proton[i] ? z : n);
+    }
+    if (z + n > 0) at /= double(z + n);
+    return z > 0 ? data->elements[z - 1].name + "-" + std::to_string(z + n) : "neutrons";
+}
+
 // Adds a line to the event log. The log keeps the last 100 lines.
 void Nucleus::note(const std::string &t) {
     log.push_back(t);
@@ -140,9 +153,22 @@ void Nucleus::collide(int z1, int n1, int z2, int n2, double E) {
     put(a, -D * A2 / (A1 + A2), v * A2 / (A1 + A2), 0);
     put(b, D * A1 / (A1 + A2), -v * A1 / (A1 + A2), 1);
     s.flying = true;
+    s.rare = z1 == 1 && z2 == 1 && n1 + n2 == 0;
     // An empty f makes step() calculate the forces again.
     f.clear();
     note("Collision at " + std::to_string(E).substr(0, 5) + " MeV");
+}
+
+// The fusion reactions of the collider, from the lightest to the heaviest nuclei. The energies are near to
+// the Coulomb barrier.
+const std::vector<Nucleus::Reaction> &Nucleus::reactions() {
+    static const std::vector<Reaction> list{{"D + T > He-4 + n", 1, 1, 1, 2, .6, 2, 2},
+                                            {"H + H (first step in the Sun)", 1, 0, 1, 0, .7, 1, 1},
+                                            {"He-3 + He-3 > He-4 + 2 H", 2, 1, 2, 1, 1.9, 2, 2},
+                                            {"He-4 + C-12 > O-16", 2, 2, 6, 6, 4, 8, 8},
+                                            {"C-12 + C-12 > Mg-24", 6, 6, 6, 6, 9, 12, 12},
+                                            {"Si-28 + Si-28 > Ni-56", 14, 14, 14, 14, 33, 28, 28}};
+    return list;
 }
 
 // Fires one new proton or neutron at the nucleus from a random direction.
@@ -209,6 +235,8 @@ void Nucleus::decay() {
         remove(false);
     else if (mode.starts_with("proton"))
         remove(true);
+    else if (mode.starts_with("two protons") || mode.starts_with("two neutrons"))
+        for (int q = 0; q < 2; ++q) remove(mode.starts_with("two protons"));
     else if (mode.starts_with("alpha") || mode.starts_with("splits")) {
         // Remove 2 protons and 2 neutrons. Then delete the 4 free rays and add one alpha particle
         // in their place.
@@ -276,14 +304,23 @@ void Nucleus::step(int count) {
         double c_ = exp(-damping * dt),
                h = std::sqrt((1 - c_ * c_) * jitter /
                              mass); // heat bath: it imitates the zero-point motion of the nucleons
+        // The random kicks. A new seed for each step and nucleon gives the same result in each run.
+        // k0 and k1 are the sums of the kicks for each nucleus.
+        kick.resize(n);
+        dvec3 k0(0), k1(0);
+        for (int i = 0; i < n; ++i) {
+            Rng g{hash64(s.steps * 4099 + i)};
+            kick[i] = h * dvec3(g.normal(), g.normal(), g.normal());
+            (two && s.group[i] ? k1 : k0) += kick[i];
+        }
         for (int i = 0; i < n; ++i) {
             s.v[i] += .5 * dt * f[i] / mass;
-            // The thermostat acts on the velocity relative to the mean of the nucleus. It does not
-            // slow down the flight of a whole nucleus.
-            dvec3 mean = two ? (s.group[i] ? v1 / double(a1) : v0 / double(a0)) : dvec3(0);
-            // A new seed for each step and nucleon gives the same result in each run.
-            Rng g{hash64(s.steps * 4099 + i)};
-            s.v[i] = mean + (s.v[i] - mean) * c_ + h * dvec3(g.normal(), g.normal(), g.normal());
+            // The thermostat acts on the velocity relative to the mean of the nucleus. It does not slow down
+            // or push the flight of a whole nucleus. Thus the mean of all kicks must be zero.
+            const bool second = two && s.group[i];
+            const dvec3 mean = two ? (second ? v1 / double(a1) : v0 / double(a0)) : dvec3(0);
+            const dvec3 push = second ? k1 / double(a1) : k0 / double(two ? a0 : n);
+            s.v[i] = mean + (s.v[i] - mean) * c_ + kick[i] - push;
         }
         if (two) {
             double D = glm::distance(c0 / double(a0), c1 / double(a1)),
@@ -316,6 +353,18 @@ void Nucleus::step(int count) {
         ++s.steps;
         // 60 fm/c after a join, test the new nucleus. It emits particles one at a time until it is
         // stable or can only do alpha or beta decay. The value touch = -1 stops the tests.
+        if (autoDecay && s.touch >= 0 && s.time - s.touch > 60 && s.rare) {
+            // The first reaction in the Sun: two protons meet, and one of them becomes a neutron at the same
+            // time. This is a beta+ decay. The two remaining nucleons are deuterium, which is stable.
+            Rng g{hash64(s.steps + 7)};
+            s.proton[0] = false;
+            s.rays.push_back({s.r[0], g.direction() * .9, Positron});
+            s.rays.push_back({s.r[0], g.direction(), Neutrino});
+            s.touch = -1;
+            s.rare = false;
+            note("A proton becomes a neutron: Hydrogen-2 (deuterium)");
+            note("In the Sun, a proton waits for this about 10 billion years");
+        }
         if (autoDecay && s.touch >= 0 && s.time - s.touch > 60) {
             auto m = data->decayMode(protons(), neutrons());
             s.touch = m == "stable" || m.find("alpha decay") == 0 || m.find("beta") == 0 ? -1 : s.time;
