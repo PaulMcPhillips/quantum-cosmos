@@ -18,7 +18,12 @@ FetchContent_Declare(glm URL https://github.com/g-truc/glm/archive/refs/tags/1.0
 FetchContent_Declare(glfw URL https://github.com/glfw/glfw/archive/refs/tags/3.4.tar.gz DOWNLOAD_EXTRACT_TIMESTAMP ON)
 # The "docking" branch of Dear ImGui has panels that the user can move and combine. The editor needs this.
 FetchContent_Declare(imgui URL https://github.com/ocornut/imgui/archive/refs/tags/v1.93.1-docking.tar.gz DOWNLOAD_EXTRACT_TIMESTAMP ON)
-FetchContent_MakeAvailable(glm glfw imgui)
+if(EMSCRIPTEN)
+  # The browser build gets GLFW from Emscripten itself (-sUSE_GLFW=3), thus it does not build GLFW here.
+  FetchContent_MakeAvailable(glm imgui)
+else()
+  FetchContent_MakeAvailable(glm glfw imgui)
+endif()
 
 if(MSVC)
   add_compile_options(/MP /utf-8 /permissive- /D_CRT_SECURE_NO_WARNINGS /DNOMINMAX)
@@ -47,6 +52,15 @@ endif()
 if(MSVC)
   target_compile_options(qc_physics PRIVATE /W3 /arch:AVX2)
 endif()
+if(EMSCRIPTEN)
+  # The gravity of the discs uses AVX2 instructions (8 pairs at the same time). WebAssembly has SIMD with
+  # 128 bits, and Emscripten translates the AVX2 instructions to it. Thus the physics needs no change.
+  target_compile_options(qc_physics PRIVATE -msimd128 -mavx2 -mfma)
+endif()
+
+# The parts 2 to 6 are for Windows. A browser has no OpenGL 4.5, thus the browser build (part 7) uses only
+# the physics library above and its own small renderer. The lines are not indented, to keep the file simple.
+if(NOT EMSCRIPTEN)
 
 # 2. The engine: pictures, spaces, window and controls. It has no rules of a game.
 file(GLOB ENGINE CONFIGURE_DEPENDS engine/render/*.cpp engine/render/*.h engine/world/*.cpp engine/world/*.h
@@ -97,3 +111,33 @@ endif()
 foreach(group folding assembly tissue embryo cell files layers wiki orbits relativity ephemeris moons quantum tdse nuclear nucleus eclipse structure galaxy chemistry reactions soup life lipids accretion formation impacts plates drift collide sandbox moonbirth systems game extreme rules restart damage)
   add_test(NAME ${group} COMMAND qc_tests ${group} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 endforeach()
+
+endif() # not EMSCRIPTEN
+
+# 7. The browser version: the solar system with the same physics, drawn with WebGL2.
+# Build it with tools/build-web.ps1. It needs the Emscripten SDK.
+if(EMSCRIPTEN)
+  add_executable(quantumcosmos web/main.cpp
+    ${imgui_SOURCE_DIR}/imgui.cpp ${imgui_SOURCE_DIR}/imgui_draw.cpp ${imgui_SOURCE_DIR}/imgui_tables.cpp
+    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp)
+  target_include_directories(quantumcosmos PRIVATE ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+  target_link_libraries(quantumcosmos PRIVATE qc_physics)
+  # Dear ImGui must use GLSL ES, because WebGL2 is OpenGL ES 3.0.
+  target_compile_definitions(quantumcosmos PRIVATE IMGUI_IMPL_OPENGL_ES3)
+  target_compile_options(quantumcosmos PRIVATE -O2)
+  # The data files go into the virtual file system of the page. Only the files of the solar system are
+  # needed: 3.5 MB. The maps of the planets (220 MB) stay out.
+  set(WEB_DATA planets.csv moons.csv stars.bin star_names.csv comets.csv)
+  set(WEB_PRELOAD "")
+  # "SHELL:" keeps the two words together. Without it, CMake sees five equal flags --preload-file and
+  # removes four of them, thus em++ reads four file names as input files.
+  foreach(f ${WEB_DATA})
+    list(APPEND WEB_PRELOAD "SHELL:--preload-file ${CMAKE_SOURCE_DIR}/data/${f}@/data/${f}")
+  endforeach()
+  target_link_options(quantumcosmos PRIVATE
+    -O2 -sUSE_GLFW=3 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES3=1
+    -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=134217728 -sSTACK_SIZE=1048576
+    -sEXIT_RUNTIME=0 -sASSERTIONS=0 --shell-file ${CMAKE_SOURCE_DIR}/web/shell.html ${WEB_PRELOAD})
+  set_target_properties(quantumcosmos PROPERTIES SUFFIX ".html")
+endif()

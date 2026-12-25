@@ -943,6 +943,12 @@ void PlateFilm::start(std::function<std::unique_ptr<PlateWorld>(const std::atomi
     done = 0;
     frames.clear();
     story.clear();
+#ifdef __EMSCRIPTEN__
+    // A page in a browser has one thread, thus the plates do not run in the background there. No scene of
+    // the browser version uses them yet.
+    (void)make;
+    (void)end;
+#else
     worker = std::thread([this, make, end] {
         auto w = make(quit);
         while (w && !quit) {
@@ -957,6 +963,7 @@ void PlateFilm::start(std::function<std::unique_ptr<PlateWorld>(const std::atomi
             for (int i = 0; i < 4 && !quit; ++i) w->step(.5);
         }
     });
+#endif
 }
 
 // Stops the calculation in the background and waits for the end of its thread.

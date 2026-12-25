@@ -19,6 +19,36 @@ where they exist. The engine is a library: the game, the editor and your own pro
 | ![A living cell](docs/minicell.jpg) The cell JCVI-syn3A: 40 000 molecules and its DNA, at true scale | ![An embryo](docs/embryo.jpg) Cells follow three rules. The lower part folds in and becomes the gut |
 | ![The worm embryo](docs/worm.jpg) The measured embryo of *C. elegans*, with the colours of its tissues | ![The editor](docs/editor_small.jpg) The editor: the same spaces with panels, handles and charts |
 
+## Play in a browser
+
+The solar system also runs in a browser, with nothing to install:
+<https://paulmcphillips.github.io/quantum-cosmos/play/>
+
+The physics is the same C++ code, built to WebAssembly with Emscripten, and the picture uses WebGL2. The page
+holds the scene Universe: the Sun, the eight planets, the Moon, Pluto, Ceres, Pallas, Vesta, 20 moons and
+9705 stars, with the N-body integrator, the correction of general relativity, the orbits of the moons and the
+time slider. The other eight scenes stay in the Windows version, because they need compute shaders, which no
+browser has. The maps of the planets also stay out, because they need 220 MB.
+
+You need a browser with WebGL2: Chrome, Edge, Firefox or Safari of 2021 or later.
+
+To build the page again, get the [Emscripten SDK](https://emscripten.org/) one time:
+
+```powershell
+git clone https://github.com/emscripten-core/emsdk.git $env:USERPROFILE\emsdk
+& "$env:USERPROFILE\emsdk\emsdk.bat" install latest
+& "$env:USERPROFILE\emsdk\emsdk.bat" activate latest
+```
+
+Then build it:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\build-web.ps1 -Serve
+```
+
+The result is in `dist\web`: four files that any web server can hold. The switch `-Publish` also copies them
+to `docs\play`, which GitHub Pages shows.
+
 ## Start the program
 
 You need:
@@ -403,8 +433,9 @@ The code has three layers. A layer uses only the layers above it in this table.
 | `editor` | `CosmosEditor` | The editor: panels, 3D view with handles, time line, charts |
 | `shaders` | | GLSL. F5 loads them again while the program runs. |
 | `wiki` | | The articles of the built-in wiki: one text file for each article |
+| `web` | `quantumcosmos` (page) | The browser version: one file with a WebGL2 renderer for the solar system, and the page around it |
 | `tests` | | `tests.cpp` for the physics, `robot/` for the complete program |
-| `tools` | | `fetch_data.py` downloads the public data, `maptool.cpp` converts maps, `package.ps1` builds a release |
+| `tools` | | `fetch_data.py` downloads the public data, `maptool.cpp` converts maps, `package.ps1` builds a release, `build-web.ps1` builds the browser version |
 
 Good files to start with: `engine/physics/orbit.h` (gravity), `engine/physics/tdse.h` (Schrödinger equation),
 `engine/physics/sandbox.h` (collisions, tides), `engine/physics/tissue.h` (how cells build an embryo),

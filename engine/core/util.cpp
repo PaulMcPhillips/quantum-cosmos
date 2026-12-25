@@ -18,6 +18,7 @@
 #endif
 namespace qc {
 namespace {
+#ifndef __EMSCRIPTEN__
 // A pool that keeps its threads. To start a thread costs about 50 microseconds, and the
 // physics loops call parallelFor thousands of times each second.
 class Pool {
@@ -115,12 +116,19 @@ private:
 };
 
 thread_local bool insideJob = false; // prevents a deadlock when a job calls parallelFor again
+#endif                               // not __EMSCRIPTEN__
 } // namespace
 
 // Runs job on the parts of [0, n). minPart is the smallest part that is worth a thread.
 // A call from inside a job runs on the same thread.
 void parallelFor(int n, const std::function<void(int, int)> &job, int minPart) {
     if (n <= 0) return;
+#ifdef __EMSCRIPTEN__
+    // A page in a browser has one thread for the program. Threads need SharedArrayBuffer, and that needs
+    // two HTTP headers that GitHub Pages cannot send. Thus the browser build does the work in one part.
+    job(0, n);
+    return;
+#else
     if (n <= minPart || insideJob) {
         job(0, n);
         return;
@@ -136,6 +144,7 @@ void parallelFor(int n, const std::function<void(int, int)> &job, int minPart) {
         insideJob = false;
     };
     pool.run(n, part, wrapped);
+#endif
 }
 
 // Turns two uniform numbers into one normal number. u is never 0, thus log(u) is safe.

@@ -97,6 +97,7 @@ footer { border-top: 1px solid var(--line); margin-top: 60px; padding: 28px 0 56
       its own physics, and public measured data where they exist.</p>
     <nav class="buttons">
       <a class="btn btn-main" href="https://github.com/PaulMcPhillips/quantum-cosmos">Source code on GitHub</a>
+      <a class="btn" href="play/">Play in your browser</a>
       <a class="btn" href="https://github.com/PaulMcPhillips/quantum-cosmos/releases/latest">Download for Windows</a>
       <a class="btn" href="#pictures">Pictures</a>
       <a class="btn" href="#run">Build it</a>
@@ -281,6 +282,19 @@ footer { border-top: 1px solid var(--line); margin-top: 60px; padding: 28px 0 56
     <tr><td>Galaxies</td><td>10<sup>22</sup> m</td><td>Gravity between all pairs of 40 960 particles, on the graphics card.</td></tr>
     <tr><td>Sandbox</td><td>10<sup>4</sup>–10<sup>15</sup> m</td><td>The mini-game: build your own planetary systems and watch them live or die.</td></tr>
   </table>
+
+  <h2 id="play">Play in your browser</h2>
+  <p>The solar system also runs in a browser. There is nothing to download and nothing to install. The
+    physics is the same C++ code, built to WebAssembly, and the picture uses WebGL2.</p>
+  <p class="buttons"><a class="btn btn-main" href="play/">Open the browser version</a></p>
+  <p>The browser version holds the scene Universe: the Sun, the eight planets, the Moon, Pluto, Ceres,
+    Pallas, Vesta, 20 moons and 9705 stars. It keeps the N-body integrator with the correction of general
+    relativity, the orbits, the time slider and the menu. The other eight scenes stay in the Windows
+    version, because they need compute shaders, which no browser has. The maps of the planets also stay
+    out, because they need 220 MB.</p>
+  <p>You need a browser with WebGL2: Chrome, Edge, Firefox or Safari of 2021 or later. To build the page
+    again you need the <a href="https://emscripten.org/">Emscripten SDK</a>:</p>
+  <pre><code>powershell -ExecutionPolicy Bypass -File .\tools\build-web.ps1 -Serve</code></pre>
 
   <h2 id="run">Run it on your computer</h2>
   <p>You need Windows 10 (version 1903 or later) or Windows 11, a graphics card with OpenGL 4.5, and Visual

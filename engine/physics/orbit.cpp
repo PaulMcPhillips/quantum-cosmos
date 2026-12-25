@@ -247,8 +247,15 @@ void Ephemeris::start(std::vector<Body> bodies, double t0, double tMin, double t
     last = tMax;
     save(sim, fwd); // the state at t0 is ready immediately
     save(sim, back);
+#ifndef __EMSCRIPTEN__
     a = std::thread([this, sim, tMax] { run(sim, fwd, 1, tMax); });
     b = std::thread([this, sim, tMin] { run(sim, back, -1, tMin); });
+#else
+    // A page in a browser has one thread. The track then holds only the state at t0, and sample() says
+    // "not ready" for every other time. The browser program steps an NBody itself instead (see web/main.cpp).
+    (void)tMin;
+    (void)tMax;
+#endif
 }
 
 // Adds the present state of the calculation to a track.
