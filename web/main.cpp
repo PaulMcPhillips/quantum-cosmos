@@ -1,5 +1,11 @@
 // Quantum Cosmos in a browser: the real solar system, with the same physics as the Windows program.
 //
+// STOPPED, December 2026. The browser version is no longer published: it showed the solar system only,
+// it ran slowly, and a browser cannot show the other eight scenes, because it has no compute shaders.
+// This file is kept so that the work is not lost. Nothing else in the project includes it, and no test
+// builds it. It is at the state of December 2026: it has the weather of the planets, but not the life
+// of the worm or the rebuild as a person.
+//
 // What is the same: the data files (JPL states for 1 January 2025), the N-body integrator with the
 // correction of general relativity, and the analytic orbits of the moons. The library qc_physics compiles
 // to WebAssembly without a change.

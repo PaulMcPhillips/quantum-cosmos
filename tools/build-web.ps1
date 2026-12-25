@@ -1,10 +1,14 @@
 # Builds the browser version with Emscripten. The result is in dist\web: three files that any web server
-# can hold, and that GitHub Pages can hold too.
+# can hold.
+#
+# STOPPED, December 2026. The browser version is no longer published, and the page of the project now
+# offers the Windows release instead. This script still works, for anyone who takes the port up again.
 #
 # Usage:
 #   powershell -ExecutionPolicy Bypass -File .\tools\build-web.ps1
 #   powershell -ExecutionPolicy Bypass -File .\tools\build-web.ps1 -Serve     (opens a local server)
-#   powershell -ExecutionPolicy Bypass -File .\tools\build-web.ps1 -Publish   (also copies to docs\play)
+#   powershell -ExecutionPolicy Bypass -File .\tools\build-web.ps1 -Publish   (also copies to docs\play,
+#                                                                              which no page links to now)
 #
 # You need the Emscripten SDK:
 #   git clone https://github.com/emscripten-core/emsdk.git C:\Users\<you>\emsdk
@@ -71,6 +75,7 @@ if ($Publish) {
     # quantumcosmos.html stays out: index.html is the same page under the name that a server opens.
     Copy-Item "$Out\index.html", "$Out\quantumcosmos.js", "$Out\quantumcosmos.wasm", "$Out\quantumcosmos.data" $play -Force
     Write-Host "copied to docs\play"
+    Write-Host "note: the page of the project does not link to docs\play any more" -ForegroundColor Yellow
 }
 
 if ($Serve) {

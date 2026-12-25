@@ -19,20 +19,21 @@ where they exist. The engine is a library: the game, the editor and your own pro
 | ![A living cell](docs/minicell.jpg) The cell JCVI-syn3A: 40 000 molecules and its DNA, at true scale | ![An embryo](docs/embryo.jpg) Cells follow three rules. The lower part folds in and becomes the gut |
 | ![The worm embryo](docs/worm.jpg) The measured embryo of *C. elegans*, with the colours of its tissues | ![The editor](docs/editor_small.jpg) The editor: the same spaces with panels, handles and charts |
 
-## Play in a browser
+## Download
 
-The solar system also runs in a browser, with nothing to install:
-<https://paulmcphillips.github.io/quantum-cosmos/play/>
+Quantum Cosmos is a Windows program. Take the newest release, unpack the zip, and run
+`QuantumCosmos.exe`:
+<https://github.com/PaulMcPhillips/quantum-cosmos/releases/latest>
 
-The physics is the same C++ code, built to WebAssembly with Emscripten, and the picture uses WebGL2. The page
-holds the scene Universe: the Sun, the eight planets, the Moon, Pluto, Ceres, Pallas, Vesta, 20 moons and
-9705 stars, with the N-body integrator, the correction of general relativity, the orbits of the moons and the
-time slider. The other eight scenes stay in the Windows version, because they need compute shaders, which no
-browser has. The maps of the planets also stay out, because they need 220 MB.
+The page <https://paulmcphillips.github.io/quantum-cosmos/> holds pictures and the same link.
 
-You need a browser with WebGL2: Chrome, Edge, Firefox or Safari of 2021 or later.
+## The browser version (stopped)
 
-To build the page again, get the [Emscripten SDK](https://emscripten.org/) one time:
+A browser version ran until December 2026. It held the solar system only, it was slow, and it could not show
+the other eight scenes, because a browser has no compute shaders. It is no longer published.
+
+The source is still here, in `web/main.cpp` and `web/shell.html`, with `tools/build-web.ps1`. Nothing else in
+the project depends on it. To take it up again, get the [Emscripten SDK](https://emscripten.org/) one time:
 
 ```powershell
 git clone https://github.com/emscripten-core/emsdk.git $env:USERPROFILE\emsdk
@@ -46,8 +47,8 @@ Then build it:
 powershell -ExecutionPolicy Bypass -File .\tools\build-web.ps1 -Serve
 ```
 
-The result is in `dist\web`: four files that any web server can hold. The switch `-Publish` also copies them
-to `docs\play`, which GitHub Pages shows.
+The result is in `dist\web`: four files that any web server can hold. The port is at the state of
+December 2026: it has the weather of the planets, but not the life of the worm or the rebuild.
 
 ## Start the program
 
