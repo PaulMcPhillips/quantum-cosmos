@@ -17,6 +17,7 @@
 #include "engine/core/util.h"
 #include "engine/physics/orbit.h"
 #include "engine/physics/solar.h"
+#include "engine/physics/weather.h"
 
 #include <GLES3/gl3.h>
 #include <GLFW/glfw3.h>
@@ -92,10 +93,12 @@ uniform float uRadius;                      // its radius in the same units
 uniform mat3 uSpin;                         // how the body stands at this date
 out vec3 vNormal;
 out vec3 vWorld;
+out vec3 vBody;                             // the same point in the axes of the body, for the maps
 void main() {
     vec3 n = uSpin * aPos;
     vWorld = uCentre + n * uRadius;
     vNormal = n;
+    vBody = aPos;
     gl_Position = uViewProj * vec4(vWorld, 1.0);
 })";
 
@@ -103,10 +106,16 @@ static const char *sphereFrag = R"(#version 300 es
 precision highp float;
 in vec3 vNormal;
 in vec3 vWorld;
+in vec3 vBody;
 uniform vec3 uSun;                          // the Sun, relative to the camera
 uniform vec3 uColour;
 uniform float uGlow;                        // 1 for the Sun: it makes its own light
 uniform float uAir;                         // strength of an atmosphere at the edge
+// The map that the weather model made (engine/physics/weather.h). uSim: 0 = none, 1 = cloud on a
+// planet, 2 = the vortices of a planet with bands, 3 = the plasma of a star. uMix grows from 0 to 1
+// while the camera comes near, thus the surface does not change suddenly.
+uniform sampler2D uMap;
+uniform float uSim, uMix;
 out vec4 frag;
 void main() {
     vec3 n = normalize(vNormal);
@@ -120,6 +129,26 @@ void main() {
     float rim = pow(1.0 - max(dot(n, toEye), 0.0), 3.0) * light;
     c += uColour * rim * uAir;
     c = mix(c, uColour, uGlow);
+    if (uSim > 0.5) {
+        // The place on the map. Longitude goes around, latitude from the north pole downward: the same
+        // rule as the model uses, thus cell (i, j) of the model lies below point (i, j) of the picture.
+        vec2 uv = vec2(atan(vBody.y, vBody.x) / 6.2831853 + 0.5,
+                       0.5 - asin(clamp(vBody.z, -1.0, 1.0)) / 3.1415927);
+        vec2 m = texture(uMap, uv).rg;
+        if (uSim < 1.5) {
+            // Cloud. It is white and it only shows where the star shines on it.
+            float cl = smoothstep(0.06, 0.78, m.r) * uMix;
+            c = mix(c, vec3(0.93, 0.95, 1.0) * light * (0.45 + 0.55 * day), cl * 0.85);
+        } else if (uSim < 2.5) {
+            // A planet with bands. The model gives the difference to the mean of the circle of latitude.
+            c *= 1.0 + 0.45 * (m.r - 0.5) * 2.0 * uMix;
+        } else {
+            // The plasma of a star: hot cells and cool spots. The brightness follows T^4, and a spot is
+            // about 30 % cooler than the gas around it.
+            float warm = 1.0 + 0.08 * (m.r - 0.5) * 2.0 - (m.g > 0.5 ? 0.60 : 0.20) * (m.g - 0.5) * 2.0;
+            c *= mix(1.0, pow(warm, 4.0), uMix);
+        }
+    }
     frag = vec4(c, 1.0);
 })";
 
@@ -249,6 +278,7 @@ struct App {
     double rate = 1;        // days in each second of real time
     double fps = 60;
     double lastTime = 0;
+    double lastSimT = 0; // the clock of the simulation at the last frame, for the weather
 
     // The camera.
     int focus = 3;          // the Earth
@@ -257,6 +287,18 @@ struct App {
     double yaw = .7, pitch = .35;
     bool dragging = false;
     double lastX = 0, lastY = 0;
+
+    // The weather of the planet that the camera looks at, and the plasma of the Sun. A browser has one
+    // thread, thus the model runs on a map of 128 x 64 cells: that costs about one millisecond.
+    Weather air;
+    std::string airBody;       // the planet whose air the model holds now
+    GLuint airTex = 0;
+    float airMix = 0;          // 0 = no cloud, 1 = the full model
+    bool airBanded = false;
+    StarSurface plasma;
+    GLuint plasmaTex = 0;
+    float plasmaMix = 0;
+    bool plasmaOn = false;
 
     // What to draw.
     bool showOrbits = true, showMoons = true, showLabels = true, showStars = true, bigger = true;
@@ -349,7 +391,8 @@ static void buildStars() {
 
 // Draws one body as a sphere. `centre` and `radius` are already in camera units.
 static void drawBall(const mat4 &vp, const vec3 &centre, float radius, const vec3 &colour, const vec3 &sun,
-                     float glow, float air, const glm::mat3 &spin) {
+                     float glow, float air, const glm::mat3 &spin, GLuint map = 0, float sim = 0,
+                     float mix = 0) {
     app.sphereP.use();
     app.sphereP.set("uViewProj", vp);
     app.sphereP.set("uCentre", centre);
@@ -359,8 +402,89 @@ static void drawBall(const mat4 &vp, const vec3 &centre, float radius, const vec
     app.sphereP.set("uGlow", glow);
     app.sphereP.set("uAir", air);
     glUniformMatrix3fv(app.sphereP.at("uSpin"), 1, GL_FALSE, &spin[0][0]);
+    glUniform1f(app.sphereP.at("uSim"), map ? sim : 0.f);
+    glUniform1f(app.sphereP.at("uMix"), mix);
+    glUniform1i(app.sphereP.at("uMap"), 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, map);
     glBindVertexArray(app.ball.vao);
     glDrawElements(GL_TRIANGLES, app.ball.count, GL_UNSIGNED_SHORT, nullptr);
+}
+
+// Makes a texture for a map of the weather model. The map goes around the planet, thus the filter must
+// repeat in x; at the poles it must stop, or the north would mix with the south. WebGL2 has no direct
+// state access, thus every call needs the texture bound first.
+static GLuint makeMap(int w, int h, GLenum internal) {
+    GLuint t = 0;
+    glGenTextures(1, &t);
+    glBindTexture(GL_TEXTURE_2D, t);
+    glTexStorage2D(GL_TEXTURE_2D, 1, internal, w, h);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    return t;
+}
+
+// Runs the air of one planet and gives back the map. `pixels` is the size of the body on the screen,
+// `seconds` the simulated time since the last frame. The model only runs for a body that is large on
+// the screen: a cloud that is smaller than one pixel cannot be seen.
+static GLuint weatherOf(const std::string &name, const BodyInfo &b, float pixels, double seconds,
+                        double sunLon, double sunLat, float &mix, bool &banded) {
+    // The model starts to run at `wake`, but the cloud only begins to show at `near_`: the air of
+    // the planet then already moves when a person first sees it.
+    const float wake = 60, near_ = 150, full = 300;
+    if (pixels < wake) {
+        // Every body with air asks here in every frame. Only the body that the model holds may take
+        // the cloud away again, or a far planet would clear the cloud of the planet in front.
+        if (app.airBody == name) app.airMix = 0;
+        return 0;
+    }
+    if (app.airBody != name) { // a new planet: start its air from the beginning
+        float cloudy = 0;
+        AirSetup set = airOf(name, b, 9.81, cloudy);
+        if (cloudy <= 0) return 0;
+        app.air.reset(set, 128, 64);
+        app.airBody = name;
+        app.airBanded = set.banded;
+        app.airMix = 0;
+        if (!app.airTex) app.airTex = makeMap(app.air.width(), app.air.height(), GL_R8);
+    }
+    // The clouds must move even when the clock of the game runs slowly, thus the model takes at least
+    // twenty minutes of weather for each second of real time.
+    app.air.step(std::max(seconds, 1200. / app.fps), sunLon, sunLat, 1);
+    glBindTexture(GL_TEXTURE_2D, app.airTex);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, app.air.width(), app.air.height(), GL_RED, GL_UNSIGNED_BYTE,
+                    app.air.image().data());
+    app.airMix += std::clamp(std::clamp((pixels - near_) / (full - near_), 0.f, 1.f) - app.airMix, -.03f,
+                             .03f);
+    if (app.airMix <= 0) return 0; // it runs, but nothing of it shows yet
+    mix = app.airMix;
+    banded = app.airBanded;
+    return app.airTex;
+}
+
+// Runs the surface of the Sun. The gas turns over in about ten minutes; the model runs 150 times faster
+// than the real time, thus a person sees the cells grow and go while the clock of the game stands.
+static GLuint plasmaOf(float pixels, double realSeconds, float &mix) {
+    const float near_ = 80, full = 240;
+    if (pixels < near_) {
+        app.plasmaMix = 0;
+        return 0;
+    }
+    if (!app.plasmaOn) {
+        app.plasma.reset({6.957e8, 5772, 24.47, 1}, 96, 48);
+        app.plasmaTex = makeMap(app.plasma.width(), app.plasma.height(), GL_RG8);
+        app.plasmaOn = true;
+    }
+    app.plasma.step(std::clamp(realSeconds, 0., .2) * 150, 2);
+    glBindTexture(GL_TEXTURE_2D, app.plasmaTex);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, app.plasma.width(), app.plasma.height(), GL_RG,
+                    GL_UNSIGNED_BYTE, app.plasma.image().data());
+    app.plasmaMix +=
+        std::clamp(std::clamp((pixels - near_) / (full - near_), 0.f, 1.f) - app.plasmaMix, -.04f, .04f);
+    mix = app.plasmaMix;
+    return app.plasmaTex;
 }
 
 // Draws a closed line: an orbit.
@@ -410,6 +534,10 @@ static void frame() {
         for (int i = 0; i < 60 && (want - app.sim.t) * dir > 0; ++i) app.sim.step(dir);
     }
     const double jd = k::epoch + app.sim.t / k::day;
+    // The time that passed for the simulation in this frame. The weather uses it, thus the clouds move
+    // with the date of the game and stand still when the clock stands.
+    const double simStep = std::max(0., app.sim.t - app.lastSimT);
+    app.lastSimT = app.sim.t;
 
     // ---- the camera ----
     app.dist += (app.wantDist - app.dist) * std::min(1.0, dt * 9);
@@ -489,7 +617,26 @@ static void frame() {
         // The spin of the body at this date, from the IAU numbers.
         glm::mat3 spin(1.f);
         if (const BodyInfo *bi = infoFor(name)) spin = glm::mat3(bodyRotation(*bi, jd));
-        drawBall(vp, vec3((p - eye) * scale), float(shown * scale), colour, sunPos, glow, air, spin);
+        const vec3 centre = vec3((p - eye) * scale);
+
+        // The weather, or the plasma of the Sun. Only one body at a time gets a model, because the
+        // camera can only be near one, and a browser has one thread for everything.
+        GLuint map = 0;
+        float sim = 0, mixIn = 0;
+        const float pixels = float(radius / (away * perPixel));
+        if (name == "Sun") {
+            map = plasmaOf(pixels, dt, mixIn);
+            sim = 3;
+        } else if (const BodyInfo *bi = infoFor(name); bi && bi->airDensity > 0) {
+            // The point above which the Sun stands, in the axes of the body.
+            const vec3 toSun = glm::normalize(sunPos - centre);
+            const vec3 sb = glm::transpose(spin) * toSun;
+            bool banded = false;
+            map = weatherOf(name, *bi, pixels, simStep, std::atan2(sb.y, sb.x),
+                            std::asin(std::clamp(sb.z, -1.f, 1.f)), mixIn, banded);
+            sim = banded ? 2.f : 1.f;
+        }
+        drawBall(vp, centre, float(shown * scale), colour, sunPos, glow, air, spin, map, sim, mixIn);
 
         if (app.showLabels) {
             // The place on the screen. w of the clip position says whether the body is in front.

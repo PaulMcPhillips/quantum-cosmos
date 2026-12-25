@@ -723,6 +723,27 @@ void UniverseSpace::drawBody(const View &v, const std::string &nm, dvec3 pos, do
         p.shadows = 0;
     }
     if (near_) tect.look(nm, p);
+
+    // The weather. It only runs for a body that is large on the screen, because a cloud that is smaller
+    // than one pixel cannot be seen. The plate tectonics uses the same cloud layer, thus it comes first.
+    if (showClouds && !cb && !(tect.on && tect.body == nm)) {
+        const BodyInfo *info = b ? b : infoFor(nm);
+        if (info && info->airDensity > 0) {
+            float cloudy = 0;
+            // The gravity at the surface, g = GM/r^2. The model needs it for the growth of the storms.
+            double gm = 0; // km^3/s^2
+            if (moon >= 0) gm = moons[moon].gm;
+            else if (int i = bodyIndex(nm); i >= 0 && i < int(bodies.size())) gm = bodies[i].gm;
+            const double metre = info->radius * 1e3;
+            AirSetup air = airOf(nm, *info, gm * 1e9 / (metre * metre), cloudy);
+            // The point above which the star stands, in the axes of the body. The shader reads the map
+            // with the same rule, thus the day side of the model lies below the day side of the picture.
+            const vec3 sb = glm::transpose(p.rot) * p.sun;
+            const double sunLon = std::atan2(sb.y, sb.x), sunLat = std::asin(std::clamp(sb.z, -1.f, 1.f));
+            weather.apply(p, nm, air, cloudy, v.pixels(rad, dist), (jd - weatherJd) * k::day, engine.wall,
+                          sunLon, sunLat);
+        }
+    }
     planet.draw(r, p);
 }
 
@@ -856,6 +877,9 @@ void UniverseSpace::draw(const View &v) {
         engine.label(v, position({KGalaxy, 0}), "Sagittarius A* (black hole)", ink(255, 205, 150, 230));
     }
     if (deep) deepOverlays(v, eyeG);
+    // The weather of the next frame uses the time that passed in this one. A jump in the date gives a
+    // large difference, and the model itself limits how far it goes in one frame.
+    weatherJd = jd;
     r.flush();
 }
 

@@ -267,9 +267,15 @@ void PlanetPainter::draw(Renderer &r, const PlanetLook &p) {
     if (p.airDensity > 0) outer = std::max(outer, (1 + p.airHeight * 9) * 1.002f);
     if (ring) outer = std::max(outer, p.ringOut * 1.01f);
     s.set("uOuter", outer);
-    const GLuint tex[7] = {
-        p.day, p.night, p.cloudMap, p.ringMap, p.heightMap, moving ? p.plateId : 0, moving ? p.plateData : 0};
-    glBindTextures(0, 7, tex);
+    // The cloud of the weather model. Kind 2 is a planet with bands: there the model gives only the
+    // difference to the mean of each circle of latitude, and the shader reads it in another way.
+    s.set("uSim", p.cloudSim && p.cloudMix > 0 ? (p.simBands ? 2 : 1) : 0);
+    s.set("uSimMix", p.cloudMix);
+    const GLuint tex[8] = {p.day,          p.night,
+                           p.cloudMap,     p.ringMap,
+                           p.heightMap,    moving ? p.plateId : 0,
+                           moving ? p.plateData : 0, p.cloudSim};
+    glBindTextures(0, 8, tex);
     if (!vao) glCreateVertexArrays(1, &vao);
     r.blend(1);
     glBindVertexArray(vao);

@@ -1,5 +1,6 @@
 #include "draw.h"
 #include "../physics/orbit.h"
+#include "weathermap.h"
 #include <algorithm>
 
 namespace qc {
@@ -19,6 +20,23 @@ void drawStar(Engine &a, Shader &s, const View &v, dvec3 centre, double radius, 
     s.set("uSeed", float(T * .001));
     s.set("uHasTex", tex ? 1 : 0);
     glBindTextureUnit(0, tex);
+
+    // The plasma of the surface. One model is enough for all the stars, because the picture holds only
+    // the pattern of the cells and not the star itself. It lives as long as the program: a static
+    // object would give its texture back after OpenGL has already gone.
+    static StarPlasma *plasma = new StarPlasma();
+    static double last = 0;
+    const double step = std::clamp(a.wall - last, 0., .2); // a long frame must not make a long step
+    last = a.wall;
+    float strength = 0;
+    // The gas of a star turns over in about ten minutes. The model runs 150 times faster than the real
+    // time, thus a person sees the cells grow and go while the clock of the game stands still or runs
+    // over thousands of years: the boiling of a star belongs to the eye, not to the date.
+    const GLuint plas = plasma->map(T, 24.47, v.pixels(radius, glm::length(centre - v.eye)), step * 150,
+                                    strength);
+    s.set("uPlasma", strength);
+    glBindTextureUnit(1, plas);
+
     glBindVertexArray(vao);
     // First the corona. It is only light, thus it does not hide other objects: it writes no depth.
     for (int part = 0; part < 2; ++part) {

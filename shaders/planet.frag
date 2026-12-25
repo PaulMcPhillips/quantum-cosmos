@@ -22,6 +22,11 @@ layout(binding = 1) uniform sampler2D uNight;
 layout(binding = 2) uniform sampler2D uClouds;
 layout(binding = 3) uniform sampler2D uRingTex;
 layout(binding = 4) uniform sampler2D uHeight;
+// The cloud that the weather model made (see engine/physics/weather.h). uSim: 0 = off, 1 = a planet
+// with cloud that the model draws, 2 = a planet with bands, where the model adds only the vortices.
+layout(binding = 7) uniform sampler2D uCloudSim;
+uniform int uSim;
+uniform float uSimMix; // 0 = only the cloud map of the body, 1 = only the model
 
 // ---- Moving plates. Two cube maps hold the crust of one moment in geological time.
 layout(binding = 5) uniform usamplerCube uPlateId;  // number of the crust piece
@@ -62,6 +67,14 @@ vec2 mapStep(vec3 p, vec3 d) { // movement on the map for a small movement d on 
 }
 
 vec4 look(sampler2D t, vec2 uv) { return textureGrad(t, uv, gAcross, gAlong); }
+
+// How much cloud stands above this point of the map. The cloud map of the body turns slowly with
+// uCloudShift; the cloud of the model moves by itself, thus it needs no turn. While the camera comes
+// near, the picture goes over from the one to the other and nothing jumps.
+float cloudAt(vec2 uv) {
+    float m = uEarth == 1 ? look(uClouds, uv + vec2(uCloudShift, 0)).r : .06;
+    return uSim == 1 ? mix(m, look(uCloudSim, uv).r, uSimMix) : m;
+}
 
 vec3 turn(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); } // rotation
 
@@ -505,26 +518,39 @@ void main() {
             sea = 0.;
         }
 
+        // A planet with bands keeps the bands of its map, and the weather model adds what moves: the
+        // vortices and the swirls that the jets pull apart. The model sends the difference to the mean
+        // of the circle of latitude, thus it cannot make the bands themselves brighter or darker.
+        if (uSim == 2) {
+            vec3 pc = ro + rd * max(hit(ro, rd, 1.0016).x, 0.);
+            float e = (texture(uCloudSim, uvOf(pc / 1.0016)).r - .5) * 2. * uSimMix;
+            base *= 1. + .4 * e;
+            base = mix(base, vec3(dot(base, vec3(.3333))) * 1.35, max(e, 0.) * .3); // fresh cloud is white
+        }
+
         // 2. Clouds. They float above the ground, thus the view ray meets them at a different place.
         gAcross = mapStep(p, across * foot); // the clouds do not move with the plates
         gAlong = mapStep(p, along * slant);
-        if (uEarth == 1 && uCloudy > 0.) {
+        if ((uEarth == 1 || uSim == 1) && uCloudy > 0.) {
             float top = 1.0016;
             vec3 pc = ro + rd * max(hit(ro, rd, top).x, 0.);
-            vec2 uc = uvOf(pc / top) + vec2(uCloudShift, 0.), c0 = mapStep(p, ea * max(foot, .0011)),
+            vec2 uc = uvOf(pc / top), c0 = mapStep(p, ea * max(foot, .0011)),
                  c1 = mapStep(p, no * max(foot, .0011));
-            float c = look(uClouds, uc).r, d = smoothstep(3., .5, foot * 8192. / (2. * PI));
+            float c = cloudAt(uc), d = smoothstep(3., .5, foot * 8192. / (2. * PI));
             if (d > 0.) c *= 1. + (fbm(pc * 1500., 4) - .47) * 1.1 * d; // small detail near the ground
+            // The map of the weather model holds 256 x 128 cells. One cell is therefore larger than a
+            // real cloud, and the picture alone would look painted. This noise cuts the smooth field
+            // into single clouds. It belongs to the body and turns with it, as a cloud does.
+            if (uSim == 1) c *= 1. + (fbm(p * 46. + uSeed, 4) - .47) * 1.4 * uSimMix;
             cloud = smoothstep(.06, .78, c) * uCloudy;
             // The brightness of a cloud is a measure of its height. The slope then gives light and shadow.
-            vec2 slope = vec2(look(uClouds, uc + c0).r - look(uClouds, uc - c0).r,
-                              look(uClouds, uc + c1).r - look(uClouds, uc - c1).r);
+            vec2 slope = vec2(cloudAt(uc + c0) - cloudAt(uc - c0), cloudAt(uc + c1) - cloudAt(uc - c1));
             vec3 nc = normalize(n - (ea * slope.x + no * slope.y) * 1.3);
-            float toSun = look(uClouds, uc + mapStep(p, sun * .004)).r;
+            float toSun = cloudAt(uc + mapStep(p, sun * .004));
             cloudLight = max(dot(nc, sun) * .85 + nl * .15, 0.) * (1. - .35 * smoothstep(0., .5, toSun - c)) *
                          mix(.72, 1., smoothstep(.1, .9, c));
-            vec2 us = uvOf(normalize(p + sun * .0022 / max(nl, .15))) + vec2(uCloudShift, 0.);
-            cloudShade = 1. - .72 * uCloudy * smoothstep(.06, .8, look(uClouds, us).r);
+            vec2 us = uvOf(normalize(p + sun * .0022 / max(nl, .15)));
+            cloudShade = 1. - .72 * uCloudy * smoothstep(.06, .8, cloudAt(us));
         } else if (uKind > .9 && uKind < 1.5) {
             vec3 q = p * vec3(2.6, 2.6, 5.) + uSeed * 5.;
             q += (vec3(fbm(q * 1.3, 4), fbm(q * 1.3 + 9., 4), 0.) - .45) * 1.7;

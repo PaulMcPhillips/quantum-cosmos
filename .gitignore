@@ -8,3 +8,6 @@ __pycache__/
 imgui.ini
 saves/
 shots/
+
+# The launch settings of the editor are personal, not part of the project.
+.claude/

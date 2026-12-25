@@ -40,6 +40,12 @@ struct PlanetLook {
     int shadows = 0;
     float ringIn = 0, ringOut = 0;
     GLuint day = 0, night = 0, cloudMap = 0, ringMap = 0, heightMap = 0; // textures, 0 = none
+    // The weather model (see render/weathermap.h). cloudMix goes from 0 (only the cloud map of the
+    // body) to 1 (only the model), thus the cloud does not jump when the camera comes near. A planet
+    // with bands keeps the bands of its map and the model adds only the vortices that move.
+    GLuint cloudSim = 0;
+    float cloudMix = 0;
+    bool simBands = false;
     float relief = 0; // planet radii for each metre of height
     bool earth = false;
 

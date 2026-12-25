@@ -12,6 +12,7 @@
 #include "engine/physics/solar.h"
 #include "engine/physics/tdse.h"
 #include "engine/physics/tectonics.h"
+#include "engine/physics/weather.h"
 #include "engine/physics/folding.h"
 #include "engine/physics/tissue.h"
 #include "engine/physics/embryo.h"
@@ -3272,6 +3273,151 @@ static void wikitext() {
     check("the search drops a word that is missing", first && !qc::wiki::matches(*first, "zzqq"));
 }
 
+// The weather and the plasma of a star. The model solves the barotropic vorticity equation on a
+// sphere; these checks compare it with exact solutions and with measured values of the real air.
+static void weather() {
+    // 1. The pressure of water vapour at saturation (August, Roche and Magnus). The table in tables of
+    //    physics gives 611 Pa at the freezing point and 2339 Pa at 20 C.
+    near("vapour pressure at 0 C (Pa)", saturationPressure(273.15), 611, .01);
+    near("vapour pressure at 20 C (Pa)", saturationPressure(293.15), 2339, .01);
+    near("vapour pressure at 100 C (Pa)", saturationPressure(373.15), 101325, .04);
+    // The mass of vapour in a kilogram of air at 20 C and one bar.
+    near("mixing ratio at 20 C (kg/kg)", saturationMix(293.15, 1e5), .0147, .02);
+    check("cold air holds less water", saturationMix(263.15, 1e5) < saturationMix(293.15, 1e5) * .2,
+          saturationMix(263.15, 1e5));
+
+    // 2. The solver of the Poisson equation. For the function sin(latitude), which is the spherical
+    //    harmonic Y(1,0), the exact answer of the Laplace operator is -l(l+1)/a^2 = -2/a^2 times the
+    //    function itself. The solver must therefore give -a^2/2 times sin(latitude).
+    {
+        const int nx = 64, ny = 32;
+        const double a = 2;
+        SpherePoisson solver;
+        solver.prepare(nx, ny, a);
+        std::vector<float> rhs(size_t(nx) * ny), psi;
+        for (int j = 0; j < ny; ++j) {
+            const double lat = k::pi / 2 - (j + .5) * k::pi / ny;
+            for (int i = 0; i < nx; ++i) rhs[size_t(j) * nx + i] = float(std::sin(lat));
+        }
+        solver.solve(rhs, psi);
+        double worst = 0;
+        for (int j = 0; j < ny; ++j) {
+            const double lat = k::pi / 2 - (j + .5) * k::pi / ny;
+            const double want = -a * a / 2 * std::sin(lat);
+            worst = std::max(worst, std::fabs(psi[size_t(j) * nx + nx / 3] - want));
+        }
+        check("Poisson solver follows Y(1,0), error < 1 %", worst < .01, worst);
+    }
+
+    // 3. The wind that the difference of temperature between the equator and the pole drives (the
+    //    thermal wind equation). On the Earth this is the jet stream, which blows at about 40 m/s.
+    AirSetup earth; // the default values are the Earth
+    near("jet stream of the Earth (m/s)", thermalWind(earth), 39, .25);
+    // The rate at which a storm grows (Eady 1949). On the Earth a storm doubles in about one day.
+    const double rate = eadyRate(earth, 45 * k::pi / 180);
+    check("a storm of the Earth doubles in 0.5 to 3 days", std::log(2.) / rate > .5 * k::day &&
+                                                               std::log(2.) / rate < 3 * k::day,
+          std::log(2.) / rate / k::day);
+    // The scale of Rhines: it decides how many bands of wind a planet has. The scale itself is a
+    // length; the number of bands is the half circle of the planet divided by it. Jupiter turns twice
+    // as fast as the Earth and is eleven times as large, thus it must have many more bands.
+    const double cellsEarth = k::pi * earth.radius / (2 * rhinesScale(39, earth.spin, earth.radius));
+    const double cellsJup = k::pi * 6.9911e7 / (2 * rhinesScale(100, 1.7585e-4, 6.9911e7));
+    check("the Earth has 2 to 4 cells in each half", cellsEarth > 2 && cellsEarth < 4, cellsEarth);
+    check("Jupiter has more cells than the Earth", cellsJup > cellsEarth * 2, cellsJup);
+
+    // 4. The air of the Earth after three weeks. The belts of rain and desert must appear by
+    //    themselves: the model starts from a smooth state and only the sun and the turn drive it.
+    {
+        Weather w;
+        w.reset(earth, 128, 64);
+        check("the Earth has 4 to 8 bands of wind", w.jets() >= 4 && w.jets() <= 8, w.jets());
+        for (int day = 0; day < 21; ++day) {
+            // The sun stands above a point that moves around the planet in one day.
+            const double sunLon = std::fmod(day * .37, 1.) * 2 * k::pi - k::pi;
+            w.step(k::day, sunLon, 0, 48);
+        }
+        near("hours of weather after 21 steps of a day", w.hours(), 504, .01);
+        check("cloud covers between 20 % and 80 % of the Earth", w.meanCloud() > .2 && w.meanCloud() < .8,
+              w.meanCloud());
+        check("the air holds 1 to 10 g of water in each kg", w.meanWater() > .001 && w.meanWater() < .01,
+              w.meanWater());
+        // The winds of the Earth: west winds at 45 degrees, east winds (the trade winds) at the equator.
+        check("west winds in the middle latitudes", w.windAt(45 * k::pi / 180) > 2, w.windAt(.7854));
+        check("trade winds blow to the west", w.windAt(10 * k::pi / 180) < 0, w.windAt(.1745));
+        // The belt of rain at the equator and the deserts at 25 degrees. The model must put more cloud
+        // at the equator than in the subtropics, as the real Earth does.
+        const auto &pix = w.image();
+        auto band = [&](double lat) {
+            const int j = std::clamp(int((k::pi / 2 - lat) / k::pi * w.height()), 0, w.height() - 1);
+            double sum = 0;
+            for (int i = 0; i < w.width(); ++i) sum += pix[size_t(j) * w.width() + i];
+            return sum / w.width();
+        };
+        check("the belt of rain at the equator is cloudier than the desert belt",
+              band(0) > band(25 * k::pi / 180) * 1.3, band(0) / std::max(band(25 * k::pi / 180), 1.));
+        // No cell may become a number that is not a number: that would spread over the whole map.
+        bool clean = true;
+        for (uint8_t v : pix) clean = clean && v <= 255;
+        check("the map holds only valid numbers", clean && w.meanCloud() == w.meanCloud(), 0);
+    }
+
+    // 5. A planet with bands. Jupiter has no ground, thus its storms come from the jets, and the model
+    //    must give it more bands than the Earth.
+    {
+        AirSetup jup;
+        jup.radius = 6.9911e7;
+        jup.spin = 1.7585e-4;
+        jup.gravity = 24.79;
+        jup.meanT = 165;
+        jup.poleDrop = 3;
+        jup.water = 0;
+        jup.gasConstant = 3745;
+        jup.jetSpeed = 100;
+        jup.banded = true;
+        Weather w;
+        w.reset(jup, 128, 64);
+        check("Jupiter has more than 8 bands of wind", w.jets() > 8, w.jets());
+        for (int day = 0; day < 10; ++day) w.step(k::day, 0, 0, 48);
+        check("the bands of Jupiter carry cloud", w.meanCloud() > .05, w.meanCloud());
+        // The picture of a planet with bands holds the difference to the mean of each circle of
+        // latitude. A map that is everywhere the same would mean that the model found no vortices.
+        const auto &pix = w.image();
+        int spread = 0;
+        for (uint8_t v : pix) spread = std::max(spread, std::abs(int(v) - 128));
+        check("the model finds vortices in the bands", spread > 10, spread);
+    }
+
+    // 6. The surface of the Sun. The cells of convection (granulation) carry a difference of
+    //    temperature of about 500 K, and the spots grow and go away again.
+    {
+        StarSurface sun;
+        sun.reset({6.957e8, 5772, 24.47, 3}, 64, 32);
+        // The Sun does not turn as one body: the equator needs 24.5 days and 40 degrees needs 27.
+        const double eq = 2 * k::pi / sun.turnAt(0) / k::day;
+        const double mid = 2 * k::pi / sun.turnAt(40 * k::pi / 180) / k::day;
+        near("the equator of the Sun turns in 24.5 days", eq, 24.47, .02);
+        check("the middle latitudes turn more slowly", mid > eq * 1.05, mid);
+        for (int n = 0; n < 40; ++n) sun.step(6 * 3600);
+        check("the cells of the Sun differ by 150 to 1200 K", sun.contrast() > 150 && sun.contrast() < 1200,
+              sun.contrast());
+        check("spots appear on the Sun", sun.spotCount() > 0, sun.spotCount());
+        check("the spots cover less than a tenth of the surface", sun.spotArea() < .1, sun.spotArea());
+        // The mean of the picture must stay near the middle, because the picture holds the difference
+        // to the mean temperature. A drift would make the whole star brighter or darker.
+        double mean = 0;
+        for (size_t i = 0; i < sun.image().size(); i += 2) mean += sun.image()[i];
+        mean /= double(sun.image().size() / 2);
+        check("the mean of the picture of the plasma stays near 128", std::fabs(mean - 128) < 12, mean);
+        // A hot star has no convection at its surface and therefore no spots.
+        StarSurface hot;
+        hot.reset({1.5e9, 9500, 2, 7}, 64, 32);
+        for (int n = 0; n < 20; ++n) hot.step(6 * 3600);
+        check("a hot star has fewer spots than the Sun", hot.spotCount() <= sun.spotCount(),
+              hot.spotCount());
+    }
+}
+
 int main(int argc, char **argv) {
     addMissionSystems(); // the tests also use the start systems of the game
     std::pair<const char *, void (*)()> g[] = {{"orbits", orbits},       {"relativity", relativity},
@@ -3292,7 +3438,8 @@ int main(int argc, char **argv) {
                                                {"folding", folding},     {"assembly", assembly},
                                                {"tissue", tissue},       {"embryo", embryo},
                                                {"cell", cell},           {"files", files},
-                                               {"layers", layers},       {"wiki", wikitext}};
+                                               {"layers", layers},       {"wiki", wikitext},
+                                               {"weather", weather}};
     for (auto &[n, f] : g)
         if (argc < 2 || !strcmp(argv[1], n)) {
             printf("--- %s\n", n);

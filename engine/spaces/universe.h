@@ -4,6 +4,7 @@
 #include "../render/draw.h"
 #include "../render/planet.h"
 #include "../render/plates.h"
+#include "../render/weathermap.h"
 
 namespace qc {
 // One continuous scene from the surface of a moon to the full galaxy. Near the Sun, the clock is a
@@ -24,6 +25,8 @@ public:
     };
 
     PlanetPainter planet;
+    WeatherMaps weather;  // the model of the air of the bodies that are near, see render/weathermap.h
+    double weatherJd = 0; // the date at the last frame: the difference drives the weather
     Shader sun{"planet.vert", "sun.frag"}, astS{"asteroids.vert", "stars.frag"},
         galS{"galaxy.vert", "stars.frag"};
     StarField sky; // the real stars and the glow of the Milky Way
