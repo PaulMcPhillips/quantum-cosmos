@@ -140,4 +140,7 @@ if(EMSCRIPTEN)
     -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=134217728 -sSTACK_SIZE=1048576
     -sEXIT_RUNTIME=0 -sASSERTIONS=0 --shell-file ${CMAKE_SOURCE_DIR}/web/shell.html ${WEB_PRELOAD})
   set_target_properties(quantumcosmos PROPERTIES SUFFIX ".html")
+  # The page around the program is an input of the link step. Without this line a change in it builds
+  # nothing, because Ninja does not know the connection.
+  set_property(TARGET quantumcosmos APPEND PROPERTY LINK_DEPENDS ${CMAKE_SOURCE_DIR}/web/shell.html)
 endif()

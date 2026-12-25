@@ -24,12 +24,21 @@ the correction of general relativity, and the analytic orbits of the moons.">
   #fill { height: 100%; width: 0; background: #5b8cff; transition: width .25s ease; }
   #note { font-size: 13px; color: #6c7589; }
   .gone { opacity: 0; pointer-events: none; }
+  /* A small way back to the pages of the project. It lies over the picture, thus only the link itself
+     takes the mouse. */
+  #home {
+    position: fixed; right: 12px; bottom: 10px; z-index: 5; font-size: 12px; color: #6c7589;
+    text-decoration: none; background: rgba(5, 7, 12, .55); padding: 4px 9px; border-radius: 7px;
+  }
+  #home:hover { color: #9fb0cc; }
   a { color: #7aa2ff; }
 </style>
 </head>
 <body>
 
 <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+
+<a id="home" href="../">Quantum Cosmos: the project</a>
 
 <div id="load">
   <h1>Quantum Cosmos</h1>
