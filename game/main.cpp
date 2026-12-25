@@ -11,6 +11,7 @@
 #include "engine/ui/wiki.h"
 #include "tour.h"
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 using namespace qc;
@@ -71,7 +72,14 @@ static_assert(std::size(sceneNames) == SceneCount);
 static int sceneNumber(const std::string &text) {
     for (int i = 0; i < SceneCount; ++i)
         if (text == sceneNames[i].option) return i;
-    return std::clamp(atoi(text.c_str()), 0, int(SceneCount) - 1);
+    // A number also selects a scene. Any other text was a mistake, for example a name with a capital
+    // letter. Name the scenes and stop: before, such a text gave scene 0 without a word.
+    if (!text.empty() && text.find_first_not_of("0123456789") == std::string::npos)
+        return std::clamp(atoi(text.c_str()), 0, int(SceneCount) - 1);
+    printf("Unknown scene \"%s\". The names are:", text.c_str());
+    for (int i = 0; i < SceneCount; ++i) printf(" %s", sceneNames[i].option);
+    printf("\n");
+    std::exit(1);
 }
 
 // Real time in seconds, for measurements
