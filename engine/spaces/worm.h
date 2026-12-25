@@ -48,6 +48,7 @@ public:
 
     // ---- The rebuild: the worm comes apart and its cells build a person
     void startRebuild();
+    void endRebuild(); // back to the worm, with the camera as it was
 
     bool rebuilding() const { return rebuildT >= 0; }
 

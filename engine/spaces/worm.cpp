@@ -418,6 +418,19 @@ void WormSpace::startRebuild() {
     follow = false;
 }
 
+// Back to the worm. The camera has walked across a park, thus it must be put back where it can see
+// the worm, or the user would be left looking at empty space.
+void WormSpace::endRebuild() {
+    rebuildT = -1;
+    specks.clear();
+    cam.target = clock > hatch ? axis(.5, clock) : dvec3(0);
+    cam.yaw = -1.35;
+    cam.pitch = .22;
+    cam.setDist(std::clamp(std::max(34., bodyLength(clock) * 1.45), cam.minDist, cam.maxDist));
+    autoDist = cam.wantDist;
+    shown = -1;
+}
+
 // How much of the park is visible. It comes in while the skin and the clothes are added, thus the
 // person is not left standing in empty space.
 float WormSpace::parkFade() const {
@@ -743,7 +756,7 @@ void WormSpace::click(const View &v, vec2 m) {
 
 bool WormSpace::cancel() {
     if (rebuildT >= 0) { // Escape takes the view back to the worm
-        rebuildT = -1;
+        endRebuild();
         return true;
     }
     if (selected < 0 && !follow) return false;
@@ -769,7 +782,7 @@ void WormSpace::describe(Properties &p) {
         "rebuild", rebuildT < 0 ? "Rebuild as a human" : "Back to the worm",
         [this] {
             if (rebuildT < 0) startRebuild();
-            else rebuildT = -1;
+            else endRebuild();
         },
         "The worm comes apart into one cluster for each kind of cell. The clusters then build a "
         "person: the skeleton, the organs, the muscles, the skin and the clothes.");

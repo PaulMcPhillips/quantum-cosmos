@@ -479,9 +479,9 @@ float Rebuild::forward(double t) const {
 
 void Rebuild::begin(const std::vector<vec3> &from, uint64_t seed, float scale) {
     scale_ = scale;
-    // A person has far more cells than a worm: three cells of the figure for each cell of the worm
-    // still makes a figure that is solid enough to read as a body.
-    const int n = std::clamp(int(from.size()) * 3, 1500, 7000);
+    // A real person holds about thirty million million cells and a worm about a thousand, thus no
+    // true number can be drawn. Six thousand is the number that makes a solid figure on the screen.
+    const int n = 6000;
     body.make(n, seed);
     cell.clear();
     cell.reserve(body.cell.size());
