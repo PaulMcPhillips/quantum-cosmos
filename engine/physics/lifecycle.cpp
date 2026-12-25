@@ -219,6 +219,9 @@ void HumanBody::make(int cells, uint64_t seed) {
     // A body with few cells needs larger cells, or it would look like a cloud of dust. The volume of
     // one cell goes with 1/cells, thus its radius goes with the cube root of that.
     const float grain = float(std::cbrt(6000. / std::max(200, cells)));
+    // The clothes sit this far outside the skin. One cell is about a centimetre wide, thus a smaller
+    // gap would let the two sheets mix into a speckled surface.
+    const float cloth = .030f;
     auto add = [&](Flesh t, int b, vec3 world, float size, int part) {
         BodyCell c;
         c.tissue = t;
@@ -276,31 +279,64 @@ void HumanBody::make(int cells, uint64_t seed) {
         add(Flesh::Muscle, i, bone[i].from + d * u + (s1 * std::cos(a) + s2 * std::sin(a) * flat) * r, .010f, i);
     }
 
-    // 4. Skin, and 5. clothes: both lie on the surface, the clothes a little further out. The clothes
-    //    cover the body but not the head, the hands and the feet.
+    // 4. Skin, and 5. clothes. Both are sheets, not clouds, thus their cells lie in an even pattern on
+    //    the surface. A random scatter would leave holes, and a skin with holes shows the muscle under
+    //    it. Each bone carries rings of cells around its tube, and the number of rings follows the area
+    //    of that tube, thus a thick chest gets more cells than a thin forearm. The clothes cover the
+    //    body but not the head, the hands and the feet.
     for (int pass = 0; pass < 2; ++pass) {
         const int n = pass ? nCloth : nSkin;
-        for (int k = 0; k < n; ++k) {
-            int i = int(rng.range(0, double(bone.size()) - 1e-6));
-            if (pass) { // clothes: trousers and a shirt
-                static const int wear[] = {0, 1, 2, 5, 6, 8, 9, 11, 12, 14, 15};
-                i = wear[int(rng.range(0, 11 - 1e-6))];
-            } else if (rng.uniform() < .62) {
-                // Most of the skin that a person sees is the head, the neck, the hands and the feet.
-                // The rest lies under the clothes, thus few cells there are enough.
-                static const int bare[] = {3, 4, 7, 10, 13, 16};
-                i = bare[int(rng.range(0, 6 - 1e-6))];
-            }
+        static const int wear[] = {0, 1, 2, 5, 6, 8, 9, 11, 12, 14, 15}; // bones under the clothes
+        constexpr int head = 4;
+        std::vector<int> use;
+        if (pass)
+            use.assign(std::begin(wear), std::end(wear));
+        else
+            for (int i = 0; i < int(bone.size()); ++i) use.push_back(i);
+        // The area of each tube, 2 pi r l, decides how many cells it takes.
+        std::vector<float> area(use.size(), 0.f);
+        float total = 0;
+        for (size_t q = 0; q < use.size(); ++q) {
+            const int i = use[q];
+            const float l = std::max(glm::length(bone[i].to - bone[i].from), .02f);
+            area[q] = 2 * float(k::pi) * (fleshAt(i, .5f) + (pass ? cloth : 0.f)) * l;
+            total += area[q];
+        }
+        for (size_t q = 0; q < use.size(); ++q) {
+            const int i = use[q];
+            const float l = std::max(glm::length(bone[i].to - bone[i].from), .02f);
             const vec3 d = bone[i].to - bone[i].from;
-            const float u = float(rng.uniform());
-            const float a = float(rng.range(0, 2 * k::pi));
             const float flat = i == 2 || i == 1 || i == 0 ? 1.35f : 1.f;
-            // The clothes must sit clear of the skin, or the two would mix into a speckled surface.
-            // One cell is about a centimetre wide, thus the gap has to be larger than that.
-            const float r = fleshAt(i, u) * (pass ? 1.f : 1.f) + (pass ? .026f : 0.f);
-            add(pass ? Flesh::Cloth : Flesh::Skin, i,
-                bone[i].from + d * u + (vec3(std::cos(a), 0, std::sin(a) * flat)) * r,
-                pass ? .013f : .010f, i);
+            const int mine = std::max(8, int(n * area[q] / std::max(total, 1e-6f)));
+            // A square patch for each cell: the rings along the bone and the cells in each ring come
+            // from the shape of the tube, thus the patches stay nearly square.
+            const float ring = 2 * float(k::pi) * (fleshAt(i, .5f) + (pass ? cloth : 0.f));
+            const int rows = std::clamp(int(std::lround(std::sqrt(mine * l / std::max(ring, 1e-4f)))), 2, 64);
+            const int cols = std::max(3, mine / rows);
+            // The radius that covers the patch. Circles leave corners open, thus they are a little
+            // larger than the exact figure.
+            const float patch = std::sqrt(area[q] / float(rows * cols) / float(k::pi)) * 1.18f;
+            // The head is a ball, not a tube. Its cells go on lines of latitude, and each line holds
+            // fewer cells near the top and the bottom, exactly as a globe does.
+            const bool ball = i == head;
+            for (int row = 0; row < rows; ++row) {
+                const float u = (row + .5f) / rows;
+                // On a ball the circle at the latitude u is narrower than the middle by sin(pi u).
+                const float band = ball ? std::sin(float(k::pi) * u) : 1.f;
+                const int here = ball ? std::max(3, int(std::lround(cols * band))) : cols;
+                for (int col = 0; col < here; ++col) {
+                    // Each second ring is turned by half a step, which packs the cells as a honeycomb.
+                    const float a = float(2 * k::pi * ((col + .5f * (row & 1)) / here + rng.uniform() * .06));
+                    const float r = (ball ? fleshAt(i, .5f) : fleshAt(i, u)) + (pass ? cloth : 0.f);
+                    const float wide = ball ? band : 1.f;   // the ring shrinks towards the poles
+                    // On a ball the ring also moves along the bone, from one pole to the other.
+                    const float along = ball ? .5f - .5f * std::cos(float(k::pi) * u) : u;
+                    add(pass ? Flesh::Cloth : Flesh::Skin, i,
+                        bone[i].from + d * (along + float(rng.uniform() - .5) * (ball ? .0f : .04f)) +
+                            vec3(std::cos(a), 0, std::sin(a) * flat) * (r * wide),
+                        patch, i);
+                }
+            }
         }
     }
 }

@@ -77,6 +77,7 @@ private:
     std::unique_ptr<Cells> painter;
     std::vector<CellBody> bodies;
     std::vector<vec4> walls;
+    std::vector<uint8_t> kinds; // the group of each cell, for Cells::melt
     uint64_t seed = 1;
     bool opened = false; // the picture has opened the embryo already
 };

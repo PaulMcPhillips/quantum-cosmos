@@ -431,6 +431,7 @@ int main(int argc, char **argv) {
                 s->playing = false;
                 ed.step = false;
             } else
+                s->paceByZoom(); // the speed of the clock follows the zoom, when the user asked for it
                 s->update(ed.playing ? dt * ed.speed : 0);
             if (ed.loop && ed.playing && s->now() >= s->tMax() * .999) s->seek(s->tMin());
             ed.collect(dt);

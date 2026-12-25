@@ -140,6 +140,7 @@ private:
     std::unique_ptr<Cells> painter;
     std::vector<CellBody> bodies;
     std::vector<vec4> walls;
+    std::vector<uint8_t> kinds; // the group of each cell, for Cells::melt
     // A row of boxes along the body, so that the search for touching cells stays cheap. `order` holds
     // the cells sorted by their place along the worm, `start` the first cell of each box.
     std::vector<int> order, boxStart;

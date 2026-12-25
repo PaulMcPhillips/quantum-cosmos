@@ -25,6 +25,54 @@ vec4 Cells::wall(vec3 d, float a, float b) {
     return vec4(d / l, (l * l + a * a - b * b) / (2 * l));
 }
 
+// The mean size of a cell on the screen, in pixels, turned into the strength of the melt. A sample of
+// about 500 cells is enough: the result only drives a smooth fade, and a few percent of error in the mean
+// cannot be seen.
+float Cells::meltAt(const View &v, dvec3 origin, const std::vector<CellBody> &cells) {
+    if (cells.empty()) return 0;
+    const vec3 eye = -v.rel(origin); // the camera, in the same frame as CellBody::pos
+    const int n = int(cells.size()), step = std::max(1, n / 512);
+    double sum = 0;
+    int count = 0;
+    for (int i = 0; i < n; i += step) {
+        const float d = glm::distance(cells[i].pos, eye);
+        if (d < 1e-6f) continue;
+        sum += v.pixels(cells[i].radius, d);
+        ++count;
+    }
+    if (!count) return 0;
+    return meltStrength(float(sum / count));
+}
+
+void Cells::melt(std::vector<CellBody> &cells, const std::vector<uint8_t> &kind, float m) {
+    if (m <= 0 || cells.empty()) return;
+    constexpr int kinds = 64;
+    const bool byKind = kind.size() == cells.size();
+    vec3 mean[kinds] = {};
+    float weight[kinds] = {};
+    if (byKind) { // the mean colour of each group
+        for (size_t i = 0; i < cells.size(); ++i) {
+            const int k = kind[i] & (kinds - 1);
+            mean[k] += vec3(cells[i].colour);
+            weight[k] += 1;
+        }
+        for (int k = 0; k < kinds; ++k)
+            if (weight[k] > 0) mean[k] /= weight[k];
+    }
+    // Each cell grows until it touches its neighbours. The walls cut the parts that overlap, thus the
+    // body does not become fat: only the holes between the cells close.
+    const float grow = 1 + .65f * m;
+    for (size_t i = 0; i < cells.size(); ++i) {
+        auto &c = cells[i];
+        c.radius *= grow;
+        if (byKind) c.colour = vec4(glm::mix(vec3(c.colour), mean[kind[i] & (kinds - 1)], m), c.colour.a);
+        // A nucleus of less than one pixel is a speck of noise, not a part of a cell. It fades with the
+        // melt, and a full sheet of tissue shows none.
+        c.colour.a *= 1 - m;
+        c.nucleus.w *= 1 - m;
+    }
+}
+
 // Copies n elements to a buffer. The buffer only grows.
 static void send(GLuint buffer, size_t &room, const void *data, size_t n, size_t size) {
     if (n > room || !room) {

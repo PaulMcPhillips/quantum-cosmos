@@ -37,6 +37,26 @@ public:
     // one.
     static vec4 wall(vec3 d, float a, float b);
 
+    // ---- The melt
+    //
+    // One cell of a worm is a thousandth of a millimetre. As soon as the camera pulls back far enough to
+    // hold the whole animal, each cell covers less than one pixel, and the picture becomes a cloud of
+    // noise. A real body does not look like that: the eye sees sheets of skin, bones and organs, because
+    // the cells of a living thing are packed with no space between them.
+    //
+    // These two functions do the same for the picture. meltAt() measures how small the cells are now, and
+    // melt() then grows each cell into its neighbours, gives it the mean colour of its own kind and takes
+    // its nucleus away. The change is smooth with the distance, thus nothing jumps while the user zooms.
+
+    // How strongly the cells must melt at this distance, 0 (each cell alone) to 1 (one solid sheet).
+    // origin: the point that CellBody::pos counts from, which is CellsLook::origin.
+    static float meltAt(const View &v, dvec3 origin, const std::vector<CellBody> &cells);
+
+    // Melts the cells. `kind` holds one group number (0 to 63) for each cell, and the cells of one group
+    // melt into one body. An empty `kind` keeps every colour as it is, which suits a picture that already
+    // colours the cells by something else, for example by family.
+    static void melt(std::vector<CellBody> &cells, const std::vector<uint8_t> &kind, float m);
+
     // Finds all walls of all cells and sets CellBody::first and count. near_(i, f) must call f(j) for each
     // cell j that can touch cell i.
     template <class F>

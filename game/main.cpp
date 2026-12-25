@@ -229,7 +229,10 @@ int main(int argc, char **argv) {
             if (o.dist > 0) s.cam.setDist(o.dist);
             if (o.yaw < 90) s.cam.yaw = o.yaw;
             if (o.pitch < 90) s.cam.pitch = o.pitch;
-            if (o.rate > 0) s.rate = o.rate;
+            if (o.rate > 0) { // a speed on the command line is a command, thus it stops the automatic one
+                s.followZoom = false;
+                s.rate = o.rate;
+            }
             if (o.time > -1e299) s.seek(o.time);
             if (hidden)
                 for (double t = 0; t < o.simulate; t += 1 / 60.) {
@@ -320,6 +323,7 @@ int main(int argc, char **argv) {
             ren.renderScale = std::clamp(ren.renderScale, .5f, 2.f);
             ren.resize(int(ww * ren.renderScale), int(wh * ren.renderScale));
             s.cam.smooth(dt);
+            s.paceByZoom(); // the speed of the clock follows the zoom, when the user asked for it
             s.update(dt);
             View v = makeView(s.cam, ren.w, ren.h, s.nearPlane(), float(app.wall));
             double wheel = io.MouseWheel; // Dear ImGui collects the events of the wheel
@@ -393,8 +397,16 @@ int main(int argc, char **argv) {
                                      : ui::wikiShow(wiki::articleOf(sceneNames[cur].option));
                 scene.keys();
                 if (ImGui::IsKeyPressed(ImGuiKey_F5)) Shader::reloadAll();
-                if (ImGui::IsKeyPressed(ImGuiKey_Period)) s.rate = std::min(s.rateMax(), s.rate * 2);
-                if (ImGui::IsKeyPressed(ImGuiKey_Comma)) s.rate = std::max(s.rateMin(), s.rate / 2);
+                // The keys for faster and slower are a command of the user, thus they switch the
+                // automatic speed off. Without this, the next picture would undo the key.
+                if (ImGui::IsKeyPressed(ImGuiKey_Period)) {
+                    s.rate = std::min(s.rateMax(), s.rate * 2);
+                    s.followZoom = false;
+                }
+                if (ImGui::IsKeyPressed(ImGuiKey_Comma)) {
+                    s.rate = std::max(s.rateMin(), s.rate / 2);
+                    s.followZoom = false;
+                }
                 if (ImGui::IsKeyPressed(ImGuiKey_F11, false)) win.fullScreen();
                 // Esc first stops the tool of the scene. If there is no tool in use, it leaves the full
                 // screen.
@@ -470,15 +482,26 @@ int main(int argc, char **argv) {
                     ImGui::SameLine();
                     ImGui::TextColored({1, .8f, .3f, 1}, "calculating...");
                 }
-                ImGui::SameLine(ImGui::GetContentRegionMax().x - 560 * sx);
+                // A scene with a viewPeriod() can set its own speed from the zoom. The switch for that
+                // stands beside the slider, and it takes the slider out of the hands of the user.
+                const bool canFollow = s.viewPeriod() > 0;
+                ImGui::SameLine(ImGui::GetContentRegionMax().x - (canFollow ? 690 : 560) * sx);
+                if (canFollow) {
+                    ImGui::Checkbox("Zoom sets the speed", &s.followZoom);
+                    ImGui::SetItemTooltip("The clock follows the camera: hours on a planet, years in the "
+                                          "system, millions of years between the galaxies");
+                    ImGui::SameLine();
+                }
                 double lr = std::log10(s.rate), l0 = std::log10(s.rateMin()), l1 = std::log10(s.rateMax());
                 ImGui::TextDisabled("Speed");
                 ImGui::SameLine();
                 ImGui::SetNextItemWidth(190 * sx);
+                ImGui::BeginDisabled(s.followZoom);
                 // "AlwaysClamp" keeps a value that the user types (Ctrl + click) inside of the limits
                 if (ImGui::SliderScalar("##rate", ImGuiDataType_Double, &lr, &l0, &l1, "",
                                         ImGuiSliderFlags_AlwaysClamp))
                     s.rate = std::pow(10, lr);
+                ImGui::EndDisabled();
                 ImGui::SameLine();
                 ImGui::TextUnformatted(s.rateText().c_str());
                 ImGui::SetNextItemWidth(-1);

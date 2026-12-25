@@ -1,5 +1,6 @@
 // A black hole with a disc of hot gas. The picture shows how its gravity bends the light.
 #pragma once
+#include "../physics/pacing.h"
 #include "../render/draw.h"
 #include "../world/stepped.h"
 
@@ -66,6 +67,14 @@ public:
     double rateMin() const override { return .5; }
 
     double rateMax() const override { return 300; }
+
+    // One orbit at the distance of the camera. The unit of length is the radius of the horizon and the
+    // unit of time is that radius divided by the speed of light, thus Kepler loses its constants:
+    // T = 2 pi sqrt(2 r^3). At three radii, which is the last stable orbit, this gives 46 units.
+    double viewPeriod() const override {
+        const double r = std::max(cam.dist, 1.1);
+        return 2 * k::pi * std::sqrt(2 * r * r * r) * unit();
+    }
 
     void restored() override { trail.assign(s.p.size(), {}); }
 

@@ -89,7 +89,11 @@ void Tour::enter(App &app, Space &s) {
     const Stop &p = stops()[step];
     if (p.preset >= 0) s.choose(p.preset);
     s.playing = true;
-    if (p.speed > 0) s.rate = std::clamp(s.rate * p.speed, s.rateMin(), s.rateMax());
+    // The tour chooses a speed for each shot, thus the automatic speed must give way.
+    if (p.speed > 0) {
+        s.followZoom = false;
+        s.rate = std::clamp(s.rate * p.speed, s.rateMin(), s.rateMax());
+    }
     base = s.cam.wantDist > 0 ? s.cam.wantDist : s.cam.dist;
     s.cam.setDist(std::clamp(base * p.near_, s.cam.minDist, s.cam.maxDist));
     ready = true;

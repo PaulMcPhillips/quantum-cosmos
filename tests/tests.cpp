@@ -14,6 +14,7 @@
 #include "engine/physics/tectonics.h"
 #include "engine/physics/weather.h"
 #include "engine/physics/lifecycle.h"
+#include "engine/physics/pacing.h"
 #include "engine/physics/folding.h"
 #include "engine/physics/tissue.h"
 #include "engine/physics/embryo.h"
@@ -3420,6 +3421,77 @@ static void weather() {
 }
 
 // The life of the worm after it hatches, and the body that its cells build.
+// ---------------------------------------------------------------- the speed that follows the zoom
+//
+// The clock of a scene takes its speed from the size of the picture: the user sees one turn of whatever
+// fills the screen in about six seconds. These checks hold the formulas to the real sky.
+static void pacing() {
+    // 1. Kepler's third law against the solar system. The unit of length is the kilometre and GM of the
+    //    Sun is 132 712 440 042 km^3/s^2, thus one astronomical unit must give one year.
+    near("one orbit at 1 au around the Sun, years", orbitTime(k::au_km, k::gmSun_km) / k::year, 1, .002);
+    near("one orbit at 5.204 au (Jupiter), years", orbitTime(5.2044 * k::au_km, k::gmSun_km) / k::year,
+         11.862, .002);
+    near("one orbit at 30.07 au (Neptune), years", orbitTime(30.07 * k::au_km, k::gmSun_km) / k::year,
+         164.86, .003);
+    // 2. A low orbit of the Earth. GM of the Earth is 398 600 km^3/s^2, and a satellite that skims the
+    //    surface at 6371 km needs 84.5 minutes.
+    near("one low orbit of the Earth, minutes", orbitTime(6371, 398600.4418) / 60, 84.49, .002);
+    // 3. The galaxy. The Sun stands 8.2 kpc from the middle and moves at 233 km/s, thus one turn takes
+    //    about 216 million years.
+    const double sunR = 8.2 * k::pc_km * 1000 * 1000; // kpc to metres
+    near("one turn of the Sun around the galaxy, million years",
+         2 * k::pi * crossTime(sunR, 233e3) / k::year / 1e6, 216, .02);
+    // 4. Nothing sensible comes from nothing: a radius, a mass or a speed of zero gives zero, and the
+    //    caller then leaves the speed of its clock alone.
+    check("no radius gives no time", orbitTime(0, k::gmSun_km) == 0, 0);
+    check("no mass gives no time", orbitTime(k::au_km, 0) == 0, 0);
+    check("no speed gives no crossing time", crossTime(1, 0) == 0, 0);
+    check("a negative radius gives no time", orbitTime(-5, k::gmSun_km) == 0, 0);
+    // 5. The speed of the clock. One year of period, shown in six seconds, with a clock that counts days
+    //    gives 365.25 / 6 = 60.9 days for each second of real time.
+    near("a year in six seconds, days per second", paceOf(k::year, 6, k::day), 60.875, 1e-6);
+    // The same period with a clock that counts millions of years is a very small number, and the space
+    // then runs at its slowest.
+    check("a year on a clock of million years is tiny", paceOf(k::year, 6, 1e6 * k::year) < 1e-6, 0);
+    check("no period gives no speed", paceOf(0, 6, k::day) == 0, 0);
+    // 6. The speed must grow with the distance, because a larger structure needs more time. Ten steps of
+    //    zoom from the Earth out to the Oort cloud may never turn back.
+    bool rises = true;
+    double was = 0;
+    for (int i = 0; i <= 10; ++i) {
+        const double r = k::au_km * std::pow(10., i * .7 - 3); // 0.001 au to 2500 au
+        const double p = paceOf(orbitTime(r, k::gmSun_km), 6, k::day);
+        if (p <= was) rises = false;
+        was = p;
+    }
+    check("the clock runs faster at every step out", rises, was);
+    // 7. The real numbers of the scenes. A camera that holds the whole Earth stands about 20 000 km from
+    //    its middle. One orbit there takes 7.8 hours, thus the user waits about 18 seconds for one turn
+    //    of the planet. That is slow enough to follow a cloud and fast enough to keep anybody watching.
+    const double day = k::day / (orbitTime(20000, 398600.4418) / 6);
+    near("seconds of real time for one day of the Earth", day, 18.4, .01);
+    // At Jupiter the same rule shows one orbit of the planet in six seconds.
+    near("years in one second at Jupiter", 11.862 / 6, 1.977, 1e-9);
+
+    // ---- The melt of the cells (engine/core/util.h). It only depends on the size on the screen.
+    check("a cell of twelve pixels does not melt", meltStrength(12) == 0, meltStrength(12));
+    check("a cell of one pixel melts fully", meltStrength(1) == 1, meltStrength(1));
+    check("a cell of nine pixels is the limit", meltStrength(9) == 0, meltStrength(9));
+    check("half way the melt is about half", std::abs(meltStrength(5.75f) - .5f) < .01, meltStrength(5.75f));
+    // The curve may never turn back, or a body would swell while the user zooms in.
+    bool falls = true;
+    float last = 1;
+    for (int i = 0; i <= 40; ++i) {
+        const float m = meltStrength(i * .25f);
+        if (m > last + 1e-6f) falls = false;
+        last = m;
+    }
+    check("the melt only falls while the cells grow", falls, last);
+    // Its slope is zero at both ends, thus no step can be seen where it starts and where it stops.
+    check("the melt starts softly", meltStrength(8.9f) < .01f, meltStrength(8.9f));
+    check("the melt ends softly", meltStrength(2.6f) > .99f, meltStrength(2.6f));
+}
+
 static void lifecycle() {
     // 1. The stages follow each other, and each one lasts as long as the measurements say.
     check("the worm is in the egg before minute 740", WormLife::stageAt(700) == WormStage::Egg, 0);
@@ -3516,7 +3588,7 @@ int main(int argc, char **argv) {
                                                {"cell", cell},           {"files", files},
                                                {"layers", layers},       {"wiki", wikitext},
                                                {"weather", weather},
-                                               {"lifecycle", lifecycle}};
+                                               {"lifecycle", lifecycle}, {"pacing", pacing}};
     for (auto &[n, f] : g)
         if (argc < 2 || !strcmp(argv[1], n)) {
             printf("--- %s\n", n);

@@ -1,5 +1,6 @@
 // Two galaxies that collide. The GPU adds the gravity of all pairs of particles.
 #pragma once
+#include "../physics/pacing.h"
 #include "../render/draw.h"
 #include "../world/stepped.h"
 
@@ -57,6 +58,13 @@ public:
     double rateMin() const override { return 1; }
 
     double rateMax() const override { return 1000; }
+
+    // One turn of the galaxy at the radius that the camera shows. Its stars move at about 200 km/s at
+    // every radius, because the dark matter holds the outer parts; thus the time is the way, 2 pi r,
+    // divided by that speed.
+    double viewPeriod() const override {
+        return 2 * k::pi * crossTime(std::max(cam.dist, .05) * metre(), 200e3);
+    }
 
     void draw(const View &v) override;
 };

@@ -114,7 +114,11 @@ public:
     Plan plan;
     Camera cam;
     bool playing = true, ready = false;
-    double rate = 1; // units of its clock in one second of real time
+    double rate = 1;         // units of its clock in one second of real time
+    // The speed of the clock comes from the zoom level, see paceByZoom(). It is on at the start,
+    // because a single speed can never suit a scene that reaches from a planet to a galaxy. Any command
+    // of the user that sets a speed turns it off.
+    bool followZoom = true;
 
     // ---- What it is
     virtual const char *name() const = 0;
@@ -149,6 +153,15 @@ public:
     virtual std::string rateText() const = 0;
     virtual double rateMin() const = 0;
     virtual double rateMax() const = 0;
+
+    // The time in seconds that the structures at the present zoom need for a clear change: one orbit, one
+    // turn of a galaxy. A result of 0 means that the space has no such time, and the speed of its clock
+    // then never follows the zoom. See engine/physics/pacing.h.
+    virtual double viewPeriod() const { return 0; }
+
+    // Sets `rate` from viewPeriod(), when the user asked the clock to follow the zoom. The program calls
+    // it once for each picture, before update(). It does nothing in a space that gives no viewPeriod().
+    void paceByZoom();
 
     virtual bool busy() const { return false; } // it still calculates the state for the selected time
 

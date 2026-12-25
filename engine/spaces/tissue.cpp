@@ -237,6 +237,7 @@ void TissueSpace::draw(const View &v) {
     const auto &cell = tissue.s.cell;
     const int n = int(cell.size());
     bodies.resize(n);
+    kinds.resize(n);
     float R = 1; // radius of the tissue
     for (auto &c : cell) R = std::max(R, glm::length(c.pos) + c.size);
     for (int i = 0; i < n; ++i) {
@@ -262,8 +263,14 @@ void TissueSpace::draw(const View &v) {
         b.nucleus = vec4(c.kind == 2 ? vec3(.10f, .01f, .10f) : vec3(.07f, .06f, .26f), open_);
         b.glow = c.id == selected ? .8f : 0;
         b.flat_ = 0;
+        kinds[i] = uint8_t(std::min(c.kind, 63));
     }
-    // Only neighbours can touch, and the model has a list of them.
+    // Pulled back far enough to see the whole sheet, the single cells disappear. They then melt into one
+    // skin, one layer of muscle and one lump of tumour, which is how a tissue looks to the naked eye.
+    static const std::vector<uint8_t> noKinds;
+    Cells::melt(bodies, colours == 0 ? kinds : noKinds, Cells::meltAt(v, dvec3(0), bodies));
+    // Only neighbours can touch, and the model has a list of them. The walls come after the melt, thus
+    // they fit the new radii.
     Cells::makeWalls(bodies, walls, [&](int i, auto f) { tissue.near(i, f); });
     CellsLook look;
     // The cut faces the camera, a little from its side. Thus you see the wall and the hollow space.

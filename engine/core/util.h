@@ -1,5 +1,6 @@
 // Small helpers that all modules share: threads, random numbers, CSV files and dates.
 #pragma once
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -19,6 +20,19 @@ void parallelFor(int n, const std::function<void(int begin, int end)> &job, int 
 
 // Counter-based random numbers. The result depends only on the inputs, thus the result
 // is the same for each run and does not change with the thread order.
+// How strongly a crowd of small bodies must melt together, from the radius of one body on the screen in
+// pixels. Over nine pixels a body shows its own round shape, thus nothing melts and the result is 0.
+// Under two and a half pixels no single body can be told from its neighbour, thus the melt is whole and
+// the result is 1. The limits are wide because a scene gives the user only a few turns of the wheel
+// before the next scale takes over, and the melt has to finish inside that range.
+//
+// Between the limits the curve is smooth (3t^2 - 2t^3) and its slope is zero at both ends, thus the
+// change stays invisible while the user turns the wheel. See engine/render/cells.h for its use.
+inline float meltStrength(float pixels) {
+    const float t = std::clamp((9.f - pixels) / 6.5f, 0.f, 1.f);
+    return t * t * (3 - 2 * t);
+}
+
 inline uint64_t hash64(uint64_t x) { // SplitMix64
     x += 0x9E3779B97F4A7C15ull;
     x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;

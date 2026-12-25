@@ -167,6 +167,8 @@ public:
 
     double rateMax() const override { return clock == Calendar ? 3652.5 : clock == Geology ? 100 : 500; }
 
+    double viewPeriod() const override;
+
     bool busy() const override;
     dvec3 bodyPos(int i) const;
     int bodyIndex(const std::string &n) const;

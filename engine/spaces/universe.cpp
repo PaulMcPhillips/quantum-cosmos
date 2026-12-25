@@ -1,4 +1,5 @@
 #include "universe.h"
+#include "../physics/pacing.h"
 #include "../core/text.h"
 #include <algorithm>
 
@@ -347,6 +348,26 @@ void UniverseSpace::buildGalaxy() { // 420 000 sample stars. Tables give the orb
 }
 
 // Selects the clock that fits the view. Each clock keeps its own speed.
+// The time of the movement that fills the picture now. Close to a planet it is one low orbit, which is
+// about ninety minutes at the Earth and shows the rotation and the weather. Further out the Sun takes
+// over, and the time becomes the orbit at the distance of the camera: twelve years at Jupiter, and two
+// hundred thousand years at the edge of the Oort cloud. The shorter of the two always wins, because the
+// faster movement is the one that the eye follows. See engine/physics/pacing.h.
+double UniverseSpace::viewPeriod() const {
+    const double r = std::max(cam.dist, 1.); // km
+    // In the view of the whole galaxy the camera is far outside the solar system. One turn of the Milky
+    // Way takes 230 million years, and that is the only movement to see.
+    if (deep) return 230e6 * k::year;
+    double gmBody = 0; // GM of the body in the middle, km^3/s^2
+    if (focus.kind == KBody && focus.index >= 0 && focus.index < int(gms.size())) gmBody = gms[focus.index];
+    const double tBody = orbitTime(r, gmBody);
+    // The Sun holds everything. Its radius is the camera distance, or the distance of the object in the
+    // middle from the Sun when that is larger.
+    const double tSun = orbitTime(std::max(r, glm::length(position(focus))), k::gmSun_km);
+    if (tBody > 0 && tSun > 0) return std::min(tBody, tSun);
+    return tBody > 0 ? tBody : tSun;
+}
+
 void UniverseSpace::selectClock() {
     int c = deep ? Galaxy : tect.on ? Geology : Calendar;
     if (c == clock) return;

@@ -1,4 +1,6 @@
 #include "space.h"
+#include "../physics/pacing.h"
+#include <algorithm>
 
 namespace qc {
 Object *Plan::find(uint32_t object) {
@@ -57,4 +59,15 @@ void Space::settingsAt(double t) {
         if (v) i.set(*v);
     }
 }
+
+// The clock follows the zoom. The picture shows one period of the structures at this distance in about
+// six seconds, thus the user always sees movement: hours on a planet, years in a planetary system, and
+// millions of years between the galaxies. The limits of the space still hold, thus a scene whose
+// calculation cannot run faster simply stays at its top speed.
+void Space::paceByZoom() {
+    if (!followZoom) return;
+    const double want = paceOf(viewPeriod(), showTime, second());
+    if (want > 0) rate = std::clamp(want, rateMin(), rateMax());
+}
+
 } // namespace qc

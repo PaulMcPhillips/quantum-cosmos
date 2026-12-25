@@ -443,6 +443,7 @@ void WormSpace::drawFigure(const View &v) {
     rebuild.at(rebuildT, specks);
     const int n = int(specks.size());
     bodies.resize(n);
+    kinds.resize(n);
     for (int i = 0; i < n; ++i) {
         const auto &s = specks[i];
         auto &b = bodies[i];
@@ -454,8 +455,14 @@ void WormSpace::drawFigure(const View &v) {
         b.glow = s.lit * .5f;
         // Skin and clothes are dry and flat; the organs inside are wet and round.
         b.flat_ = s.tissue == Flesh::Skin || s.tissue == Flesh::Cloth ? .8f : .3f;
+        kinds[i] = uint8_t(s.tissue);
     }
-    wallsFor(n);
+    // The person is 1.75 m tall and holds six thousand cells, thus each cell is about a pixel while the
+    // whole body is in the picture. The melt turns each cluster into solid bone, organ, muscle, skin or
+    // cloth, which is the point of the whole animation.
+    kinds.resize(n);
+    Cells::melt(bodies, kinds, Cells::meltAt(v, dvec3(0), bodies));
+    wallsFor(n); // after the melt: the walls must fit the new radii
     CellsLook look;
     look.focus = cam.target;
     look.reach = 3000;
@@ -625,6 +632,7 @@ void WormSpace::draw(const View &v) {
     }
     const int n = model ? bodyNow(clock) : int(live.size());
     bodies.resize(n);
+    kinds.resize(n);
     // The cells fill the egg: their radius comes from the volume of the egg and their number. In the
     // worm, the cells grow with the body, because a worm grows mostly by making its cells larger.
     const float R =
@@ -668,6 +676,7 @@ void WormSpace::draw(const View &v) {
         }
         // A cell that has just been born grows to its full size over about an hour.
         if (model && body[i].born > 0) size *= .45f + .55f * std::clamp(float(clock - body[i].born) / 60, 0.f, 1.f);
+        kinds[at] = uint8_t(std::clamp(kind, 0, 63));
         auto &b = bodies[at++];
         b.pos = p;
         b.radius = size * 1.35f;
@@ -677,7 +686,14 @@ void WormSpace::draw(const View &v) {
         b.flat_ = model ? .35f : 0;
     }
     bodies.resize(at);
-    wallsFor(n);
+    kinds.resize(at);
+    // Far away a single cell is smaller than a pixel. The cells then melt into sheets: the skin becomes
+    // one surface, the gut one tube and the muscle four bands, which is what a worm looks like under a
+    // weak microscope. The cells only melt by colour when the colour shows the kind of tissue.
+    const float m = Cells::meltAt(v, dvec3(0), bodies);
+    static const std::vector<uint8_t> noKinds;
+    Cells::melt(bodies, colours == 0 ? kinds : noKinds, m);
+    wallsFor(at); // after the melt: the walls must fit the new radii
     CellsLook look;
     const vec3 side = glm::normalize(-v.fwd + v.right * .5f + v.up * .3f);
     look.cut = vec4(side, cut < 1 ? float(cut) * 26 : 1e9f);

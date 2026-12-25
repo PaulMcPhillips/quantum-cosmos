@@ -4,6 +4,7 @@
 // the user puts objects into the space, gives each one a place and a speed, and the simulation starts from
 // this plan. Thus the editor can build a planetary system, and the game can play it.
 #pragma once
+#include "../physics/pacing.h"
 #include "../physics/timeline.h"
 #include "../render/systemview.h"
 #include "../world/space.h"
@@ -49,6 +50,14 @@ public:
     double rateMin() const override { return 1; }
 
     double rateMax() const override { return 3e9; }
+
+    // One orbit at the distance of the camera, around everything that the player has built. The mass of
+    // the system decides it, thus a pair of stars runs faster than a planet with one moon.
+    double viewPeriod() const override {
+        double m = 0;
+        for (const auto &t : line.sim.s.things) m += t.mass;
+        return orbitTime(std::max(cam.dist, 1.) * metre(), k::G * m);
+    }
 
     bool busy() const override { return goal >= 0; }
 
