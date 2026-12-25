@@ -1,5 +1,6 @@
 // The main program of the editor: the window, the panels and the main loop.
 #include "editor.h"
+#include "engine/ui/quality.h"
 #include "engine/ui/wiki.h"
 #include "engine/ui/theme.h"
 #include "imgui_internal.h" // the editor builds its layout with the dock builder
@@ -362,10 +363,13 @@ int main(int argc, char **argv) {
     bool first = true;
     int frame = 0, part = 0;
     int code = 0;
+    bool qualityOpen = false; // the window under View > Picture quality
     while (!win.closing()) {
         if (!win.beginFrame()) continue;
         const double dt = win.dt;
         engine.wall += dt;
+        // Watches the frame rate and lowers the quality when the picture cannot keep up.
+        if (!win.hidden) engine.quality.watch(win.fps, engine.wall);
         win.beginMenus();
         // The test opens each kind of space, runs it and uses the panels.
         if (!tour.empty()) {
@@ -512,6 +516,7 @@ int main(int argc, char **argv) {
                 ImGui::MenuItem("Names", nullptr, &ed.engine.ov.labels);
                 if (ImGui::MenuItem("Show everything", "F")) ed.focusOnSelection();
                 ImGui::Separator();
+                ImGui::MenuItem("Picture quality", nullptr, &qualityOpen);
                 if (ImGui::MenuItem("Place the panels again")) first = true;
                 ImGui::EndMenu();
             }
@@ -555,6 +560,13 @@ int main(int argc, char **argv) {
         ed.palette();
         ed.help();
         if (!panel.empty() && frame == 30) ImGui::SetWindowFocus(panel.c_str());
+        // ---- the window that sets how much work a picture is worth
+        if (qualityOpen) {
+            ImGui::SetNextWindowSize({360 * ui::unit(), 0}, ImGuiCond_FirstUseEver);
+            if (ImGui::Begin("Picture quality", &qualityOpen, ImGuiWindowFlags_AlwaysAutoResize))
+                ui::qualityPanel(ed.engine.quality, win.fps);
+            ImGui::End();
+        }
         // ---- the status bar at the lower edge
         ImGui::SetNextWindowPos({vp->WorkPos.x, vp->WorkPos.y + vp->WorkSize.y - ImGui::GetFrameHeight()});
         ImGui::SetNextWindowSize({vp->WorkSize.x, ImGui::GetFrameHeight()});

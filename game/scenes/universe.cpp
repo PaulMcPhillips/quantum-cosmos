@@ -2,6 +2,7 @@
 #include "game/scene.h"
 #include "plates.h"
 #include "engine/spaces/universe.h"
+#include "engine/ui/quality.h"
 
 namespace qc {
 class UniverseScene : public SceneOf<UniverseSpace> {
@@ -244,6 +245,42 @@ public:
             ui::note("Without the dark halo, the outer stars move more slowly. The measured curve is flat. "
                      "This is evidence for dark matter.");
         }
+
+        // ---- The air of the planets
+        //
+        // The model runs only for a body that fills enough of the screen, thus these controls say
+        // so when none runs. Every number starts at the real value of the real planet; moving one
+        // asks a question of the kind "what if the Earth turned twice as fast?"
+        ImGui::Dummy({0, 6 * u});
+        ui::heading("Weather");
+        if (weather.running() == 0) {
+            ui::note("Go nearer to a planet to start its air. The model needs the planet to fill "
+                     "about a tenth of the window.");
+        } else {
+            ui::row("Models running", "%d", weather.running());
+            ui::row("Grid", "%d x %d cells", weather.gridCells(), weather.gridCells() / 2);
+            ui::row("Picture", "%d x %d pixels", weather.gridCells() * weather.gridDetail(),
+                    weather.gridCells() * weather.gridDetail() / 2);
+            ui::row("White cloud", "%.0f %%", weather.seenCloud() * 100);
+            ui::row("Water in the air", "%.1f g/kg", weather.seenWater() * 1000);
+            ui::row("Rain", "%.2f mm/day", weather.seenRain());
+            ui::row("Ground", "%.1f K", weather.seenGround());
+        }
+        auto &t = weather.tweak;
+        ui::slide("Warmer or colder (K)", &t.warmth, -40, 40, "%+.0f");
+        ui::slide("Equator minus pole", &t.poleDrop, 0, 3, "%.2f");
+        ui::slide("Water on the ground", &t.water, 0, 1.6, "%.2f");
+        ui::slide("Thickness of the air", &t.thickness, .1, 6, "%.2f", true);
+        ui::slide("Speed of rotation", &t.spin, 0, 8, "%.2f");
+        ui::slide("Speed of the weather", &t.pace, 0, 40, "%.1f", true);
+        if (weather.tweaked() && ImGui::Button("Back to the real planet")) weather.resetTweak();
+        ui::note("Warmth makes more cloud: warm air holds more water, and the rule of Clausius and "
+                 "Clapeyron says how much more. Rotation sets the width of the belts. Water on the "
+                 "ground is why an ocean is cloudier than a desert.");
+
+        // ---- How much work the pictures are worth
+        ImGui::Dummy({0, 6 * u});
+        ui::qualityPanel(app.quality, app.quality.seen);
     }
 
     // Text that explains the overlays that are on.

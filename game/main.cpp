@@ -268,6 +268,9 @@ int main(int argc, char **argv) {
             const double dt = win.dt;
             const int ww = win.w, wh = win.h;
             app.wall += dt;
+            // Watches the frame rate and lowers the quality when the picture cannot keep up.
+            // A hidden window (the tour, the robot) runs as fast as it can, thus it never lowers.
+            if (!win.hidden) app.quality.watch(win.fps, app.wall);
             if (o.tour) { // test: opens each scene, changes the overlays, moves the time slider and zooms
                 int step = frame % 24, i = frame / 24;
                 if (i >= SceneCount * 2) {

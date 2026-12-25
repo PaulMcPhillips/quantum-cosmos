@@ -761,8 +761,24 @@ void UniverseSpace::drawBody(const View &v, const std::string &nm, dvec3 pos, do
             // with the same rule, thus the day side of the model lies below the day side of the picture.
             const vec3 sb = glm::transpose(p.rot) * p.sun;
             const double sunLon = std::atan2(sb.y, sb.x), sunLat = std::asin(std::clamp(sb.z, -1.f, 1.f));
+            // The time of year, 0 at the start of January and 1 at the end of December. The measured
+            // sea of the Earth is stored month by month, thus the model needs the date as well as
+            // the place of the sun: in July the north is warm and the monsoon has turned.
+            const double days = jd - 2451544.5; // noon of 31 December 1999 is day zero
+            const double year = days / 365.2422 - std::floor(days / 365.2422);
+            // The size of the model follows the quality level. Four levels of grid, from 96 cells
+            // across to 512, and the picture from one pixel for each cell to four. Level 4 shows
+            // single storms on a strong machine; level 0 keeps the belts and little else. A change
+            // throws the models away, thus they build again at the new size.
+            static const int cells[5] = {96, 128, 192, 256, 512};
+            static const int fine[5] = {1, 1, 2, 2, 4};
+            const int want = std::clamp(engine.quality.level, 0, 4);
+            if (weather.gridCells() != cells[want]) {
+                weather.setQuality(cells[want], fine[want]);
+                weather.clear();
+            }
             weather.apply(p, nm, air, cloudy, v.pixels(rad, dist), (jd - weatherJd) * k::day, engine.wall,
-                          sunLon, sunLat);
+                          sunLon, sunLat, year);
         }
     }
     planet.draw(r, p);

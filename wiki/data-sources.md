@@ -23,6 +23,8 @@ The program invents as little as possible. Where a measurement exists, it uses t
 | Genome of the cell JCVI-syn3A | GenBank, NCBI | Public domain |
 | Paths of the 1332 cells of the worm | Moyle and others 2021 | CC BY 4.0 |
 | Names of the cells of the worm | WormBase anatomy | CC BY 4.0 |
+| Sea temperature of the Earth, by month | NOAA PSL, OISST v2, 1981-2010 mean | Public domain |
+| Rainfall of the Earth, by month | NOAA PSL, GPCP v2.3, 1981-2010 mean | Public domain |
 
 ## The licences
 

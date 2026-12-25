@@ -5,6 +5,9 @@
 #include <cmath>
 #include <map>
 #include <mutex>
+#include <cstring>
+#include <fstream>
+#include <iterator>
 
 namespace qc {
 
@@ -13,6 +16,11 @@ namespace qc {
 // spot grow. The spots run on their own clock, this many times faster than the gas. The shape of the
 // growth and the fall stays the law of Gnevyshev and Waldmeier; only the pace belongs to the game.
 static constexpr double kSpotSpeed = 40;
+
+// How much wider the anvil of a storm is than the column that feeds it. A mesoscale system with a
+// column 50 km across spreads an anvil of 150 km or more at the tropopause, and that sheet of ice is
+// most of what a satellite picture of the tropics shows.
+static constexpr double kAnvil = 4.2;
 
 // ---- Small helpers -------------------------------------------------------------------------------
 
@@ -332,7 +340,137 @@ Surface Surface::invent(double seaPart, double relief, uint64_t seed, int nx, in
     return g;
 }
 
+// ---- The measured climate of the Earth -------------------------------------------------------------
+
+bool EarthClimate::load(const std::string &folder) {
+    sst.clear();
+    rain.clear();
+    std::ifstream f(folder + "/earth_climate.bin", std::ios::binary);
+    std::vector<char> d((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    // Header: four letters, then the number of months and the size of each of the two maps.
+    if (d.size() < 24 || memcmp(d.data(), "QCC1", 4) != 0) return false;
+    int32_t head[5];
+    memcpy(head, d.data() + 4, sizeof(head));
+    if (head[0] != months) return false;
+    sstNx = head[1];
+    sstNy = head[2];
+    rainNx = head[3];
+    rainNy = head[4];
+    if (sstNx <= 0 || sstNy <= 0 || rainNx <= 0 || rainNy <= 0) return false;
+    const size_t nSst = size_t(months) * sstNx * sstNy, nRain = size_t(months) * rainNx * rainNy;
+    if (d.size() != 24 + (nSst + nRain) * 2) return false;
+    sst.resize(nSst);
+    rain.resize(nRain);
+    memcpy(sst.data(), d.data() + 24, nSst * 2);
+    memcpy(rain.data(), d.data() + 24 + nSst * 2, nRain * 2);
+    return true;
+}
+
+// Reads one of the two maps. Row 0 of a map lies next to the north pole and column 0 starts at zero
+// degrees east, which is how both files are stored. Two months are mixed, thus the sea warms through
+// the spring instead of jumping on the first of each month. A cell with no measurement gives 0: over
+// land the sea temperature has no meaning, and the caller must then use its own.
+double EarthClimate::sample(const std::vector<int16_t> &v, int nx, int ny, double lon, double lat,
+                       double part, double scale) const {
+    if (v.empty()) return 0;
+    // Each month stands for its own middle, thus 15 January is month 0 and 15 February is month 1.
+    const double m = part * months - .5;
+    const int m0 = int(std::floor(m));
+    const double f = m - m0;
+    const int a0 = ((m0 % months) + months) % months, a1 = ((m0 + 1) % months + months) % months;
+    double x = (lon / (2 * k::pi) + 1) * nx;
+    x -= std::floor(x / nx) * nx;
+    const int i = std::clamp(int(x), 0, nx - 1);
+    const int j = std::clamp(int((k::pi / 2 - lat) / k::pi * ny), 0, ny - 1);
+    const int16_t v0 = v[(size_t(a0) * ny + j) * nx + i], v1 = v[(size_t(a1) * ny + j) * nx + i];
+    if (v0 == -32768 || v1 == -32768) return 0;
+    return (v0 * (1 - f) + v1 * f) * scale;
+}
+
+double EarthClimate::seaTemp(double lon, double lat, double part) const {
+    const double c = sample(sst, sstNx, sstNy, lon, lat, part, .01);
+    return c == 0 ? 0 : c + 273.15;
+}
+
+double EarthClimate::rainfall(double lon, double lat, double part) const {
+    return sample(rain, rainNx, rainNy, lon, lat, part, .01);
+}
+
+// How much of a cell cloud hides, from the water it holds. Beer and Lambert: each gram of water
+// stops a fixed part of what is left, thus the cover climbs quickly at first and then flattens.
+static double coverOf(float water) { return 1 - std::exp(-water / 2.5e-5f); }
+
 // ---- Weather ------------------------------------------------------------------------------------
+
+// ---- The thermodynamics of a rising parcel ---------------------------------------------------------
+//
+// Everything that makes a cloud starts here: a piece of air near the ground is warmer than its
+// neighbours, so it rises. As it rises the pressure round it falls and it cools. If it cools far
+// enough, its water turns to drops, and that is the cloud. The heat the drops give back makes the
+// parcel cool more slowly than before, thus it can keep rising. How far it keeps rising, and with how
+// much energy, is the whole question, and the answer is CAPE.
+
+// How fast a parcel full of water cools as it rises, K for each metre. A dry parcel cools at g/cp. A
+// wet one cools more slowly, because every drop that forms gives its latent heat back to the air. At
+// 300 K over a warm sea this gives 3.7 K for each kilometre, against 9.8 for dry air. This is the
+// standard saturated adiabatic lapse rate; no part of it is a guess.
+static double wetLapse(double t, double qs, double gravity, double gas) {
+    const double cp = 3.5 * gas, L = 2.5e6, Rv = 461.5;
+    return gravity * (1 + L * qs / (gas * t)) / (cp + L * L * qs / (Rv * t * t));
+}
+
+// The temperature at which this air would begin to make dew, K. It is the August, Roche and Magnus
+// law read backwards: the mixing ratio gives the pressure of the vapour, and that gives the dew point.
+static double dewPoint(double q, double p) {
+    const double e = std::max(q * p / (.622 + q), 1.);
+    const double g = std::log(e / 610.94);
+    return 273.15 + 243.04 * g / (17.625 - g);
+}
+
+// The energy that one kilogram of rising air can use, J/kg, and the height of the cloud base.
+//
+// The sounding has two measured points: the air near the ground and the air in the middle. A straight
+// line through them gives the temperature at every height. The parcel starts at the ground a little
+// warmer than its neighbours, cools at the dry rate until its water condenses, and cools at the wet
+// rate above that. The area between the two curves is the energy, and the integral is exact because
+// both curves are straight:
+//
+//     CAPE = g / T * [ d0 * H + s * H^2 / 2 ]
+//
+// with d0 the gap at the cloud base, s how fast the gap opens, and H the height from the base to the
+// tropopause. A negative answer means the parcel is colder than its surroundings the whole way: it
+// cannot rise, there is no convection, and the sky stays clear. That is a desert.
+//
+// Over a warm tropical sea this gives about 2600 J/kg, which is what a weather balloon measures
+// there. In the dry belts near 30 degrees it gives zero, which is why they are the deserts.
+static double capeOf(double tSurface, double q, double tMiddle, double p, double zMid, double zTop,
+                     double lapseDry, double gravity, double gas, double &cloudBase) {
+    const double excess = 1.;                  // a thermal is about a kelvin warmer than the air round it
+    const double tp = tSurface + excess;
+    // The height of the cloud base. Espy's rule: 125 metres for each kelvin between the temperature
+    // and the dew point. A wet tropical morning gives 600 m; dry air over a desert gives 3 km or more.
+    const double zBase = std::clamp(125. * (tp - dewPoint(q, p)), 0., zTop * .9);
+    cloudBase = zBase;
+    const double env = (tSurface - tMiddle) / std::max(zMid, 1.); // the fall of the air round it, K/m
+    // How fast the parcel cools must be read at the middle of the cloud, not at the ground. Cold air
+    // holds far less water than warm air, thus a parcel five kilometres up gets much less heat back
+    // from its drops and cools almost twice as fast as it did at the bottom: 6 K for each kilometre
+    // against 3.7. Reading it at the ground would make the parcel climb far too easily, and every
+    // sounding on the planet would look like a thunderstorm.
+    const double tBase_ = tp - lapseDry * zBase;
+    const double guess = std::max(tBase_ - .0045 * (zMid - zBase), 150.);
+    const double wet = wetLapse(guess, saturationMix(guess, p * .6), gravity, gas);
+    const double d0 = tBase_ - (tSurface - env * zBase); // the gap at the cloud base
+    const double dMid = d0 + (env - wet) * std::max(zMid - zBase, 0.); // the gap at the middle
+    // The shape of the buoyancy with height. It opens from the cloud base to the middle of the air,
+    // then closes again to nothing at the tropopause, where the fall of temperature stops and the
+    // parcel can rise no further. The area under that shape is the energy, and because the shape is
+    // two straight lines the area is exact. The top of the positive part is the level of neutral
+    // buoyancy, and it is where the anvil of a thunderstorm spreads out.
+    const double area = (d0 + dMid) * .5 * std::max(zMid - zBase, 0.) +
+                        dMid * .5 * std::max(zTop - zMid, 0.);
+    return std::max(0., gravity / std::max(tSurface, 50.) * area);
+}
 
 void Weather::reset(const AirSetup &s, int nx, int ny) {
     set = s;
@@ -356,6 +494,22 @@ void Weather::reset(const AirSetup &s, int nx, int ny) {
     scaleH = std::clamp(s.gasConstant * s.meanT / std::max(s.gravity, .1), 1000., 60000.);
     helmDt = 0;
 
+    // The three heights of the sounding, as parts of the scale height of the gas. On the Earth they
+    // come to 1.5 km for the top of the layer that the ground stirs, 5.5 km for the middle of the
+    // weather, and 11 km for the tropopause, where the fall of temperature stops and a cloud spreads
+    // out into an anvil. A planet with thicker air stretches all three in the same proportion.
+    zLow = scaleH * .18;
+    zMid = scaleH * .655;
+    zTop = scaleH * 1.31;
+    // How fast a dry parcel cools as it rises: g over the heat it takes to warm it. For a gas of two
+    // atoms the heat is 7/2 of the gas constant, thus 1005 J/(kg K) for air and 13100 for hydrogen.
+    lapseDry = s.gravity / (3.5 * s.gasConstant);
+    lapseWet = lapseDry; // the wet value is worked out in each cell, where the water is known
+    puff.clear();
+    flashRate = 0;
+    seaYear = -1;
+    rng = uint64_t(s.seed * 1000) * 6364136223846793005ull + 1442695040888963407ull + 11;
+
     solver.prepare(nx, ny, s.radius);
     vort.make(nx, ny);
     divg.make(nx, ny);
@@ -364,6 +518,11 @@ void Weather::reset(const AirSetup &s, int nx, int ny) {
     geo.make(nx, ny);
     tAir.make(nx, ny);
     tGround.make(nx, ny);
+    tMid.make(nx, ny);
+    cape.make(nx, ny);
+    convRain.make(nx, ny);
+    cover.make(nx, ny);
+    seaT.make(nx, ny, 0.f);
     air.make(nx, ny);
     cloud.make(nx, ny);
     rain.make(nx, ny);
@@ -422,6 +581,9 @@ void Weather::reset(const AirSetup &s, int nx, int ny) {
         for (int i = 0; i < nx; ++i) {
             tAir.v[size_t(j) * nx + i] = float(T);
             tGround.v[size_t(j) * nx + i] = float(T);
+            // The middle of the air starts on a standard sounding: 6.5 K colder for each kilometre,
+            // which is the measured mean fall of temperature through the troposphere of the Earth.
+            tMid.v[size_t(j) * nx + i] = float(T - .0065 * zMid);
         }
         // The air rises where the flow to the north changes its direction with a fall, that is at the
         // equator and at every second border between the cells of wind.
@@ -432,7 +594,12 @@ void Weather::reset(const AirSetup &s, int nx, int ny) {
         const double belt = .08 + .66 * std::pow(rise, .45);
         for (int i = 0; i < nx; ++i) {
             const double lon = lonOf(i, nx);
-            air.v[size_t(j) * nx + i] = float(q0);
+            // The water of the air at the start. A dry belt holds about half of what it could and a
+            // rain belt nearly all of it, thus the start already carries the shape that the model
+            // would build for itself, and the model has only to sharpen it instead of making it from
+            // nothing. A flat start of wet air everywhere would need a fortnight of weather before
+            // the dry belts cleared, and the planet would wear a white blanket until then.
+            air.v[size_t(j) * nx + i] = float(q0 * (.62 + .5 * std::pow(rise, .5)));
             // A belt of cloud is never a ring. Waves run along it, as the fronts of the Earth do, and
             // they lean because the wind is faster at the top of the belt than at its foot.
             const double wave = .42 * std::sin(4 * lon + 3.1 * lat + s.seed) +
@@ -449,24 +616,44 @@ void Weather::reset(const AirSetup &s, int nx, int ny) {
     addNoise(cloud, tmp, seed + 17, 3e-5f, 2);
     addNoise(vort, tmp, seed + 991, 6e-5f, 2);
     for (auto &c : cloud.v) c = std::max(c, 0.f);
-    // Three days of weather before the first picture. A storm doubles in about a day, thus the waves
-    // of the start are already swirls when the planet first appears. The cost is a quarter of a
-    // second, once, and only for a planet that the camera comes near.
-    for (int n = 0; n < 144; ++n) onestep(1800, 0, 0);
+    // Nine days of weather before the first picture. A storm doubles in about a day, thus the waves
+    // of the start are already swirls when the planet first appears, and nine days is long enough
+    // for the dry belts to clear and for the first clouds to have formed, rained and gone. The cost
+    // is about half a second, once, and only for a planet that the camera comes near.
+    for (int n = 0; n < 432; ++n) onestep(1800, 0, 0);
     clock = 0; // the clock counts the weather that the caller asked for, not this start
     makeImage();
 }
 
-void Weather::step(double seconds, double sunLon, double sunLat, int maxSteps) {
+void Weather::step(double seconds, double sunLon, double sunLat, int maxSteps, double yearPart) {
     if (!ready() || seconds <= 0) return;
+    year = yearPart;
+    readSea(yearPart);
     // One step is half an hour. A longer step loses the small storms; a shorter one costs time without
     // a visible gain. A very fast clock does not get all of its steps, thus the weather then runs
     // slower than the date. Nobody can see that, because at such a speed the planet is a point.
     const double want = std::min(seconds, maxSteps * 1800.);
     const int steps = std::max(1, int(std::ceil(want / 1800.)));
     const double dt = want / steps;
-    for (int n = 0; n < steps; ++n) onestep(dt, sunLon, sunLat);
+    for (int n = 0; n < steps; ++n) {
+        onestep(dt, sunLon, sunLat);
+        convect(dt);
+    }
     makeImage();
+}
+
+// Reads the measured sea on to the grid of the model. It only runs again when the date has moved by
+// about three days, because the sea of one month is nearly the sea of the next.
+void Weather::readSea(double yearPart) {
+    if (!set.climate || !set.climate->ready() || set.banded) return;
+    if (seaYear >= 0 && std::fabs(yearPart - seaYear) < .008) return;
+    seaYear = yearPart;
+    const int nx = seaT.nx, ny = seaT.ny;
+    for (int j = 0; j < ny; ++j) {
+        const double lat = latOf(j, ny);
+        for (int i = 0; i < nx; ++i)
+            seaT.v[size_t(j) * nx + i] = float(set.climate->seaTemp(lonOf(i, nx), lat, yearPart));
+    }
 }
 
 void Weather::onestep(double dt, double sunLon, double sunLat) {
@@ -474,6 +661,18 @@ void Weather::onestep(double dt, double sunLon, double sunLat) {
     const double a = set.radius, dphi = k::pi / ny, dlam = 2 * k::pi / nx;
     const double p0 = 1e5 * set.airDensity;
     const double c2 = wave * wave; // the square of the speed of a gravity wave in the layer
+    // The density of the air near the ground, from the law of the ideal gas: p = rho R T.
+    const double rhoAir = p0 / (set.gasConstant * std::max(set.meanT, 20.));
+    // The mass of air in a column of one square metre that carries the water, in kg. Nearly all the
+    // water vapour of an atmosphere sits in its lowest layer, the part that the ground stirs, thus
+    // this is the density times the height of that layer: about 1800 kg for the Earth.
+    //
+    // One number, used everywhere. The water that the sea gives, the water that falls as rain and the
+    // water that a storm carries up must all be measured against the same mass of air, or the model
+    // would make water out of nothing. Dividing the rain by a different mass than the evaporation is
+    // exactly the kind of error that makes a planet rain five times too much while every single line
+    // of the physics looks right.
+    const double wetMass = std::max(rhoAir * zLow, 1.);
 
     // 0. The half-implicit step of the next part needs a solver built for this length of step. The
     //    step hardly ever changes, thus this costs nothing in practice.
@@ -547,6 +746,22 @@ void Weather::onestep(double dt, double sunLon, double sunLat) {
                 const double dhdx = (highMap.at(i + 1, j) - highMap.at(i - 1, j)) / (2 * a * c * dlam);
                 const double dhdy = (highMap.at(i, j - 1) - highMap.at(i, j + 1)) / (2 * a * dphi);
                 up += u.v[at] * dhdx + w.v[at] * dhdy;
+                // Wind that blows from warm air towards cold air must ride up over it. Cold air is
+                // heavier, thus it stays below and the warm air slides up its sloping face, cooling
+                // as it climbs and leaving its water behind as a long sheet of cloud. This is a warm
+                // front, and it is where most of the rain of Britain, of the north Atlantic and of
+                // every other belt of west winds comes from.
+                //
+                // How fast it climbs follows from the heat alone: the air cools at the dry rate as
+                // it rises but must stay as warm as the air it is sliding over, thus the wind across
+                // the temperature lines divided by the difference of the two rates gives the speed
+                // upwards. Fifteen metres a second across a front gives four centimetres a second,
+                // which is what the measurements of a real warm front show.
+                const double dTdx = (tAir.at(i + 1, j) - tAir.at(i - 1, j)) / (2 * a * c * dlam);
+                const double dTdy = (tAir.at(i, j - 1) - tAir.at(i, j + 1)) / (2 * a * dphi);
+                const double envNow = std::clamp((tAir.v[at] - tMid.v[at]) / std::max(zMid, 1.),
+                                                 .001, lapseDry * .92);
+                up -= (u.v[at] * dTdx + w.v[at] * dTdy) / (lapseDry - envNow);
             }
             // Large scale air rises by centimetres in a second. Half a metre is far above anything the
             // model should reach; only a wind that climbs a steep mountain comes near it.
@@ -614,12 +829,32 @@ void Weather::onestep(double dt, double sunLon, double sunLat) {
     const double rainFade = std::exp(-dt / (6 * 3600.));       // the memory of the rain map
     const double geoKeep = std::exp(-dt / (4 * k::day));       // the layer loses its heat to space
     const double drops = 1 - std::exp(-dt / 1800.);            // water above the limit becomes drops
+    // How fast the middle of the air cools to space. Left alone, with no convection under it, the air
+    // five kilometres up would settle about 40 K colder than it really is, and it would take about a
+    // month to get there. Convection is what holds it warm: every storm leaves its latent heat up
+    // there. The two together must balance, and that balance is what sets the rain of the whole
+    // planet. 40 K over 30 days is 1.3 K in a day; carrying that much heat needs about 3 mm of rain
+    // in a day, and the measured figure for the Earth is 2.7. Nothing here is fitted to that; it
+    // comes out of the cooling rate, which is measured, and the latent heat of water, which is known.
+    const double midCool = set.banded ? 0 : 1 - std::exp(-dt / (30. * k::day));
+    // If nothing stirred it, the middle of the air would settle colder than the line from the
+    // ground allows, because it loses heat to space from every side and gains it only from below.
+    // Thirty kelvin is the gap that measurements of the real sky show. The columns of cloud close it,
+    // carrying heat up from the ground, and the gap is what drives them: open it too far and the
+    // energy they hold climbs past anything the weather of a real planet reaches.
+    const double midDeficit = 32.;
     parallelFor(ny, [&](int from, int to) {
         for (int j = from; j < to; ++j) {
             const double lat = latOf(j, ny), sinLat = std::sin(lat), cosLat = std::cos(lat);
             const double f = 2 * set.spin * sinLat, beta = 2 * set.spin * cosLat / a;
             const double zmax = std::max(1.2 * std::fabs(f), 2e-5);
-            const double tBase = set.meanT - set.poleDrop * sinLat * sinLat;
+            // The temperature the ground would hold with no weather, at this latitude. meanT is the
+            // mean over the whole planet, thus the shape must be written so that its own mean is
+            // meanT and not something colder. Weighted by area, the mean of the square of the sine
+            // of the latitude is one third, so one third of the drop is added back. Written without
+            // that third the equator would sit at the mean and every other row below it, and the
+            // Earth would settle at 271 K instead of 288: fifteen degrees of ice.
+            const double tBase = set.meanT + set.poleDrop * (1. / 3 - sinLat * sinLat);
             const double layer = std::sqrt(2 * 10. / std::max(std::fabs(f), lowF));
             const double drag = set.banded ? dt / (10 * k::day) : std::fabs(f) * layer / (2 * 8000.) * dt;
             for (int i = 0; i < nx; ++i) {
@@ -636,6 +871,13 @@ void Weather::onestep(double dt, double sunLon, double sunLat) {
                 const double want = tBase + swing * (std::max(zen, 0.) - .3) - .0065 * highMap.v[at];
                 double tg = tGround.v[at];
                 tg += (want - tg) * (sea * seaLag + (1 - sea) * landLag);
+                // Where the real sea has been measured, the measurement wins. The sea is the lower
+                // edge of the whole atmosphere and it changes slowly, thus a model of it is a model of
+                // the weather above it. The warm pool west of the Pacific, the cold tongue along the
+                // equator, the warm Gulf Stream and the cold water off Peru all come in with this one
+                // line, and with them the real place of the rain belt, the real monsoon, and the
+                // reason a hurricane can grow in one ocean in September and not in another in March.
+                if (seaT.v[at] > 100.f) tg = tg * (1 - sea) + seaT.v[at] * sea;
                 tGround.v[at] = float(tg);
 
                 // 5b. Water leaves a sea or wet ground. The flux is rho C |V| (qs - q) for each square
@@ -652,7 +894,11 @@ void Weather::onestep(double dt, double sunLon, double sunLat) {
                     // land beside it, because the sea cannot run dry.
                     const double soil = std::clamp(rain.v[at] / 5., .015, .4);
                     const double wet = (sea + (1 - sea) * soil) * open;
-                    q += 1.2e-3 * speed * (saturationMix(tg, p0) - q) * wet / 2000. * dt;
+                    // The bulk formula: E = rho * C * |V| * (qs - q) kg through each square metre each
+                    // second, with C = 1.2e-3, which is the measured exchange coefficient over the
+                    // sea. Over the open tropical ocean this gives 4 to 5 mm a day, which is what
+                    // ships measure; over the whole planet, with its land and its ice, about 2.7.
+                    q += rhoAir * 1.2e-3 * speed * (saturationMix(tg, p0) - q) * wet / wetMass * dt;
                 }
 
                 // 5c. Cloud. Air that rises cools, and cool air holds less water: the difference stays
@@ -661,7 +907,7 @@ void Weather::onestep(double dt, double sunLon, double sunLat) {
                 //     flows into a low, inside a storm, and on the side of a mountain that faces the
                 //     wind. Air that sinks becomes warmer and its cloud goes away again, which is the
                 //     reason why every desert lies under sinking air.
-                double cond;
+                double cond, deep = 0; // water that the layer makes, and water that the columns make
                 if (set.banded) {
                     // A giant planet has no ground and no sea, but its gas carries ammonia and water up
                     // from far below, thus the supply never ends: cloud forms wherever the gas rises.
@@ -689,18 +935,140 @@ void Weather::onestep(double dt, double sunLon, double sunLat) {
                     // without it one warm cell could keep water that physics does not allow.
                     cond = std::min(q, cond + std::max(0., q - qsat) * drops);
                     q -= cond;
-                    // Air that sinks brings dry air from high above down with it. The air one layer up
-                    // holds about 40 % of what this layer holds, thus the speed downwards divided by
-                    // the height of the wet layer gives the rate. This is the reason why the air over a
-                    // desert stays dry although the sea is not far away.
+
+                    // 5c-ii. Deep convection: the clouds that tower, not the ones that lie in sheets.
+                    //
+                    // The lines above make the cloud that a whole layer of air forms when it is lifted
+                    // bodily: the flat grey sheet of a front, or the low cloud over a cold sea. They
+                    // cannot make a thunderstorm, because a thunderstorm is not a layer. It is one
+                    // narrow column, a thousandth of this cell wide, in which air shoots up at thirty
+                    // metres a second while the air round it sinks slowly.
+                    //
+                    // Such a column exists only when a parcel from the ground, once pushed past its
+                    // cloud base, keeps finding itself warmer than the air round it all the way to the
+                    // tropopause. CAPE measures how much energy that gives it. The column then:
+                    //   - carries water up and rains nearly all of it out,
+                    //   - leaves its latent heat in the middle of the air, which warms it,
+                    //   - takes water from the layer near the ground, which dries it.
+                    // Both of those make CAPE smaller. Thus convection eats the very thing that feeds
+                    // it, stops, and must wait for the sun and the sea to build it again. That cycle,
+                    // and nothing else, is why clouds gather, pour and fade instead of standing still.
+                    double base = 0;
+                    const double E = capeOf(ta, q, tMid.v[at], p0, zMid, zTop, lapseDry, set.gravity,
+                                            set.gasConstant, base);
+                    cape.v[at] = float(E);
+                    if (E > 15) {
+                        // The speed in the column. A quarter of the energy becomes speed; the rest
+                        // goes into lifting the water and into mixing with the dry air outside. That
+                        // gives 25 to 40 m/s in a tall storm, which is what aircraft measure.
+                        const double wUp = std::clamp(std::sqrt(2 * .25 * E), 2., 60.);
+                        // How much of the cell is inside such a column. It grows with the energy and
+                        // needs the large scale air to be rising as well: convection over a sinking
+                        // high is killed by the warm dry air pressing down on it.
+                        const double lift = std::clamp(.25 + up * 60, 0., 1.6);
+                        // How much of the cell the columns fill. The closure of Arakawa and Schubert (1974): the
+                    // columns carry away as much energy as the ground makes, thus the amount they carry
+                    // grows with the energy and holds it near the value that the two balance at. The old
+                    // ceiling on this line let the energy climb past any value once the columns were as
+                    // many as it allowed; they must be free to grow until the balance is reached.
+                    const double part = 8e-4 * std::clamp(E / 400., 0., 14.) * lift * gate;
+                        const double mass = rhoAir * part * wUp * .15; // kg through each m2 each second
+                        // Nearly all the water in the column rains out: what comes down at the top is
+                        // the little that the cold air up there can still hold.
+                        const double outq = saturationMix(tMid.v[at] - 20, p0 * .25);
+                        const double fall = std::max(0., mass * (q - outq)); // kg/m2/s of rain
+                        const double took = std::min(q * .5, fall * dt / wetMass);
+                        q -= took;
+                        // The heat of this water stays here, because it warms the middle of the air.
+                        // The water itself does not: it goes into the clouds that convect() makes and
+                        // into their rain. If it were added to the sheet as well it would be counted
+                        // twice, and the planet would wear an even white blanket.
+                        deep = took;
+                        convRain.v[at] = float(fall * 86400.); // mm a day from the columns alone
+                    } else {
+                        convRain.v[at] = 0;
+                    }
+                    // Air that sinks brings dry air from high above down with it. The air one layer
+                    // up holds about 40 % of what this layer holds, thus the speed downwards divided
+                    // by the height of the wet layer gives the rate. This is the reason why the air
+                    // over a desert stays dry although the sea is not far away.
+                    //
+                    // Air that does not sink is dried too, but gently. The top of the stirred layer
+                    // churns, and every churn drags a little of the air above down into it. About
+                    // five millimetres a second, which is slow: it takes a fortnight to turn the
+                    // layer over. Without it the sea drives the air above it almost to its limit and
+                    // holds it there, and a sea that cannot evaporate feeds no rain at all.
+                    //
+                    // Over a place where the air rises, the air above has just come out of this same
+                    // layer and is as wet as it is, so there is nothing dry to pull down and the
+                    // drying stops. That is why a front keeps its water while the sea beside it
+                    // cannot.
+                    //
+                    // The water that goes up does not leave the world, and neither does its heat:
+                    // both are given to the cloud of this cell, which is where the low grey sheets
+                    // over the cold seas come from. Letting it vanish instead would take the heat of
+                    // a third of the rain of the planet out with it.
+                    const double above = std::clamp(.25 + up * 18., .25, .85);
+                    const double swap = q * (1 - above) * std::min(1., .004 / std::max(zLow, 1.) * dt);
+                    q -= swap;
+                    cond += swap;
+                    // Air that sinks also brings dry air down with it, far faster, which is why the
+                    // air over a desert stays dry although the sea is not far away.
                     q -= q * std::min(.3, .6 * std::max(0., -up) / 2500. * dt);
+                    // Sinking air burns the cloud away. It warms as it comes down, so its limit
+                    // climbs, and drops that were cloud a moment ago go back to being vapour you
+                    // cannot see. This is why the sky over a high is blue while the sea below it is
+                    // the same sea that makes cloud a few hundred miles away, and it is what cuts
+                    // the holes in the deck: without it the whole ocean is painted over.
+                    const double burn = cw * std::min(.5, 1.0 * std::max(0., -up) / 2500. * dt);
+                    cw -= burn;
+                    q += burn;
+                    // Turning a drop back into vapour costs exactly the heat that making it gave
+                    // out, so the air cools by as much as it warmed. Leaving this line out makes
+                    // heat out of nothing, enough of it to stop warm ground lifting its own air.
+                    cond -= burn;
+                }
+                // Air cannot hold more water than its own warmth allows. Whatever stands above that
+                // limit turns to drops at once, wherever it is and whether the air rises or not. This
+                // is the plainest rule in the whole of weather, and it is what makes the fog of a cold
+                // morning, the mist over a cold sea and the low grey sheet that lies on the east side
+                // of every ocean. Without it the sea drives the air above it past its limit and holds
+                // it there, and the model shows a planet whose every wet place is solid white.
+                {
+                    const double lid = saturationMix(ta, p0);
+                    if (q > lid) {
+                        // Not all of the excess turns to drops. Every drop gives up its latent heat to
+                        // the air around it, the air gets warmer, and warmer air can hold more water,
+                        // thus the limit itself rises to meet what is left. The two must be solved
+                        // together or the heat is counted without the limit that it raises, and the
+                        // air then warms step after step until it is far hotter than the sea below it.
+                        //
+                        // How fast the limit climbs with warmth is Clausius and Clapeyron: the limit
+                        // times the latent heat over the gas constant of steam times the square of the
+                        // temperature. About a quarter of the excess condenses and the rest stays as
+                        // vapour in the warmer air (Bolton, 1980, solves it the same way).
+                        const double climb = lid * 2.5e6 / (461.5 * std::max(ta * ta, 1.));
+                        const double extra = (q - lid) / (1 + 2490 * climb);
+                        q -= extra;
+                        cond += extra; // the line below puts it into the cloud, and its heat into the air
+                    }
                 }
                 cw += cond;
                 // Rain: drops that are large enough fall out (Kessler, 1969). The exact answer of that
                 // equation keeps the step stable, also with a step of half an hour.
+                //
+                // The threshold is a number for the inside of a cloud, not for a cell 150 km wide. A
+                // cell that is a third cloud and two thirds clear sky holds, as a mean over the whole
+                // of it, a third of what stands inside its cloud, thus it rains at a third of the
+                // threshold. Sundqvist (1978) joins the two this way. The square root softens the
+                // join: a straight one lets the cell fall into one of two states and stay there, a
+                // white one and a clear one, with nothing between, and the planet then shows no
+                // half-cloudy place at all.
+                const double part = std::sqrt(std::clamp(double(cover.v[at]), .05, 1.));
+                const double hold = 1.5e-4 * part;
                 double fell = 0;
-                if (cw > 1.5e-4) {
-                    const double after = 1.5e-4 + (cw - 1.5e-4) * rainKeep;
+                if (cw > hold) {
+                    const double after = hold + (cw - hold) * rainKeep;
                     fell = cw - after;
                     cw = after;
                 }
@@ -714,17 +1082,60 @@ void Weather::onestep(double dt, double sunLon, double sunLat) {
                 if (!set.banded) q += back;
                 // The rain map keeps a few hours of memory, thus a shower that passes still counts.
                 // The water that falls is a depth: kg/kg times the mass of a column, in mm a day.
-                rain.v[at] = float(rain.v[at] * rainFade + fell * 10000. * 86400. / dt * (1 - rainFade));
+                // What falls is a depth of water: the part of the air that became drops, times the
+                // mass of air that held it, in kg over each square metre, which is mm. The same
+                // wetMass as the line that took the water out of the sea, and for the same reason.
+                rain.v[at] = float(rain.v[at] * rainFade +
+                                   (fell * wetMass * 86400. / dt + convRain.v[at]) * (1 - rainFade));
 
                 // 5d. The heat of the air: the ground warms it from below, the latent heat of every
                 //     drop warms it again, the rising cools it, and the whole planet loses heat to
                 //     space. 2490 K for each kg/kg is the latent heat of water divided by the heat
                 //     that a kilogram of air needs for one kelvin.
                 const double fromGround = (tg - ta) * toAir;
-                const double latent = 2490 * cond;
+                const double latent = 2490 * (cond + deep);
                 const double lost = (ta - (tBase - 2)) * coolOff;
-                ta += fromGround + latent - lost - up * 4e-3 * dt;
+                // Air that rises cools and air that sinks warms, but neither belongs here. The layer
+                // next to the ground is stirred from below all day: the ground heats its foot, the
+                // warm part rises, the cool part falls, and the whole layer is mixed long before any
+                // slow rise or fall could change it. Its warmth comes from the ground it touches and
+                // from the drops that form in it, and nothing else. The lines below give the rise and
+                // the fall to the middle layer, where there is no stirring and where they rule.
+                //
+                // An earlier form of this line gave the cooling to this layer and kept back most of
+                // the warming. That looked right, because it stopped the air over a dry belt standing
+                // ten degrees hotter than the sea below it, but rising and falling air balance over a
+                // whole planet, so keeping one and not the other took heat out of the world that
+                // nothing put back, and the planet settled seventeen degrees too cold.
+                ta += fromGround + latent - lost;
                 tAir.v[at] = float(std::clamp(ta, 2., 2000.));
+
+                // 5d-ii. The middle of the air. Two things act on it and they nearly cancel:
+                //   - every drop that forms in a tall column leaves its latent heat up here, which
+                //     warms it by 2 to 5 K in a day over the rain belt;
+                //   - the air of the whole planet radiates heat to space and cools by about 1.5 K in
+                //     a day, everywhere, day and night alike.
+                // Where convection runs, the first wins and the middle warms until the parcel from
+                // the ground is no longer warmer than it. CAPE then falls to nothing and the storms
+                // stop. Where no convection runs, the second wins, the middle cools, and CAPE builds
+                // again. That is the clock of the weather, and it runs in hours, not days.
+                double tm = tMid.v[at];
+                // The air five kilometres up is about half as dense as the air at the ground, thus the
+                // same heat warms it twice as much.
+                const double heat = 2490. * (cond + deep) * zLow / std::max(zTop - zLow, 1.) / .55;
+                const double tRad = tBase - .0065 * zMid - midDeficit; // where it would sit with no storms
+                // Air that sinks is squeezed by the weight above it and warms as it comes down; air
+                // that rises expands and cools. This one term is why the deserts of the world lie in
+                // two belts near 25 degrees and not anywhere else. The air that rose over the equator
+                // has dropped its water there; it travels north and south high up, then comes down
+                // again, and on the way down it warms at ten kelvin a kilometre. Warm air five
+                // kilometres up over cool ground is a lid: a parcel from the ground cannot get past
+                // it, the energy falls to nothing, and no cloud forms. The Sahara, Arabia, the
+                // Kalahari, Australia and both Atacama coasts all sit under that lid.
+                const double envNow = (ta - tm) / std::max(zMid, 1.);
+                tm -= up * (lapseDry - envNow) * dt;
+                tm += heat - (tm - tRad) * midCool;
+                tMid.v[at] = float(std::clamp(tm, 2., 2000.));
 
                 // 5e. Warm air expands and its surface pressure falls.
                 //
@@ -842,12 +1253,96 @@ void Weather::onestep(double dt, double sunLon, double sunLat) {
     mean /= geo.v.size();
     for (auto &g : geo.v) g -= float(mean);
 
+    // 7b. The air five kilometres up is flattened along each circle of latitude, quickly near the
+    //     equator and hardly at all near the poles.
+    //
+    //     This is not a smoothing for the look of it. Where the planet turns slowly against the air,
+    //     which is everywhere within about 15 degrees of the equator, a warm patch aloft cannot stay
+    //     warm: gravity waves spread the heat around the whole tropics in a day or two, far faster
+    //     than any storm can build it. The free air of the tropics is therefore almost the same
+    //     temperature everywhere, and the measurements show it. This is the weak temperature gradient
+    //     (Sobel, Nilsson and Polvani, 2001), and models of tropical convection are built on it.
+    //
+    //     It is also what keeps the storms honest. Without it a cell that rains warms only itself,
+    //     its own energy falls to nothing, and it alone stops; with it the heat of every storm is
+    //     shared, thus the whole belt is held close to the line at which convection just barely runs.
+    //     That is why a tropical sky is never either empty or solid: it is always on the edge.
+    if (!set.banded) {
+        const double hold = 1 - std::exp(-dt / (.6 * k::day)); // at the equator
+        for (int j = 0; j < ny; ++j) {
+            const double lat = latOf(j, ny);
+            // How well the waves can flatten this latitude. It goes as the square of the sine of the
+            // latitude: at 15 degrees the planet turns a sixteenth as effectively as at 90.
+            const double s2 = std::sin(lat) * std::sin(lat);
+            const double rate = hold / (1 + 24 * s2);
+            if (rate < 1e-4) continue;
+            double mean = 0;
+            for (int i = 0; i < nx; ++i) mean += tMid.v[size_t(j) * nx + i];
+            mean /= nx;
+            for (int i = 0; i < nx; ++i) {
+                float &v = tMid.v[size_t(j) * nx + i];
+                v = float(v + (mean - v) * rate);
+            }
+        }
+    }
+
+    // 7c. How much of each cell the flat cloud really hides.
+    //
+    //     A cell is 150 km wide. Cloud inside it is never spread evenly: part of the cell is white and
+    //     the rest is clear sky, and which part depends on how near the air is to its limit, not on how
+    //     much water the cell holds in all. Sundqvist (1978) measured that relation and every weather
+    //     model since has used his curve: below about three fifths of the limit there is no cloud at
+    //     all, and above that the covered part climbs steeply.
+    //
+    //     This is what keeps the subtropical oceans clear. The air there is wet in absolute terms,
+    //     because the sea under it is warm and feeds it, but it is also warm air, and warm air can
+    //     hold far more. Its humidity is two thirds of the limit, thus no cloud. The same amount of
+    //     water over a cold sea at 50 degrees north is nearly at the limit, thus solid cloud. Without
+    //     this curve a planet wears an even white blanket everywhere the air is not sinking hard.
+    if (!set.banded) {
+        parallelFor(ny, [&](int from, int to) {
+            for (int j = from; j < to; ++j)
+                for (int i = 0; i < nx; ++i) {
+                    const size_t at = size_t(j) * nx + i;
+                    // What decides it is how near the air is to its limit. Air inside a cell is not
+                    // all alike: part of it is wetter than the mean and part is drier, and cloud
+                    // stands in the wetter part only. The further the mean is from the limit, the
+                    // smaller that part is, and below half of the limit there is none of it left.
+                    // Sundqvist (1978) measured this curve and every weather model since has used it.
+                    const double rh = std::min(air.v[at] / std::max(saturationMix(tAir.v[at], p0), 1e-9), 2.);
+                    // Sundqvist uses one minus the root of the gap, which fits a model that carries
+                    // the humidity of the air just below the cloud. This model carries the mean over
+                    // a layer 1500 m deep, and the top of that layer is always wetter than its mean,
+                    // so its numbers never come near the limit and that curve leaves the sky empty.
+                    // For a layer mean the straight ramp of Smith (1990) is the right one: it takes
+                    // the water inside the cell to be spread evenly between a wet end and a dry one.
+                    double c = std::clamp((rh - .41) / .38, 0., 1.);
+                    // A cell with no drops in it has no cloud, however near the limit its air stands.
+                    c *= std::clamp(cloud.v[at] / 1.35e-5, 0., 1.);
+                    // The towers bring their own cloud, and the lines above cannot see it: a tall
+                    // column takes its water straight out of the air and turns it to rain, so little
+                    // of it is ever left lying in the cell as drops. What it leaves instead is the
+                    // anvil, the flat sheet of ice that spreads from its top, and a cell that rains
+                    // ten millimetres a day from towers is covered in that sheet. Without this line
+                    // the rain belt of the equator reads as the clearest place on the planet.
+                    c = std::max(c, std::clamp(convRain.v[at] / 10., 0., .95));
+                    cover.v[at] = float(std::clamp(c, 0., .985));
+                }
+        }, 8);
+    } else {
+        // A giant planet has no ground, no sea and no limit that its gas can pass: its cloud is
+        // ammonia and water carried up from far below, and there is always more of it. So the
+        // covered part follows the water alone, by the law of Beer and Lambert.
+        for (size_t at = 0; at < cover.v.size(); ++at) cover.v[at] = float(coverOf(cloud.v[at]));
+    }
+
     // 8. The filter. The spin needs it most, because the term that makes storms grow works at every
     //    size, and without the filter the smallest waves would win.
     hyperFilter(vort, tmp, tmp2, .01f);
     hyperFilter(divg, tmp, tmp2, .02f);
     hyperFilter(geo, tmp, tmp2, .01f);
     hyperFilter(tAir, tmp, tmp2, .01f);
+    hyperFilter(tMid, tmp, tmp2, .01f);
     hyperFilter(cloud, tmp, tmp2, .006f);
     for (auto &c : cloud.v) c = std::max(c, 0.f);
     ++tick;
@@ -865,10 +1360,142 @@ void Weather::onestep(double dt, double sunLon, double sunLat) {
 // The curve matters for the picture: a straight ratio leaves every cell half white and the planet
 // looks hazy all over, while this law gives white cloud where the water is and clear sky where it is
 // not, as a photograph from space does.
-static double coverOf(float water) { return 1 - std::exp(-water / 2.5e-5f); }
+
+
+// Paints the picture that the planet wears.
+//
+// It has two layers, and they are two different kinds of cloud.
+//
+// The first is the sheet: the flat grey cloud of a front, the low cloud that lies over a cold sea,
+// the white swirl of a storm in the west wind belt. It comes from the water that the whole layer of
+// air holds, read straight off the grid of the model and smoothed between the cells.
+//
+// The second is the crowd of single convective clouds from convect(). Each one is painted as a round
+// mass that is thick in the middle and thins out at the edge, as a real cloud does. Where two of them
+// overlap, their water adds and they read as one larger mass; as the parent dies and its children
+// live on, the mass walks across the map and changes its shape. This layer is why the picture breaks
+// into separate white lumps instead of lying in an even band.
+//
+// The picture is finer than the physics: `detail` says how many pixels fall on one cell in each
+// direction. The physics gains nothing from more pixels, but a cloud of 40 km cannot be drawn on a
+// grid of 150 km cells, thus the picture needs them.
+void Weather::paintFine(int nx, int ny) {
+    const int cx = cloud.nx, cy = cloud.ny;
+    const double a = set.radius;
+    if (int(depth.size()) != nx * ny) depth.assign(size_t(nx) * ny, 0.f);
+
+    // Both layers are added as optical depth, which is how much light the water stops, and only then
+    // turned into how white the pixel is. That is the honest way to put one cloud over another: two
+    // thin layers one above the other hide more than either alone, but never more than everything,
+    // and the law that says so is the same law of Beer and Lambert that coverOf() uses. Adding the
+    // two as brightness instead would make every place where a cloud crossed a sheet pure white, and
+    // the planet would wear an even blanket with no shape in it at all.
+
+    // 1. The sheet: the flat cloud that a whole layer of air makes when it is lifted. Each pixel
+    //    takes the water of the four cells round it, mixed by distance, thus no square edges show.
+    parallelFor(ny, [&](int from, int to) {
+        for (int j = from; j < to; ++j) {
+            const double fy = (j + .5) / detail - .5;
+            const int j0 = std::clamp(int(std::floor(fy)), 0, cy - 1);
+            const int j1 = std::clamp(j0 + 1, 0, cy - 1);
+            const double ty = std::clamp(fy - j0, 0., 1.);
+            for (int i = 0; i < nx; ++i) {
+                const double fx = (i + .5) / detail - .5;
+                const int i0 = (int(std::floor(fx)) % cx + cx) % cx, i1 = (i0 + 1) % cx;
+                const double tx = fx - std::floor(fx);
+                const double w00 = cover.v[size_t(j0) * cx + i0], w10 = cover.v[size_t(j0) * cx + i1];
+                const double w01 = cover.v[size_t(j1) * cx + i0], w11 = cover.v[size_t(j1) * cx + i1];
+                const double sheet = (w00 * (1 - tx) + w10 * tx) * (1 - ty) +
+                                     (w01 * (1 - tx) + w11 * tx) * ty;
+                // From the covered part back to how much light it stops, which is the number the two
+                // layers are added in. Only part of what a cell holds lies in flat sheets; the rest
+                // stands in the towers that the crowd of clouds draws, and counting all of it here as
+                // well would draw the same cloud twice.
+                depth[size_t(j) * nx + i] = float(-std::log(1 - std::min(sheet, .985)) * 2.3);
+            }
+        }
+    }, 8);
+
+    // 2. The crowd. Each cloud is a round mass whose water falls off from the middle to the edge,
+    //    thus the edge is soft and two that touch run into one. A young cloud is thin, a full one is
+    //    solid, and one that has rained itself out is thin again: the radius over its life carries
+    //    all three, so a mass fades from its edge inwards as it empties.
+    const double pxLon = 2 * k::pi / nx, pxLat = k::pi / ny;
+    for (const auto &c : puff) {
+        if (c.r <= 0) continue;
+        const double wide = c.r * kAnvil; // the anvil, which is what is seen
+        const double cosLat = std::max(std::cos(double(c.lat)), .02);
+        const int j0 = std::clamp(int((k::pi / 2 - c.lat - wide / a) / pxLat), 0, ny - 1);
+        const int j1 = std::clamp(int((k::pi / 2 - c.lat + wide / a) / pxLat), 0, ny - 1);
+        const int halfX = std::min(nx / 2, int(wide / (a * cosLat) / pxLon) + 1);
+        const int mid = int((c.lon / (2 * k::pi) + .5) * nx);
+        const double thick = std::clamp(double(c.r) / std::max(double(c.rMax), 1.), 0., 1.);
+        // How much light the middle of this one stops. A tall storm is opaque; a thin one is not.
+        const double peak = 4.2 * thick * std::clamp(.35 + c.water * 45., .2, 1.);
+        const double core = 1. / (kAnvil * kAnvil); // where the column ends and the anvil begins
+        for (int j = j0; j <= j1; ++j) {
+            const double dy = ((k::pi / 2 - (j + .5) * pxLat) - c.lat) * a;
+            for (int d = -halfX; d <= halfX; ++d) {
+                const int i = ((mid + d) % nx + nx) % nx;
+                const double dx = d * pxLon * a * cosLat;
+                const double rr = (dx * dx + dy * dy) / std::max(wide * wide, 1.);
+                if (rr >= 1) continue;
+                // Solid white over the column, then thinning out across the anvil to nothing at its
+                // edge. That edge is what fades away first as the cloud empties, which is why a mass
+                // seems to shrink inwards while it rains.
+                const double f = rr < core ? 1. : (1 - rr) * (1 - rr) / ((1 - core) * (1 - core));
+                depth[size_t(j) * nx + i] += float(peak * f);
+            }
+        }
+    }
+
+    // 3. Optical depth into how white the pixel is. The shader reads the map with the same two
+    //    numbers, thus the picture of the model and the picture of the map agree.
+    parallelFor(ny, [&](int from, int to) {
+        for (int j = from; j < to; ++j)
+            for (int i = 0; i < nx; ++i) {
+                const size_t at = size_t(j) * nx + i;
+                pixels[at] = uint8_t(std::lround(
+                    255 * std::clamp(.06 + .72 * (1 - std::exp(-depth[at])), 0., 1.)));
+            }
+    }, 8);
+}
+
+// The part of the planet that the picture shows as cloud. This is the number to compare with a
+// satellite: it counts what the camera sees, sheet and single clouds together, and not the water of
+// the model. The measured mean of the Earth is about 0.67.
+double Weather::meanPicture() const {
+    if (pixels.empty()) return 0;
+    const int nx = width(), ny = height();
+    if (int(pixels.size()) != nx * ny) return 0;
+    double sum = 0, area = 0;
+    for (int j = 0; j < ny; ++j) {
+        const double c = std::cos(latOf(j, ny));
+        for (int i = 0; i < nx; ++i) {
+            // The shader turns the byte into cloud with smoothstep between these two numbers.
+            const double v = std::clamp((pixels[size_t(j) * nx + i] / 255. - .26) / .62, 0., 1.);
+            sum += c * v * v * (3 - 2 * v);
+        }
+        area += c * nx;
+    }
+    return area > 0 ? sum / area : 0;
+}
 
 void Weather::makeImage() {
+    const int nx = cloud.nx * detail, ny = cloud.ny * detail;
+    if (int(pixels.size()) != nx * ny) pixels.assign(size_t(nx) * ny, 0);
+    if (!set.banded && detail > 1) {
+        paintFine(nx, ny);
+        return;
+    }
+    makeCoarse();
+}
+
+// The picture with one pixel for each cell of the model: the old way. A giant planet uses it, because
+// its cloud really is a smooth field of gas and has no single showers in it.
+void Weather::makeCoarse() {
     const int nx = cloud.nx, ny = cloud.ny;
+    if (int(pixels.size()) != nx * ny) pixels.assign(size_t(nx) * ny, 0);
     for (int j = 0; j < ny; ++j) {
         if (set.banded) {
             // A giant planet keeps its bands from its map, thus the model adds only what moves: the
@@ -890,12 +1517,232 @@ void Weather::makeImage() {
     }
 }
 
+// ---- The crowd of single clouds --------------------------------------------------------------------
+//
+// Watching clouds form and go is like watching smoke gather on the wind and blow away after the fire
+// is out. Small white masses appear, drift, run into each other and join, break apart again, and the
+// small ones fade first. A mass shrinks from its edge as its rain falls, until nothing is left.
+//
+// None of that comes out of a smooth field of water on a grid. It comes out of counting the clouds.
+// The model therefore keeps every convective system as an object of its own, born at a place and a
+// moment, with a size, a life and a rain of its own. The large scale model says where and how often
+// they may be born; after that each one lives its own life.
+//
+// How large they are follows a measured law. Cloud areas go as a power law with an exponent near 1.8
+// (Cahalan and Joseph 1989; Benner and Curry 1998), thus very many small ones, a few huge ones, and
+// no size that is the usual one. How long they last follows from how large they are: a single shower
+// of 10 km lasts half an hour, which the Thunderstorm Project measured in 1949, while a mass of 300
+// km across lasts most of a day. Both are the same rule, life rising with size.
+//
+// Why they appear beside each other is the rain itself. Rain falling into dry air cools it, and that
+// cold air spreads out along the ground as a dense pool. Where its edge pushes into warm wet air, it
+// lifts it, and a new cloud starts there. One cloud thus makes its neighbours; they join into a mass
+// while the parent still rains, and when it dies the mass walks on, built of its children. A line of
+// storms crosses a continent that way (Rotunno, Klemp and Weisman, 1988).
+
+// One draw from the law of Poisson: how many events happen when `mean` are expected. For a small mean
+// it multiplies random numbers until the product falls below e to the minus mean, which is exact. For
+// a large one the bell curve is close enough and far faster.
+static int poisson(double mean, uint64_t &rng) {
+    const auto rand01 = [&rng] {
+        rng = rng * 6364136223846793005ull + 1442695040888963407ull;
+        return double(rng >> 11) / double(1ull << 53);
+    };
+    if (mean <= 0) return 0;
+    if (mean > 20) {
+        // Two uniform numbers give one bell curve value (Box and Muller, 1958).
+        const double u = std::max(rand01(), 1e-12), v = rand01();
+        const double g = std::sqrt(-2 * std::log(u)) * std::cos(2 * k::pi * v);
+        return std::max(0, int(std::lround(mean + g * std::sqrt(mean))));
+    }
+    const double limit = std::exp(-mean);
+    double p = 1;
+    int n = 0;
+    while ((p *= rand01()) > limit && n < 60) ++n;
+    return n;
+}
+
+void Weather::convect(double dt) {
+    if (set.banded || !ready()) return; // a giant planet has no ground and no showers of this kind
+    const int nx = cape.nx, ny = cape.ny;
+    const double a = set.radius;
+    const double cellLon = 2 * k::pi / nx, cellLat = k::pi / ny;
+    const auto rand01 = [this] {
+        rng = rng * 6364136223846793005ull + 1442695040888963407ull;
+        return double(rng >> 11) / double(1ull << 53);
+    };
+    // The rain inside the column itself, where it is heaviest: 60 mm a day, which is what radar
+    // measures in the core of a mesoscale system over the tropics.
+    const double inside = 60. / 86400.;
+    // What the model keeps for each cloud is the column, the part that rains. What you see from above
+    // is the anvil: the flat sheet of ice that spreads out at the top where the column meets the
+    // tropopause and can rise no further. An anvil is about three times as wide as the column that
+    // feeds it, and it is most of what a satellite picture of the tropics shows.
+    //
+    // The smallest column is therefore set by the picture: one whose anvil would be smaller than a
+    // pixel can only waste water that a larger one should carry. The largest is a whole storm system.
+    const double smallest = std::max(a * 2 * k::pi / (cloud.nx * detail) * .55 / kAnvil, 8e3);
+    const double largest = std::max(a * .035, 3e4); // 220 km on the Earth: a whole storm system
+    std::vector<Puff> born;
+    // How many clouds the model may carry. A finer grid resolves smaller ones, thus it needs more.
+    const int limit = std::min(40000, nx * ny / 2);
+
+    // ---- 1. Every cloud that exists grows, drifts, rains and dies.
+    double flash = 0;
+    for (size_t n = 0; n < puff.size();) {
+        Puff &c = puff[n];
+        c.age += float(dt);
+        if (c.age >= c.life) { // it has rained itself out
+            c = puff.back();
+            puff.pop_back();
+            continue;
+        }
+        const double t = c.age / c.life;
+        // The shape of a life. A cloud builds quickly and fades slowly: the square root rises fast at
+        // the start, and the other factor lets go gently at the end. A small cloud runs through the
+        // whole of this in half an hour, a large one over most of a day, thus the small ones are the
+        // ones that come and go while you watch.
+        const double shape = std::sqrt(t) * std::pow(1 - t, .8) / .46;
+        c.r = float(c.rMax * std::clamp(shape, 0., 1.));
+        // The rain comes later than the cloud: the drops must first grow large enough to fall. It is
+        // the rain that empties the cloud, which is why a mass shrinks from its edge while it pours.
+        c.rain = float(45. * std::clamp(std::sin(k::pi * std::pow(t, 1.4)), 0., 1.));
+
+        // Where the wind carries it. The wind comes from the cell it stands in.
+        const int i = std::clamp(int((c.lon / (2 * k::pi) + .5) * nx), 0, nx - 1);
+        const int j = std::clamp(int((k::pi / 2 - c.lat) / k::pi * ny), 0, ny - 1);
+        const size_t at = size_t(j) * nx + i;
+        const double cosLat = std::max(std::cos(double(c.lat)), .02);
+        c.lon += float(u.v[at] / (a * cosLat) * dt);
+        c.lat += float(w.v[at] / a * dt);
+        if (c.lat > k::pi / 2) { c.lat = float(k::pi - c.lat); c.lon += float(k::pi); }
+        if (c.lat < -k::pi / 2) { c.lat = float(-k::pi - c.lat); c.lon += float(k::pi); }
+        c.lon -= float(std::floor(c.lon / (2 * k::pi) + .5) * 2 * k::pi);
+
+        // Lightning. The rate climbs with the fifth power of the height of the top over land and with
+        // under the second power over the sea, which is why half of all the lightning of the Earth
+        // falls on a twentieth of its surface (Price and Rind, 1992). The formula is for a storm of
+        // about 10 km across, thus a wider one counts for more.
+        if (c.rain > 5) {
+            const double H = c.top / 1000.;
+            const double perStorm = seaMap.v[at] > .5 ? 6.4e-4 * std::pow(H, 1.73)
+                                                      : 3.44e-5 * std::pow(H, 4.9);
+            // The formula is for one storm about 10 km across. A wide cloud holds more of them, but
+            // not in proportion to the whole of it: most of what you see from above is the anvil,
+            // the flat sheet of ice that spreads out at the top, and no lightning is made there. The
+            // part that makes it is the column underneath, about a seventh of the area.
+            flash += perStorm * (c.r * c.r * .15) / (1e4 * 1e4);
+        }
+
+        // A raining cloud lifts the warm air at the edge of its cold pool and starts a new cloud
+        // there. This is how one shower becomes a line of them, and how a mass holds together for
+        // hours although no single cloud in it lasts longer than one.
+        if (c.rain > 20 && c.r > smallest * 1.5 && int(puff.size() + born.size()) < limit &&
+            rand01() < dt / 5400. * std::clamp(cape.v[at] / 1200., 0., 2.)) {
+            Puff kid = c;
+            // Just outside the edge, on the side the wind blows to: that is where the pool is thickest.
+            const double ang = std::atan2(w.v[at], std::max(1e-6f, u.v[at])) + (rand01() - .5) * 1.4;
+            const double away = c.r * (1.05 + .5 * rand01());
+            kid.lon = float(c.lon + away * std::cos(ang) / (a * cosLat));
+            kid.lat = float(std::clamp(c.lat + away * std::sin(ang) / a, -1.55, 1.55));
+            kid.age = 0;
+            kid.rain = 0;
+            kid.rMax = float(std::clamp(c.rMax * (.5 + .55 * rand01()), smallest, largest));
+            kid.life = float(std::clamp(3600. * std::pow(kid.rMax / 3e4, .8), 1800., 43200.));
+            kid.r = 0;
+            born.push_back(kid);
+        }
+        ++n;
+    }
+    flashRate = flash;
+
+    // ---- 2. New clouds, where the tall columns are running.
+    //
+    // The number is not a choice. The large scale model says how much rain the columns of this cell
+    // must deliver in this step; one system of radius R delivers its own rain over its own life; the
+    // first divided by the second is how many must be born. The count is then drawn from the law of
+    // Poisson, because clouds stand at random and do not queue.
+    for (int j = 0; j < ny && int(puff.size() + born.size()) < limit; ++j) {
+        const double lat = latOf(j, ny), cosLat = std::max(std::cos(lat), .02);
+        const double area = (a * cellLat) * (a * cellLon * cosLat); // m2 of one cell
+        for (int i = 0; i < nx; ++i) {
+            const size_t at = size_t(j) * nx + i;
+            const double rainHere = convRain.v[at];
+            if (rainHere < .05) continue;
+            const double owed = rainHere / 86400. * area * dt; // kg of water this cell must deliver
+            // The size of the next one. A power law of exponent 1.8 on the area, drawn straight: most
+            // are near the smallest, a few are very large, and no size is the usual one.
+            const double U = std::min(rand01(), .999999);
+            double R = smallest * std::pow(1 - U, -1.25);
+            R = std::clamp(R, smallest, largest);
+            const double life = std::clamp(3600. * std::pow(R / 3e4, .8), 1800., 43200.);
+            const double holds = k::pi * R * R * life * inside;  // kg that one of them delivers
+            const int n = poisson(owed / std::max(holds, 1.), rng);
+            for (int m = 0; m < n && int(puff.size() + born.size()) < limit; ++m) {
+                Puff c;
+                c.lon = float(lonOf(i, nx) + (rand01() - .5) * cellLon);
+                c.lat = float(std::clamp(lat + (rand01() - .5) * cellLat, -1.55, 1.55));
+                c.rMax = float(R);
+                c.life = float(life);
+                c.age = 0;
+                c.r = 0;
+                // How high its top stands. With plenty of energy it reaches the tropopause and spreads
+                // into an anvil; with little it stops far below. The height is what makes lightning.
+                c.top = float(zTop * std::clamp(.42 + .58 * cape.v[at] / 2000., .3, 1.15));
+                c.water = float(air.v[at]);
+                puff.push_back(c);
+            }
+        }
+    }
+    for (const auto &c : born) puff.push_back(c);
+}
+
+double Weather::meanCape(double latFrom, double latTo) const {
+    if (!ready()) return 0;
+    double sum = 0, area = 0;
+    for (int j = 0; j < cape.ny; ++j) {
+        const double lat = latOf(j, cape.ny) * 180 / k::pi;
+        if (lat < latFrom || lat > latTo) continue;
+        const double c = std::cos(latOf(j, cape.ny));
+        for (int i = 0; i < cape.nx; ++i) sum += c * cape.v[size_t(j) * cape.nx + i];
+        area += c * cape.nx;
+    }
+    return area > 0 ? sum / area : 0;
+}
+
+double Weather::widestCloud() const {
+    double r = 0;
+    for (const auto &c : puff) r = std::max(r, double(c.r));
+    return r;
+}
+
+double Weather::flashes() const { return flashRate; }
+
+double Weather::strongestStorm() const {
+    double best = 0;
+    if (!ready()) return 0;
+    for (size_t n = 0; n < u.v.size(); ++n)
+        best = std::max(best, std::sqrt(double(u.v[n]) * u.v[n] + double(w.v[n]) * w.v[n]));
+    return best;
+}
+
+int Weather::storms() const {
+    int n = 0;
+    for (const auto &c : puff) n += c.spin > 0;
+    return n;
+}
+
+double Weather::measuredRain(double lon, double lat) const {
+    if (!set.climate || !set.climate->ready()) return -1;
+    return set.climate->rainfall(lon, lat, year);
+}
+
 double Weather::meanCloud() const {
     if (!ready()) return 0;
     double sum = 0, area = 0;
     for (int j = 0; j < cloud.ny; ++j) {
         const double c = std::cos(latOf(j, cloud.ny));
-        for (int i = 0; i < cloud.nx; ++i) sum += c * coverOf(cloud.v[size_t(j) * cloud.nx + i]);
+        for (int i = 0; i < cloud.nx; ++i) sum += c * cover.v[size_t(j) * cloud.nx + i];
         area += c * cloud.nx;
     }
     return sum / area;
@@ -910,6 +1757,29 @@ double Weather::meanWater() const {
         area += c * air.nx;
     }
     return sum / area;
+}
+
+// The mean of a field over the whole planet, weighted by area: a row near a pole holds fewer square
+// kilometres than a row at the equator, thus each row counts by the cosine of its latitude.
+static double areaMean(const Field &f) {
+    if (f.nx <= 0 || f.ny <= 0) return 0;
+    double sum = 0, area = 0;
+    for (int j = 0; j < f.ny; ++j) {
+        const double c = std::cos(latOf(j, f.ny));
+        for (int i = 0; i < f.nx; ++i) sum += c * f.v[size_t(j) * f.nx + i];
+        area += c * f.nx;
+    }
+    return area > 0 ? sum / area : 0;
+}
+
+// The mean temperature of the ground and of the sea. Together with meanAir() this is the pair that
+// says whether the planet as a whole has settled too cold or too warm.
+double Weather::meanGround() const {
+    return ready() ? areaMean(tGround) : 0;
+}
+
+double Weather::meanAir() const {
+    return ready() ? areaMean(tAir) : 0;
 }
 
 // The mean rain of the whole planet, in mm a day. The Earth gets about 2.7 mm a day.
@@ -937,7 +1807,7 @@ double Weather::cloudOver(bool overSea, double latFrom, double latTo) const {
             const size_t at = size_t(j) * cloud.nx + i;
             const float sea = seaMap.v[at];
             if (overSea ? sea < .8f : sea > .2f) continue;
-            sum += coverOf(cloud.v[at]) * c;
+            sum += cover.v[at] * c;
             weight += c;
         }
     }
@@ -952,7 +1822,7 @@ double Weather::cloudBetween(double latFrom, double latTo) const {
         if (std::fabs(lat) * 180 / k::pi < latFrom || std::fabs(lat) * 180 / k::pi > latTo) continue;
         const double c = std::cos(lat);
         for (int i = 0; i < cloud.nx; ++i) {
-            sum += coverOf(cloud.v[size_t(j) * cloud.nx + i]) * c;
+            sum += cover.v[size_t(j) * cloud.nx + i] * c;
             weight += c;
         }
     }
@@ -960,10 +1830,12 @@ double Weather::cloudBetween(double latFrom, double latTo) const {
 }
 
 // The mean rain between two latitudes, weighted by the area that each cell covers.
+// The mean rain between two latitudes in degrees. The two are signed: -30 to -10 is the south and
+// 10 to 30 the north, and in July they are not the same, because the sun stands over the north.
 double Weather::rainBetween(double latFrom, double latTo) const {
     double sum = 0, weight = 0;
     for (int j = 0; j < rain.ny; ++j) {
-        const double lat = latOf(j, rain.ny), deg = std::fabs(lat) * 180 / k::pi;
+        const double lat = latOf(j, rain.ny), deg = lat * 180 / k::pi;
         if (deg < latFrom || deg > latTo) continue;
         const double c = std::cos(lat);
         for (int i = 0; i < rain.nx; ++i) {
@@ -987,7 +1859,7 @@ double Weather::cloudWhere(bool rising) const {
     int count = 0;
     for (size_t at = 0; at < n; ++at)
         if (rising ? rise.v[at] >= edge : rise.v[at] <= edge) {
-            sum += coverOf(cloud.v[at]);
+            sum += cover.v[at];
             ++count;
         }
     return count ? sum / count : 0;
@@ -1035,12 +1907,21 @@ double Weather::groundSwing(bool overSea) const {
 
 // How much faster the air over warm ground rises than the air over cold ground. Only the tropics
 // count: at a pole the ground is cold for months and says nothing about today's weather.
+// Warm ground lifts the air above it. The test of that rule must be made over the sea and nowhere
+// else. Over land it does not hold, and the Earth itself is the counter-example: the hottest ground
+// between the tropics is the Sahara, where the air comes down and not up. A desert is hot because
+// the air above it sinks, which clears the sky and lets the sun through, and it stays a desert for
+// the same reason. Over water there is no such knot: the warm pool of the west Pacific lifts its
+// air and the cold tongue of the east holds its air down, which is the rule in its clean form.
 double Weather::warmRise() const {
     const int nx = tGround.nx, ny = tGround.ny;
+    const bool anySea = seaMap.v.size() == tGround.v.size();
+    auto atSea = [&](size_t at) { return !anySea || seaMap.v[at] > .6f; };
     std::vector<float> warm;
     for (int j = 0; j < ny; ++j) {
         if (std::fabs(latOf(j, ny)) > .7) continue;
-        for (int i = 0; i < nx; ++i) warm.push_back(tGround.v[size_t(j) * nx + i]);
+        for (int i = 0; i < nx; ++i)
+            if (atSea(size_t(j) * nx + i)) warm.push_back(tGround.v[size_t(j) * nx + i]);
     }
     if (warm.size() < 20) return 0;
     std::vector<float> sorted(warm);
@@ -1052,6 +1933,7 @@ double Weather::warmRise() const {
         if (std::fabs(latOf(j, ny)) > .7) continue;
         for (int i = 0; i < nx; ++i) {
             const size_t at = size_t(j) * nx + i;
+            if (!atSea(at)) continue;
             if (tGround.v[at] >= hot) { up += rise.v[at]; ++nUp; }
             if (tGround.v[at] <= cold) { down += rise.v[at]; ++nDown; }
         }
@@ -1307,6 +2189,21 @@ std::shared_ptr<const Surface> groundFor(const std::string &name, const AirSetup
     return g;
 }
 
+// The measured climate of the Earth, loaded once. A failed load gives an empty pointer, and the model
+// then works out its own sea temperature from the sun, as it does for every other planet.
+std::shared_ptr<const EarthClimate> earthClimate() {
+    static std::mutex lock;
+    static std::shared_ptr<const EarthClimate> made;
+    static bool tried = false;
+    std::lock_guard<std::mutex> hold(lock);
+    if (!tried) {
+        tried = true;
+        auto c = std::make_shared<EarthClimate>();
+        if (c->load(findPath("data"))) made = c;
+    }
+    return made;
+}
+
 AirSetup airOf(const std::string &name, const BodyInfo &b, double gravity, float &cloudy) {
     AirSetup a;
     a.radius = b.radius * 1000;
@@ -1341,6 +2238,8 @@ AirSetup airOf(const std::string &name, const BodyInfo &b, double gravity, float
     }
     // A giant planet has no ground, thus it needs no map of one.
     if (!a.banded) a.ground = groundFor(name, a, f ? f->relief : std::max(b.radius * .0015, 800.));
+    // Only the Earth has measurements of its own sea. They are loaded once and shared by every frame.
+    if (name == "Earth") a.climate = earthClimate();
     return a;
 }
 

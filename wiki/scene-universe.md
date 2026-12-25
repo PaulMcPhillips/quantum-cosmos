@@ -2,7 +2,7 @@ title: Scene: Solar system
 section: Scenes
 order: 12
 summary: The real planets, moons, comets and stars, with start data from NASA JPL and an N-body calculation.
-see: maths-ephemeris, maths-gravity, maths-heliosphere, maths-plates, data-sources
+see: maths-ephemeris, maths-gravity, maths-heliosphere, maths-plates, maths-weather, quality, data-sources
 tags: universe, solar system, planets, jpl, milky way, comets, tectonics
 
 **Size: 10⁶ m (a planet) to 10²¹ m (the Milky Way). The largest scene of the chain.**

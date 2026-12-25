@@ -537,12 +537,32 @@ void main() {
             vec2 uc = uvOf(pc / top), c0 = mapStep(p, ea * max(foot, .0011)),
                  c1 = mapStep(p, no * max(foot, .0011));
             float c = cloudAt(uc), d = smoothstep(3., .5, foot * 8192. / (2. * PI));
-            if (d > 0.) c *= 1. + (fbm(pc * 1500., 4) - .47) * 1.1 * d; // small detail near the ground
-            // The map of the weather model holds 256 x 128 cells. One cell is therefore larger than a
-            // real cloud, and the picture alone would look painted. This noise cuts the smooth field
-            // into single clouds. It belongs to the body and turns with it, as a cloud does.
-            if (uSim == 1) c *= 1. + (fbm(p * 46. + uSeed, 4) - .47) * 1.4 * uSimMix;
-            cloud = smoothstep(.06, .78, c) * uCloudy;
+            if (d > 0. && uSim == 0) c *= 1. + (fbm(pc * 1500., 4) - .47) * 1.1 * d;
+            // Thin cloud must stay see-through. The model paints a shade of grey for the depth of
+            // the water in each cell, and most of the sea has a little of it: if the picture turns
+            // that into half-solid white, the ocean reads as one blanket and the eye can no longer
+            // find the masses. Nothing below a quarter shows at all, and only the deep parts go
+            // fully white. These two numbers are also in Weather::meanPicture, which measures
+            // exactly what this line draws; change the two together.
+            cloud = smoothstep(.26, .88, c) * uCloudy;
+            // What the weather model sends is the part of each cell that cloud hides, and one cell is
+            // 150 km wide: far larger than a cloud. Painting that part as an even grey would wrap the
+            // planet in a smooth blanket, because a cell that is seven tenths cloud would be seven
+            // tenths white everywhere instead of white over seven tenths of itself.
+            //
+            // So the part is read as a chance instead. A noise field stands for where the air of the
+            // cell happens to be wettest, and the cell is drawn as cloud wherever that noise falls
+            // below the part. Seven tenths then means seven tenths of the area white and the rest
+            // open, which is what a satellite sees, and the mean over the cell is unchanged. Weather
+            // models draw their sunlight through their clouds the same way (Raisanen and others,
+            // 2004). The noise belongs to the body and turns with it, as a cloud does.
+            if (uSim == 1 && uSimMix > 0.) {
+                float n = fbm(p * 34. + uSeed, 5);
+                if (d > 0.) n = mix(n, fbm(pc * 900., 4), .5 * d); // finer grain from close up
+                n = clamp(.5 + (n - .5) * 2.3, 0., 1.);            // spread it over the whole range
+                float cut = smoothstep(n - .17, n + .17, cloud / max(uCloudy, 1e-3));
+                cloud = mix(cloud, cut * uCloudy, uSimMix);
+            }
             // The brightness of a cloud is a measure of its height. The slope then gives light and shadow.
             vec2 slope = vec2(cloudAt(uc + c0) - cloudAt(uc - c0), cloudAt(uc + c1) - cloudAt(uc - c1));
             vec3 nc = normalize(n - (ea * slope.x + no * slope.y) * 1.3);

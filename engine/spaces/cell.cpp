@@ -723,6 +723,14 @@ void CellSpace::describe(Properties &p) {
     p.toggle("radiation", "Radiation", engine.ov.radiation);
     p.number("damage", "Breaks of the DNA", live.damage, {.unit = "per minute", .least = 0, .most = 5});
     p.group("Picture");
+    // One button for the two views people actually want: the whole cell, or the same cell cut in
+    // half so you can see what is inside it. The slider under it still gives every value between,
+    // and a third turn of the knife takes away more than half. The cut itself slides open and shut
+    // over about half a second, thus nothing jumps and you can follow a part as it is uncovered.
+    p.action(
+        "cutaway", cut > .5 ? "Cut the cell open" : "Close the cell",
+        [this] { cut = cut > .5 ? 0. : 1.; },
+        "Switches between the whole cell and a half cell with its inside open");
     p.number("cut", "Closed (1) or open (0)", cut, {.least = -.95, .most = 1, .format = "%.2f"});
     p.number("build", "Parts at their place", build, {.least = 0, .most = 1, .format = "%.2f"});
     p.toggle("membrane", "Membrane", membrane);

@@ -10,6 +10,12 @@ namespace qc {
 // planet then already moves when a person first sees it.
 static constexpr float kWake = 70, kNear = 170, kFull = 340;
 static constexpr float kStarNear = 90, kStarFull = 260;
+
+// Weather seconds for each second of real time, when the simulation itself is slower than this.
+static constexpr double kLive = 900;
+
+// Seconds the controls of the weather must stand still before the models are built again.
+static constexpr double kSettle = .4;
 static constexpr double kKeep = 6;  // seconds that a model stays after the body leaves the screen
 static constexpr double kPace = .05; // the model runs at most this often, in seconds of real time
 
@@ -74,13 +80,15 @@ WeatherMaps::Slot *WeatherMaps::find(const std::string &name, const AirSetup &ai
     slots.push_back(std::make_unique<Slot>());
     Slot *s = slots.back().get();
     s->name = name;
-    s->model.reset(air, 256, 128);
+    s->model.setDetail(detail);
+    s->model.reset(air, grid, grid / 2);
     s->tex = makeMap(s->model.width(), s->model.height(), GL_R8);
     return s;
 }
 
 void WeatherMaps::apply(PlanetLook &p, const std::string &name, const AirSetup &air, float cloudy,
-                        float pixels, double seconds, double wall, double sunLon, double sunLat) {
+                        float pixels, double seconds, double wall, double sunLon, double sunLat,
+                        double year) {
     if (cloudy <= 0) return;
     if (pixels < kWake) { // too far away: give the place to a body that is near
         for (size_t i = 0; i < slots.size(); ++i)
@@ -91,14 +99,43 @@ void WeatherMaps::apply(PlanetLook &p, const std::string &name, const AirSetup &
             }
         return;
     }
-    Slot *s = find(name, air, wall);
+    // The handles the user holds. A change throws the models away, because the size of the air, the
+    // speed of its jet and the number of its bands are all worked out once, at the start, and so are
+    // the nine days of weather that run before the first picture.
+    //
+    // Rebuilding costs about half a second, thus it must not happen while a slider is being dragged:
+    // the model waits until the handles have stood still for a moment, and only then builds again.
+    if (!(tweak == was)) {
+        was = tweak;
+        settle = wall + kSettle;
+    } else if (settle > 0 && wall >= settle) {
+        settle = 0;
+        clear();
+    }
+    AirSetup set = air;
+    set.meanT = std::clamp(set.meanT + tweak.warmth, 60., 900.);
+    set.poleDrop = std::clamp(set.poleDrop * tweak.poleDrop, 0., 300.);
+    set.water = std::clamp(set.water * tweak.water, 0., 1.);
+    set.airDensity = std::clamp(set.airDensity * tweak.thickness, .02, 60.);
+    set.spin *= tweak.spin;
+
+    Slot *s = find(name, set, wall);
     if (!s) return;
     s->seen = wall;
+    // The weather keeps its own clock.
+    //
+    // A person who stops the simulation, or who watches it at an hour to the second, still wants to
+    // see the cloud form and drift: it is what makes the planet feel alive. So the air is given at
+    // least kLive seconds of its own for each second of real time. Fifteen minutes to the second is
+    // slow enough that nothing jumps and fast enough that a mass grows and fades while you watch.
+    // When the simulation itself runs faster than that, its own clock wins and the air keeps up.
+    const double real = std::clamp(wall - s->wallWas, 0., .25);
+    s->wallWas = wall;
+    s->pending += std::max(seconds, real * kLive) * std::clamp(tweak.pace, 0., 400.);
     // The model runs at most twenty times in each second. More steps would cost time and change
     // nothing that a person can see, because the cloud moves slowly.
-    s->pending += seconds;
     if (wall - s->step >= kPace) {
-        s->model.step(s->pending, sunLon, sunLat, 2);
+        s->model.step(s->pending, sunLon, sunLat, 2, year);
         s->pending = 0;
         s->step = wall;
         glTextureSubImage2D(s->tex, 0, 0, 0, s->model.width(), s->model.height(), GL_RED,
@@ -110,8 +147,8 @@ void WeatherMaps::apply(PlanetLook &p, const std::string &name, const AirSetup &
     s->mix += std::clamp(want - s->mix, -.03f, .03f); // at most three parts in a hundred in each frame
     p.cloudSim = s->tex;
     p.cloudMix = s->mix;
-    p.simBands = air.banded;
-    if (!air.banded) p.clouds = std::max(p.clouds, cloudy * s->mix);
+    p.simBands = set.banded;
+    if (!set.banded) p.clouds = std::max(p.clouds, cloudy * s->mix);
 }
 
 // ---- The star ------------------------------------------------------------------------------

@@ -101,6 +101,66 @@ struct Surface {
     static Surface invent(double seaPart, double relief, uint64_t seed, int nx, int ny);
 };
 
+// ---- The measured climate of the Earth -------------------------------------------------------------
+//
+// Two sets of measurements, one file. Neither is a model: both are what instruments recorded.
+//
+//   sea surface temperature  NOAA Optimum Interpolation v2, the mean of each month over 1981 to 2010,
+//                            one degree of latitude and longitude. Ships, buoys and satellites.
+//   rainfall                 NASA Global Precipitation Climatology Project, the same thirty years,
+//                            2.5 degrees. Rain gauges and satellites together.
+//
+// The sea surface temperature is what the model uses: it is the lower edge of the whole atmosphere,
+// and it is the reason the rain belt of the Earth sits north of the equator, the reason the west of
+// South America is a desert, and the reason a hurricane can only grow where the water is above about
+// 26 degrees. The rainfall is the measurement that the model is tested against, nothing more: the
+// model must find the same belts of rain by itself.
+//
+// tools/fetch-climate.ps1 downloads both files again and builds data/earth_climate.bin.
+class EarthClimate {
+public:
+    bool load(const std::string &folder);
+    bool ready() const { return !sst.empty(); }
+
+    // Sea surface temperature in kelvin at this place and time of year, or 0 over land. `part` runs
+    // from 0 at the start of January to 1 at the end of December; the two months on each side of that
+    // date are mixed, thus the sea warms and cools smoothly.
+    double seaTemp(double lon, double lat, double part) const;
+
+    // Measured rain in mm a day, for the tests.
+    double rainfall(double lon, double lat, double part) const;
+
+    static constexpr int months = 12;
+
+private:
+    double sample(const std::vector<int16_t> &v, int nx, int ny, double lon, double lat, double part,
+                  double scale) const;
+    std::vector<int16_t> sst, rain; // hundredths of a degree, hundredths of a mm a day
+    int sstNx = 0, sstNy = 0, rainNx = 0, rainNy = 0;
+};
+
+// ---- One convective cloud --------------------------------------------------------------------------
+//
+// A cumulus cloud is not a patch of a smooth field. It is one column of air that rises, carries water
+// up, makes drops, rains, and dies. A field of them is a crowd of such columns, each born at its own
+// moment and each of its own size. That is why the sky looks the way it does: lumps of white that
+// drift, meet, join and fade, and not an even grey sheet.
+//
+// The model keeps each of them. Craig and Cohen (2006) measured what such a crowd does: the columns
+// stand at random places, their number in an area follows the law of Poisson, and the strength of one
+// column follows an exponential law, thus most are small and a few are very large. Plant and Craig
+// (2008) built a weather model on exactly that, and this is the same idea.
+struct Puff {
+    float lon = 0, lat = 0; // where its middle is now, radians
+    float r = 0;            // radius, metres. It grows while it is fed and shrinks while it rains
+    float rMax = 0;         // the largest radius it will reach
+    float water = 0;        // water it holds, kg over each square metre of ground
+    float age = 0, life = 1; // seconds
+    float top = 0;          // how high its top stands, metres. Tall clouds make lightning
+    float rain = 0;         // what it is dropping now, mm a day
+    float spin = 0;         // 0 for a shower; above 0 for a cloud that turns inside a storm
+};
+
 // ---- Weather on a planet -------------------------------------------------------------------------
 
 // What the air of one planet is like. The model needs only these numbers, thus the same code serves the
@@ -120,6 +180,9 @@ struct AirSetup {
     // The ground. An empty pointer means a world that is the same everywhere, which is what a giant
     // planet is: it has no ground at all. The pointer is shared, because one map serves every frame.
     std::shared_ptr<const Surface> ground;
+    // The measured sea of the Earth. Only the Earth has it; every other world makes its own sea
+    // temperature from the sun and from how fast the water gives its heat back.
+    std::shared_ptr<const EarthClimate> climate;
 };
 
 // The air of one planet. Call reset once, then step for each frame.
@@ -130,15 +193,21 @@ public:
     void reset(const AirSetup &s, int nx = 256, int ny = 128);
 
     // Moves the air forward by `seconds` of planet time. The star stands above the point
-    // (sunLon, sunLat), in radians, in the axes of the planet. The call takes several short steps of its
-    // own and never more than `maxSteps`, thus a very fast clock does not stop the picture.
-    void step(double seconds, double sunLon, double sunLat, int maxSteps = 6);
+    // (sunLon, sunLat), in radians, in the axes of the planet. `year` is the time of year, 0 at the
+    // start of January and 1 at the end of December; it chooses the month of the measured sea. The
+    // call takes several short steps of its own and never more than `maxSteps`, thus a very fast
+    // clock does not stop the picture.
+    void step(double seconds, double sunLon, double sunLat, int maxSteps = 6, double year = 0);
+
+    // How fine the picture is, as a multiple of the grid of the physics. 1 is one pixel for each cell
+    // of the model; 4 gives sixteen times as many pixels and shows single showers. Call before reset.
+    void setDetail(int times) { detail = std::clamp(times, 1, 8); }
 
     bool ready() const { return air.nx > 0; }
 
-    int width() const { return cloud.nx; }
+    int width() const { return cloud.nx * detail; }
 
-    int height() const { return cloud.ny; }
+    int height() const { return cloud.ny * detail; }
 
     // One byte for each cell: the cloud that the camera sees, 0 = clear sky.
     const std::vector<uint8_t> &image() const { return pixels; }
@@ -146,8 +215,11 @@ public:
     // Numbers for the tests and for the menu.
     int jets() const { return cells * 2; } // bands of wind, both halves of the planet together
 
-    double meanCloud() const; // part of the planet under cloud, 0 to 1
-    double meanWater() const; // mean water vapour, kg/kg
+    double meanCloud() const;   // part of the planet under the flat sheet of cloud, 0 to 1
+    double meanPicture() const; // part that the picture shows as cloud: sheet and single clouds
+    double meanWater() const;  // mean water vapour, kg/kg
+    double meanGround() const; // mean temperature of the ground and sea, K
+    double meanAir() const;    // mean temperature of the air next to it, K
     double meanRain() const;  // mean rain, mm in one day
     double windAt(double lat) const;    // the mean wind along a circle of latitude, m/s, east is positive
     double hours() const { return clock / 3600; } // simulated time since reset
@@ -182,6 +254,31 @@ public:
     // its night is cold, while a sea hardly changes at all.
     double groundSwing(bool overSea) const;
 
+    // ---- What the convection is doing.
+
+    // Mean energy that a rising parcel of air can use, J/kg. Over a warm sea in the afternoon a real
+    // sounding gives 1000 to 2500; before a severe storm over land, 3000 to 5000; in stable air, 0.
+    double meanCape(double latFrom = -90, double latTo = 90) const;
+
+    // How many clouds the model is carrying now, and the radius of the largest, in metres.
+    int cloudCount() const { return int(puff.size()); }
+    double widestCloud() const;
+
+    // Flashes of lightning over the whole planet in one minute. A tall cloud makes very many more than
+    // a short one: the rate goes with the fifth power of the height of the top (Price and Rind, 1992).
+    double flashes() const;
+
+    // The strongest wind in a storm now, m/s, and how many storms have a closed eye.
+    double strongestStorm() const;
+    int storms() const;
+
+    // The clouds themselves, for a caller that wants to draw them as objects.
+    const std::vector<Puff> &clouds() const { return puff; }
+
+    // The measured rain of the Earth at this place and time of year, mm a day, or -1 when the model
+    // has no measurements. The tests use it to score the model against the real planet.
+    double measuredRain(double lon, double lat) const;
+
     // The mean speed upwards over the warmest tenth of the ground, less the same over the coldest
     // tenth, in m/s. Warm air rises and cold air sinks, thus this number must be above zero. It is the
     // plainest measure of what drives the model.
@@ -191,6 +288,8 @@ private:
     std::vector<float> cosLon, sinLon; // the cosine and the sine of the longitude of each column
     void onestep(double dt, double sunLon, double sunLat);
     void makeImage();
+    void makeCoarse();        // one pixel for each cell of the model
+    void paintFine(int nx, int ny); // the sheet and the crowd of clouds, finer than the model
 
     AirSetup set{};
     int cells = 1;        // number of cells of wind in each half of the planet (Hadley, Ferrel, polar)
@@ -204,6 +303,11 @@ private:
     Field vort, divg, psi, chi;  // spin, spreading, stream function, velocity potential
     Field geo;                   // geopotential of the layer, m^2/s^2. Low = a low, high = a high
     Field tAir, tGround;         // temperature of the air and of the ground, K
+    Field tMid;                  // temperature of the middle of the air, K: the second layer
+    Field cape;                  // energy that a rising parcel can use, J/kg
+    Field convRain;              // rain from the tall columns alone, mm a day
+    Field cover;                 // part of each cell that flat cloud hides, 0 to 1
+    Field seaT;                  // measured sea surface temperature, K, or 0 where there is no sea
     Field air, cloud, rain;      // water vapour, cloud water, kg/kg, and rain, mm a day
     Field u, w, rise;            // wind east and north, m/s, and the speed upwards, m/s
     Field seaMap, highMap;       // the ground, on the grid of the model
@@ -211,7 +315,19 @@ private:
     std::vector<float> rhs;
     std::vector<float> moved[6]; // the six fields after the wind has carried them
     double tSwingSea = 0, tSwingLand = 0; // the day and night swing of the ground, K
+    // The crowd of single clouds, and the numbers that come out of it.
+    std::vector<Puff> puff;
+    void convect(double dt);   // makes new clouds, moves them, rains them out and kills them
+    void readSea(double year); // fills seaT from the measurements, when the planet has any
+    double seaYear = -1;       // the time of year that seaT already holds
+    double flashRate = 0;      // lightning over the whole planet, flashes a minute
+    double year = 0;           // time of year, 0 to 1
+    int detail = 2;            // pixels of the picture for each cell of the model, in each direction
+    double zLow = 1500, zMid = 5500, zTop = 11000; // the three heights of the sounding, m
+    double lapseDry = .0098, lapseWet = .0055;     // how fast a dry and a wet parcel cool, K/m
+    uint64_t rng = 88172645463325252ull;           // for the random draw of the clouds
     std::vector<uint8_t> pixels;
+    std::vector<float> depth; // how much light the cloud of each pixel stops, before it is painted
     uint64_t tick = 0;
 };
 
@@ -220,6 +336,10 @@ private:
 // The air of a real planet or moon, from the measured values of the body. `gravity` is in m/s^2 and
 // `cloudy` says how strongly the cloud shows in the picture, 0 = the body has no visible cloud.
 AirSetup airOf(const std::string &name, const BodyInfo &b, double gravity, float &cloudy);
+
+// The measured climate of the Earth, loaded once and shared. An empty pointer means the file is
+// missing; every planet then works out its own sea temperature from the sun.
+std::shared_ptr<const EarthClimate> earthClimate();
 
 // The ground of a named body, built once and shared. `relief` is the height of its highest mountains.
 std::shared_ptr<const Surface> groundFor(const std::string &name, const AirSetup &a, double relief);
