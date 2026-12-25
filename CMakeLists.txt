@@ -108,7 +108,7 @@ if(EDITOR)
 endif()
 # The groups of the unit tests. They read the folders data and wiki, thus they run in the project folder.
 # A portable build holds no path of this project, and then only this working folder finds the files.
-foreach(group folding assembly tissue embryo cell files layers wiki orbits relativity ephemeris moons quantum tdse nuclear nucleus eclipse structure galaxy chemistry reactions soup life lipids accretion formation impacts plates drift collide sandbox moonbirth systems game extreme rules restart damage weather)
+foreach(group folding assembly tissue embryo cell files layers wiki orbits relativity ephemeris moons quantum tdse nuclear nucleus eclipse structure galaxy chemistry reactions soup life lipids accretion formation impacts plates drift collide sandbox moonbirth systems game extreme rules restart damage weather lifecycle)
   add_test(NAME ${group} COMMAND qc_tests ${group} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 endforeach()
 

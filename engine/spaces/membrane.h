@@ -55,7 +55,7 @@ public:
     double rateMin() const override { return .1; }
 
     // Fastest speed, tau per second.
-    double rateMax() const override { return 50; }
+    double rateMax() const override { return 2000; }
 
     // A dark blue-green background, like water.
     vec3 background() const override { return {.008f, .02f, .03f}; }

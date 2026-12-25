@@ -61,7 +61,8 @@ public:
 
     double rateMin() const override { return .1; }
 
-    double rateMax() const override { return 60; }
+    // Enough to watch a tissue grow, fold and heal from end to end in one run.
+    double rateMax() const override { return 3000; }
 
     vec3 background() const override { return {.010f, .017f, .030f}; }
 

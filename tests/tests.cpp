@@ -13,6 +13,7 @@
 #include "engine/physics/tdse.h"
 #include "engine/physics/tectonics.h"
 #include "engine/physics/weather.h"
+#include "engine/physics/lifecycle.h"
 #include "engine/physics/folding.h"
 #include "engine/physics/tissue.h"
 #include "engine/physics/embryo.h"
@@ -3418,6 +3419,81 @@ static void weather() {
     }
 }
 
+// The life of the worm after it hatches, and the body that its cells build.
+static void lifecycle() {
+    // 1. The stages follow each other, and each one lasts as long as the measurements say.
+    check("the worm is in the egg before minute 740", WormLife::stageAt(700) == WormStage::Egg, 0);
+    check("it is the first larva after hatching", WormLife::stageAt(WormLife::hatch + 60) == WormStage::L1,
+          0);
+    check("it is an adult two days after hatching",
+          WormLife::stageAt(WormLife::hatch + 2 * 1440) >= WormStage::Adult, 0);
+    check("it is dead after 20 days", WormLife::stageAt(WormLife::hatch + 20 * 1440) == WormStage::Dead, 0);
+    // The length of the body: 250 micrometres at hatching, about 1.2 millimetres as an adult.
+    near("length at hatching", WormLife::lengthAt(WormLife::hatch), 250, .01);
+    near("length of a young adult", WormLife::lengthAt(WormLife::adult), 1150, .02);
+    bool grows = true;
+    double was = 0;
+    for (double m = WormLife::hatch; m < WormLife::death; m += 30) {
+        grows = grows && WormLife::lengthAt(m) >= was - 1e-9;
+        was = WormLife::lengthAt(m);
+    }
+    check("the worm never becomes shorter", grows, was);
+    // The eggs: none before the first one, about 300 in all.
+    check("no eggs before the worm is an adult", WormLife::eggsBy(WormLife::adult) == 0, 0);
+    near("eggs of one worm", WormLife::eggsBy(WormLife::lastEgg), 300, .02);
+    check("half of the eggs come in the first third of the time",
+          WormLife::eggsBy(WormLife::laying + (WormLife::lastEgg - WormLife::laying) / 3) > 150,
+          WormLife::eggsBy(WormLife::laying + (WormLife::lastEgg - WormLife::laying) / 3));
+    check("an old worm moves more slowly than a young adult",
+          WormLife::vigourAt(WormLife::death - 60) < WormLife::vigourAt(WormLife::adult) * .5,
+          WormLife::vigourAt(WormLife::death - 60));
+
+    // 2. The body. Every cell must lie inside a box that holds a person.
+    HumanBody body;
+    body.make(6000, 3);
+    check("the body has about 6000 cells", std::abs(int(body.cell.size()) - 6000) < 400,
+          double(body.cell.size()));
+    check("it has every kind of cell", body.countOf(Flesh::Bone) > 100 && body.countOf(Flesh::Heart) > 20 &&
+                                           body.countOf(Flesh::Skin) > 100 && body.countOf(Flesh::Cloth) > 100,
+          double(body.countOf(Flesh::Bone)));
+    float lowest = 9, highest = -9, wide = 0, deep = 0;
+    for (const auto &c : body.cell) {
+        const vec3 p = body.place(c, 0, 0);
+        lowest = std::min(lowest, p.y);
+        highest = std::max(highest, p.y);
+        wide = std::max(wide, std::fabs(p.x));
+        deep = std::max(deep, std::fabs(p.z));
+    }
+    check("the body stands on the ground", lowest > -.02f && lowest < .08f, lowest);
+    near("the body is 1.75 m tall", highest, 1.75, .04);
+    check("it is less than 0.5 m thick", wide < .5f, wide);
+    check("it is less than 0.6 m wide", deep < .6f, deep);
+
+    // 3. The walk. A foot must stand on the ground while it carries the body, and lift while it goes
+    //    forward. A foot that sinks into the ground or floats above it would show at once.
+    float worstLow = 9, worstHigh = -9, highestStep = 0;
+    for (int n = 0; n < 48; ++n) {
+        const double phase = n / 48.;
+        vec3 fromL, toL, fromR, toR;
+        body.boneAt(13, phase, 1.f, fromL, toL); // the left foot
+        body.boneAt(16, phase, 1.f, fromR, toR); // the right foot
+        const float low = std::min(fromL.y, fromR.y);
+        worstLow = std::min(worstLow, low);
+        worstHigh = std::max(worstHigh, low); // the lower of the two feet must always be near the ground
+        highestStep = std::max(highestStep, std::max(fromL.y, fromR.y));
+    }
+    check("a foot never goes under the ground", worstLow > .04f, worstLow);
+    check("one foot is always on the ground", worstHigh < .10f, worstHigh);
+    check("the other foot lifts while it swings", highestStep > .13f, highestStep);
+    // Standing must give the body at rest: the walk then changes nothing.
+    vec3 a, b2;
+    body.boneAt(13, .37, 0.f, a, b2);
+    near("standing puts the foot at its rest place", a.y, .08, .01);
+    // Each kind of cell has its step in the order of building, and the skeleton comes first.
+    check("the skeleton is built before the skin", tissueStep(Flesh::Bone) < tissueStep(Flesh::Skin), 0);
+    check("the clothes come last", tissueStep(Flesh::Cloth) == 4, 0);
+}
+
 int main(int argc, char **argv) {
     addMissionSystems(); // the tests also use the start systems of the game
     std::pair<const char *, void (*)()> g[] = {{"orbits", orbits},       {"relativity", relativity},
@@ -3439,7 +3515,8 @@ int main(int argc, char **argv) {
                                                {"tissue", tissue},       {"embryo", embryo},
                                                {"cell", cell},           {"files", files},
                                                {"layers", layers},       {"wiki", wikitext},
-                                               {"weather", weather}};
+                                               {"weather", weather},
+                                               {"lifecycle", lifecycle}};
     for (auto &[n, f] : g)
         if (argc < 2 || !strcmp(argv[1], n)) {
             printf("--- %s\n", n);

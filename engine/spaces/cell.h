@@ -77,7 +77,9 @@ public:
 
     double rateMin() const override { return .01; }
 
-    double rateMax() const override { return 60; }
+    // The cell divides about once a day. Three thousand minutes a second shows many generations in
+    // one run; the slowest rate still shows single steps of the chemistry.
+    double rateMax() const override { return 3000; }
 
     bool busy() const override { return now_.bodies.empty() || remake; }
 
