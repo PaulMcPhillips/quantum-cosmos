@@ -46,6 +46,30 @@ struct WormLife {
     static std::string tellAt(double minute);
 };
 
+// ---- Where each part of the worm sits --------------------------------------------------------------
+//
+// Three groups of cells have no place of their own in a simple tube of skin, muscle and gut: the
+// pharynx, the sheath and socket cells of the sense organs, and the blast cells along the belly. Left
+// alone they stay loose balls inside a body whose other cells have already melted into one surface.
+//
+// The functions below give each of them the place the real animal has. The name of the cell is the
+// key: the researchers who followed the embryo named every cell after the part it builds (Sulston and
+// Horvitz 1977), thus the name alone says where the cell belongs.
+//
+// Each one writes a place in the tube of the body: `along` from the nose (0) to the tail (1), `ring`
+// from the middle line (0) to the skin (1), and `angle` round the body, where 0 is the back and pi is
+// the belly. `had` is the angle the cell already has, and `r01` is one random number from 0 to 1.
+struct WormParts {
+    static bool starts(const std::string &name, const char *pre);
+    static float sideOf(const std::string &name, float had);
+    static void pharynx(const std::string &name, float had, double r01, float &along, float &ring,
+                        float &angle);
+    static void glia(const std::string &name, float had, double r01, float &along, float &ring,
+                     float &angle);
+    static void other(const std::string &name, float had, double r01, float &along, float &ring,
+                      float &angle);
+};
+
 // ---- The human body ------------------------------------------------------------------------------
 
 // The kinds of cell that build the body. The worm has no bone and no heart; the scene maps each kind of

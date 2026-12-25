@@ -3618,6 +3618,51 @@ static void pacing() {
     check("the melt ends softly", meltStrength(2.6f) > .99f, meltStrength(2.6f));
 }
 
+// Every cell of the worm must end in the part it builds, and no kind may be left as a loose ball
+// scattered through the body. These checks read the measured names and ask where each cell lands.
+static void wormParts() {
+    float a = 0, r = 0, ang = 0;
+    // 1. The pharynx. It is a tube with two swellings: the metacorpus and the terminal bulb are wide,
+    //    and the isthmus between them is narrow. All of it sits in the first sixth of the body.
+    WormParts::pharynx("pm4L", 0, .5, a, r, ang);
+    const float bulb1 = r, at1 = a;
+    WormParts::pharynx("pm5L", 0, .5, a, r, ang);
+    const float neck = r, at2 = a;
+    WormParts::pharynx("pm7D", 0, .5, a, r, ang);
+    const float bulb2 = r, at3 = a;
+    check("the first bulb of the throat is wider than the isthmus", bulb1 > neck * 1.6f, bulb1 / neck);
+    check("the last bulb of the throat is wider than the isthmus", bulb2 > neck * 1.6f, bulb2 / neck);
+    check("the parts of the throat follow in order", at1 < at2 && at2 < at3, at3);
+    bool inHead = true;
+    for (const char *n : {"pm1L", "pm3R", "mc2V", "I1", "g1P", "pm8", "e1D", "MCL"}) {
+        WormParts::pharynx(n, 0, .5, a, r, ang);
+        inHead = inHead && a < .19f;
+    }
+    check("the whole throat is in the first fifth of the body", inHead, 0);
+    // 2. The glia. Nearly all sit at the nose, round the sense organs; the phasmid pair is in the tail.
+    WormParts::glia("AMshL", 0, .5, a, r, ang);
+    check("the amphid sheath is at the nose", a < .03f, a);
+    WormParts::glia("PHshR", 0, .5, a, r, ang);
+    check("the phasmid sheath is in the tail", a > .9f, a);
+    WormParts::glia("ADEshL", 0, .5, a, r, ang);
+    check("the front deirid is behind the throat", a > .15f && a < .3f, a);
+    WormParts::glia("SEAM", -1.f, .5, a, r, ang);
+    check("a seam cell lies on the left side", std::abs(ang + float(k::pi) * .5f) < .01f, ang);
+    check("a seam cell lies under the skin", r > .9f, r);
+    // 3. The blast cells along the belly. P1 is at the head and P12 at the tail, in one row.
+    WormParts::other("P1", 0, .5, a, r, ang);
+    const float p1 = a;
+    WormParts::other("P12", 0, .5, a, r, ang);
+    check("the row of blast cells runs from head to tail", a > p1 + .5f, a - p1);
+    check("the blast cells lie on the belly", std::abs(ang - float(k::pi)) < .3f, ang);
+    WormParts::other("ABplpppapap or ABprpppapap nucleus", 1.f, .5, a, r, ang);
+    check("a coelomocyte floats in the body cavity", r < .6f, r);
+    // 4. The letters of a name give the side: D is the back and V is the belly.
+    check("D means the back", std::abs(WormParts::sideOf("pm7D", 2.f)) < .01f, 0);
+    check("V means the belly", std::abs(WormParts::sideOf("mc2V", 2.f) - float(k::pi)) < .01f, 0);
+    check("a name with no letter keeps the angle it had", WormParts::sideOf("MC", 1.23f) == 1.23f, 0);
+}
+
 static void lifecycle() {
     // 1. The stages follow each other, and each one lasts as long as the measurements say.
     check("the worm is in the egg before minute 740", WormLife::stageAt(700) == WormStage::Egg, 0);
@@ -3714,7 +3759,7 @@ int main(int argc, char **argv) {
                                                {"cell", cell},           {"files", files},
                                                {"layers", layers},       {"wiki", wikitext},
                                                {"weather", weather},
-                                               {"lifecycle", lifecycle}, {"pacing", pacing}, {"steady", steady}};
+                                               {"lifecycle", lifecycle}, {"wormparts", wormParts}, {"pacing", pacing}, {"steady", steady}};
     for (auto &[n, f] : g)
         if (argc < 2 || !strcmp(argv[1], n)) {
             printf("--- %s\n", n);

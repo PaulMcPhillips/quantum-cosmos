@@ -2,6 +2,9 @@
 #include "../core/constants.h"
 #include <algorithm>
 #include <cmath>
+#include <cctype>
+#include <cstdlib>
+#include <cstring>
 
 namespace qc {
 
@@ -587,4 +590,135 @@ void Rebuild::at(double t, std::vector<Speck> &out) const {
         out.push_back(s);
     }
 }
+// ---- Where each kind of cell sits in the body ------------------------------------------------------
+//
+// Three groups of cells had no place of their own before: the pharynx, the sheath and socket cells, and
+// the ventral blast cells. They kept the place the embryo gave them, thus they stayed loose balls inside
+// a body whose other cells had already melted into skin, muscle and gut. The three functions below give
+// each of them the place that the real animal has. The name of the cell is the key: the researchers who
+// followed the embryo named every cell after the part it builds (Sulston and Horvitz 1977), thus the
+// name alone says where the cell belongs.
+//
+// All three take `had`, the angle the cell already has in the ball of cells, and return a place in the
+// tube of the body: `along` from the nose (0) to the tail (1), `ring` from the middle line (0) to the
+// skin (1), and `angle` round the body, where 0 is the back and pi is the belly.
+
+// True when `name` starts with `pre`.
+bool WormParts::starts(const std::string &name, const char *pre) {
+    return name.compare(0, strlen(pre), pre) == 0;
+}
+
+// The side that the letters of a name give: D is the back, V is the belly, L and R are the two sides.
+// A name such as "pm3VL" means the belly on the left. Cells with no letter keep the angle they had.
+float WormParts::sideOf(const std::string &name, float had) {
+    const bool d = name.find('D') != std::string::npos, v = name.find('V') != std::string::npos;
+    const bool l = name.find('L') != std::string::npos, r = name.find('R') != std::string::npos;
+    if (d && !l && !r) return 0;                    // the back
+    if (v && !l && !r) return float(k::pi);         // the belly
+    if (d && l) return -float(k::pi) * .25f;        // back left
+    if (d && r) return float(k::pi) * .25f;         // back right
+    if (v && l) return -float(k::pi) * .75f;        // belly left
+    if (v && r) return float(k::pi) * .75f;         // belly right
+    if (l) return -float(k::pi) * .5f;              // the left side
+    if (r) return float(k::pi) * .5f;               // the right side
+    return had;
+}
+
+// The pharynx: the throat of the worm, a muscular pump of 80 cells in the first sixth of the body.
+// It is a tube with two swellings. From the mouth: a narrow procorpus, the metacorpus which is the
+// first bulb, a narrow isthmus, and the terminal bulb which holds a grinder that breaks the bacteria.
+// The muscles are named pm1 to pm8 from the mouth backwards, the marginal cells mc1 to mc3, and the
+// gland cells g1 and g2 sit in the last bulb. That order is what places each cell here.
+void WormParts::pharynx(const std::string &name, float had, double r01, float &along, float &ring,
+                         float &angle) {
+    int part = 2; // 0 mouth, 1 procorpus, 2 metacorpus, 3 isthmus, 4 terminal bulb
+    if (starts(name, "pm1") || starts(name, "pm2") || starts(name, "e1") || starts(name, "e2") ||
+        starts(name, "e3"))
+        part = 0;
+    else if (starts(name, "pm3") || starts(name, "mc1"))
+        part = 1;
+    else if (starts(name, "pm4") || starts(name, "mc2") || starts(name, "MC"))
+        part = 2;
+    else if (starts(name, "pm5") || starts(name, "I") || starts(name, "NSM") || starts(name, "M1") ||
+             starts(name, "M2") || starts(name, "M3") || starts(name, "M4") || starts(name, "M5"))
+        part = 3;
+    else if (starts(name, "pm6") || starts(name, "pm7") || starts(name, "pm8") || starts(name, "mc3") ||
+             starts(name, "g1") || starts(name, "g2"))
+        part = 4;
+    // The length of each part and how wide the tube is there. The two bulbs are the wide places.
+    static const float at[5] = {.004f, .035f, .082f, .116f, .146f};
+    static const float len[5] = {.028f, .045f, .032f, .028f, .034f};
+    static const float wide[5] = {.17f, .25f, .44f, .19f, .46f};
+    along = at[part] + float(r01) * len[part];
+    ring = wide[part] * (.55f + .45f * float(r01));
+    angle = sideOf(name, had);
+}
+
+// The sheath and socket cells: the glia of the worm. Each sense organ of the head is a bundle of nerve
+// endings held in a sheath cell and let out through the skin by a socket cell. Nearly all of them sit
+// at the nose, round the four kinds of sense organ: amphid (AM), inner labial (IL), outer labial (OL)
+// and cephalic (CEP). The phasmid pair (PH) is the matching organ in the tail, and the two deirids
+// (ADE, PDE) sit at the sides. The rest are the seam cells, a row down each side that lays the ridges
+// of the skin, and the excretory cell, whose two canals run the whole length of the body.
+void WormParts::glia(const std::string &name, float had, double r01, float &along, float &ring,
+                      float &angle) {
+    if (starts(name, "AM") || starts(name, "IL") || starts(name, "OL") || starts(name, "CEP") ||
+        starts(name, "URA") || starts(name, "URB") || starts(name, "URX")) {
+        along = .004f + float(r01) * .022f; // a close ring of cells at the nose
+        ring = .58f + .26f * float(r01);
+        angle = sideOf(name, had);
+    } else if (starts(name, "PH")) {
+        along = .955f + float(r01) * .02f; // the phasmid, in the tail
+        ring = .72f;
+        angle = had < 0 ? -float(k::pi) * .5f : float(k::pi) * .5f;
+    } else if (starts(name, "ADE")) {
+        along = .21f; // the anterior deirid, at the side just behind the pharynx
+        ring = .86f;
+        angle = had < 0 ? -float(k::pi) * .5f : float(k::pi) * .5f;
+    } else if (starts(name, "PDE")) {
+        along = .62f; // the posterior deirid
+        ring = .86f;
+        angle = had < 0 ? -float(k::pi) * .5f : float(k::pi) * .5f;
+    } else if (starts(name, "exc") || starts(name, "G1") || starts(name, "G2")) {
+        along = .13f + float(r01) * .06f; // the excretory cell, behind the pharynx on the belly side
+        ring = .62f;
+        angle = float(k::pi) * (.82f + .36f * float(r01));
+    } else {
+        along = .06f + float(r01) * .88f; // the seam: one row down each side, under the skin
+        ring = .95f;
+        angle = had < 0 ? -float(k::pi) * .5f : float(k::pi) * .5f;
+    }
+}
+
+// The cells that build the rest: the twelve ventral blast cells P1 to P12 and the W cell, which lie in
+// a single row down the belly and later make the ventral nerve cord and the vulva; the coelomocytes,
+// six round cells that float in the body cavity and clean it; and the cells of the rectum at the tail.
+void WormParts::other(const std::string &name, float had, double r01, float &along, float &ring,
+                       float &angle) {
+    if (name.size() > 1 && name[0] == 'P' && (isdigit(name[1]) != 0)) {
+        // P1 at the head, P12 at the tail: the number in the name gives the place in the row.
+        const int n = atoi(name.c_str() + 1);
+        along = .20f + std::clamp(n, 1, 12) / 12.f * .68f;
+        ring = .90f;
+        angle = float(k::pi) + float(r01 - .5) * .12f;
+    } else if (name == "W cell") {
+        along = .88f;
+        ring = .90f;
+        angle = float(k::pi);
+    } else if (name.find("nucleus") != std::string::npos) {
+        along = .26f + float(r01) * .36f; // the coelomocytes, loose in the body cavity
+        ring = .50f;
+        angle = had < 0 ? -float(k::pi) * .5f : float(k::pi) * .5f;
+    } else if (starts(name, "B") || starts(name, "Y") || starts(name, "U") || starts(name, "F") ||
+               starts(name, "K")) {
+        along = .90f + float(r01) * .05f; // the rectum and the cells round it
+        ring = .55f;
+        angle = float(k::pi) * (.8f + .4f * float(r01));
+    } else {
+        along = .02f + float(r01) * .05f; // the last few: mesoderm of the head, inside the nerve ring
+        ring = .52f;
+        angle = sideOf(name, had);
+    }
+}
+
 } // namespace qc

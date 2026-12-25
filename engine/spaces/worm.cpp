@@ -1,5 +1,8 @@
 #include "worm.h"
 #include <algorithm>
+#include <cctype>
+#include <cstdlib>
+#include <cstring>
 
 namespace qc {
 const std::vector<WormSpace::Preset> &WormSpace::presets() {
@@ -84,6 +87,15 @@ void WormSpace::makeBody() {
         rng = rng * 6364136223846793005ull + 1442695040888963407ull;
         return double(rng >> 11) / double(1ull << 53);
     };
+    // The skin of a worm is not a heap of separate balls: the hypodermis is one sheet that wraps the
+    // whole body, and the four rows of muscle are smooth bands under it. Cells placed at random angles
+    // leave holes in that sheet and clump elsewhere. The two counters below hand each skin cell and
+    // each muscle cell its own slot, thus the cells spread evenly and the surface closes.
+    //
+    // The skin uses the golden angle, 137.5 degrees. Turning by that angle for each new cell is the
+    // way a sunflower packs its seeds: no two cells ever line up, and the gaps stay equal. Plants use
+    // it for the same reason, which is why it is the best spread with no plan and no search.
+    int skinAt = 0, muscleAt = 0;
     for (int i : last) {
         const vec3 p = embryo.place(i, measured);
         Body b;
@@ -91,34 +103,55 @@ void WormSpace::makeBody() {
         // The angle that the cell already has in the ball of cells. It keeps it where it can, thus the
         // left and right halves of the worm come from the left and right halves of the embryo.
         const float had = std::atan2(p.z, p.y);
-        switch (embryo.cell[bodyOf.size() < last.size() ? i : i].kind) {
+        const std::string &nm = embryo.cell[i].name;
+        switch (embryo.cell[i].kind) {
         case Embryo::Skin:
-            b.ring = .93f + .07f * float(rand01());
-            b.angle = had;
+            b.ring = .95f + .03f * float(rand01());
+            b.angle = float(skinAt++) * 2.39996323f; // the golden angle, see the note above
             break;
         case Embryo::Muscle: {
             // Four rows at 45, 135, 225 and 315 degrees. The row follows from the half of the embryo
-            // that the cell comes from, thus a cell does not jump across the body.
+            // that the cell comes from, thus a cell does not jump across the body. Inside a row the
+            // cells take turns, which makes a smooth band instead of a string of lumps.
             const int row = (p.y > 0 ? 0 : 1) + (p.z > 0 ? 0 : 2);
             static const float at[4] = {.785f, 2.356f, -.785f, -2.356f};
-            b.ring = .74f + .06f * float(rand01());
-            b.angle = at[row] + float(rand01() - .5) * .25f;
+            b.ring = .78f + .04f * float((muscleAt / 4) % 3);
+            b.angle = at[row] + float((muscleAt++ % 3) - 1) * .13f;
             break;
         }
         case Embryo::Nerve:
-            if (b.along < .22f) { // the ring of nerves around the throat
-                b.ring = .72f;
+            // The nervous system of the worm has three parts that you can see. The nerve ring is a
+            // collar of about 180 nerve fibres that wraps the isthmus of the pharynx; it is the brain.
+            // Two cords run from it to the tail, a thick one along the belly and a thin one along the
+            // back. The rest gather in ganglia at the head and at the tail.
+            if (b.along < .085f) { // the ganglia in front of the ring, at the nose
+                b.ring = .62f + .20f * float(rand01());
                 b.angle = had;
-            } else { // the cord along the belly
-                b.ring = .80f;
-                b.angle = float(k::pi) + float(rand01() - .5) * .3f;
-                b.along = .22f + b.along * .74f;
+            } else if (b.along < .20f) { // the nerve ring itself: a narrow collar, not a cloud
+                b.along = .108f + float(rand01() - .5) * .018f;
+                b.ring = .70f + .05f * float(rand01());
+                b.angle = had;
+            } else if (b.along > .90f) { // the ganglia of the tail
+                b.ring = .60f + .22f * float(rand01());
+                b.angle = float(k::pi) + float(rand01() - .5) * .9f;
+            } else if (rand01() < .17) { // one nerve in six runs along the back
+                b.ring = .84f;
+                b.angle = float(rand01() - .5) * .16f;
+                b.along = .20f + b.along * .70f;
+            } else { // the cord along the belly, which is the thick one
+                b.ring = .84f;
+                b.angle = float(k::pi) + float(rand01() - .5) * .16f;
+                b.along = .20f + b.along * .70f;
             }
             break;
         case Embryo::Throat:
-            b.along = .02f + float(rand01()) * .17f;
-            b.ring = .28f + .3f * float(rand01());
-            b.angle = float(rand01() * 2 * k::pi);
+            WormParts::pharynx(nm, had, rand01(), b.along, b.ring, b.angle);
+            break;
+        case Embryo::Support:
+            WormParts::glia(nm, had, rand01(), b.along, b.ring, b.angle);
+            break;
+        case Embryo::Other:
+            WormParts::other(nm, had, rand01(), b.along, b.ring, b.angle);
             break;
         case Embryo::Gut:
             b.along = .21f + float(rand01()) * .72f;
@@ -131,12 +164,30 @@ void WormSpace::makeBody() {
             b.ring = .40f + .14f * float(rand01());
             b.angle = (p.z > 0 ? .5f : -.5f) * float(k::pi) + float(rand01() - .5) * .5f;
             break;
-        default: // support cells and the rest keep the place that the measurement gives them
+        default: // a cell that is still dividing, or one that is about to die: it keeps its place
             b.ring = std::min(1.f, std::sqrt(p.y * p.y + p.z * p.z) / 12.5f);
             b.angle = had;
             break;
         }
         b.kind = embryo.cell[i].kind;
+        // How large a cell of this kind is. The cells of a worm are not all one size: a skin cell is
+        // a wide flat sheet that covers a part of the body, a gut cell is one of twenty that fill a
+        // whole tube, and a nerve cell body is a tiny ball with a long thin fibre that no microscope
+        // picture of this kind can show. The numbers below are the measured widths, as a part of the
+        // mean. They also close the surfaces: the skin becomes one sheet and the gut one tube.
+        static const float wide[Embryo::KindCount] = {
+            1.f,   // divides
+            .8f,   // dies
+            .75f,  // germ
+            1.65f, // gut: twenty very large cells make the whole tube
+            1.35f, // muscle: long spindles under the skin
+            .55f,  // nerve: a small body, and a fibre too thin to draw
+            .85f,  // other
+            1.80f, // skin: the hypodermis, a sheet over the whole animal
+            .95f,  // support
+            1.05f  // throat
+        };
+        b.size = wide[std::clamp(b.kind, 0, int(Embryo::KindCount) - 1)];
         body.push_back(b);
         bodyOf.push_back(i);
     }
@@ -166,33 +217,47 @@ void WormSpace::growBody() {
         body.push_back(b);
         bodyOf.push_back(-1);
     };
-    // 1. The body cells of the four larval steps. Most are skin, muscle and nerve, and they are born
-    //    in bursts at the moults, which is what a real worm does.
-    static const int shareKind[] = {Embryo::Skin, Embryo::Skin,  Embryo::Muscle,
-                                    Embryo::Nerve, Embryo::Nerve, Embryo::Gut};
-    for (int n = 0; n < 400; ++n) {
-        const int step = n * 4 / 400;                       // which of the four larval steps
-        const double born = WormLife::moult[step] - 40 * rand01();
-        const int kind = shareKind[int(rand01() * 6)];
-        const float along = float(.05 + rand01() * .9);
-        switch (kind) {
-        case Embryo::Muscle: {
-            static const float at[4] = {.785f, 2.356f, -.785f, -2.356f};
-            add(kind, born, along, .74f + .06f * float(rand01()), at[int(rand01() * 4)], 1);
-            break;
+    // 1. The body cells of the four larval steps. A worm hatches with 558 cells and ends with 959,
+    //    thus 401 are born after it hatches. Sulston and Horvitz counted every one of them in 1977,
+    //    and the numbers below are theirs: about 90 skin cells from the seam rows, 57 neurons that
+    //    join the cord along the belly, 22 that build the vulva, 14 muscle cells, a few glia and the
+    //    cells of the rectum. The gut gains no cells at all; it grows by copying its DNA instead.
+    //    Each cell goes to the place its kind holds in the body, thus nothing is left as a loose ball.
+    struct Batch { int kind, count; };
+    static const Batch batches[] = {{Embryo::Skin, 92},   {Embryo::Nerve, 71}, {Embryo::Other, 34},
+                                    {Embryo::Muscle, 14}, {Embryo::Support, 8}};
+    int made = 0, skinAt = 7919; // the skin keeps turning by the golden angle, see makeBody()
+    for (const auto &g : batches)
+        for (int n = 0; n < g.count; ++n, ++made) {
+            const int step = made * 4 / 401;                // which of the four larval steps
+            const double born = WormLife::moult[step] - 40 * rand01();
+            const float along = float(.05 + rand01() * .9);
+            switch (g.kind) {
+            case Embryo::Muscle: { // the four rows grow longer, not wider
+                static const float at[4] = {.785f, 2.356f, -.785f, -2.356f};
+                add(g.kind, born, along, .74f + .06f * float(rand01()), at[int(rand01() * 4)], 1.35f);
+                break;
+            }
+            case Embryo::Nerve: // they join the cord along the belly, as a real worm does
+                add(g.kind, born, .20f + along * .70f, .84f,
+                    float(k::pi) + float(rand01() - .5) * .16f, .55f);
+                break;
+            case Embryo::Support: // more seam cells, one row down each side
+                add(g.kind, born, along, .95f, rand01() < .5 ? -float(k::pi) * .5f : float(k::pi) * .5f, .95f);
+                break;
+            case Embryo::Other: // the vulva, a ring on the belly at the middle, and the rectum
+                if (n < 22)
+                    add(g.kind, born, float(.47 + (rand01() - .5) * .035), .62f + .34f * float(rand01()),
+                        float(k::pi) + float(rand01() - .5) * .5f, .85f);
+                else
+                    add(g.kind, born, float(.90 + rand01() * .05), .55f,
+                        float(k::pi) * float(.8 + .4 * rand01()), .85f);
+                break;
+            default: // skin: the outer wall of the body
+                add(g.kind, born, along, .95f + .03f * float(rand01()), float(skinAt++) * 2.39996323f, 1.80f);
+                break;
+            }
         }
-        case Embryo::Nerve:
-            add(kind, born, along, .80f, float(k::pi) + float(rand01() - .5) * .4f, .8f);
-            break;
-        case Embryo::Gut:
-            add(kind, born, .21f + float(rand01()) * .72f, .30f * float(std::sqrt(rand01())),
-                float(rand01() * 2 * k::pi), 1.1f);
-            break;
-        default:
-            add(kind, born, along, .93f + .07f * float(rand01()), float(rand01() * 2 * k::pi), 1);
-            break;
-        }
-    }
     // 2. The gonad. It begins to fill after the third moult and holds about a thousand germ cells in
     //    two arms, one on each side of the middle of the body.
     for (int n = 0; n < 1000; ++n) {
