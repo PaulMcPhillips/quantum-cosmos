@@ -68,7 +68,7 @@ public:
         slow = false;
         if (!catchUp) {
             if (!playing) return;
-            carry += rate * dt / stepSize();
+            carry += shownRate() * dt / stepSize(); // "Slow" and "Steady" run at a twelfth
         }
         while (catchUp ? stateTime() < target : carry >= 1) {
             int n = catchUp ? std::max(1, int(std::min(8., std::ceil((target - stateTime()) / stepSize()))))

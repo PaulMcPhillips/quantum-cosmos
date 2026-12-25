@@ -2,7 +2,7 @@ title: Scene: Living cell
 section: Scenes
 order: 7
 summary: A complete small cell: its molecules, its parts and the clock of its division.
-see: maths-cell-model, scene-life, scene-tissue, maths-md
+see: maths-cell-model, maths-thermal, scene-life, scene-tissue, maths-md
 tags: cell, organelle, division, metabolism, dna, ribosome
 
 **Size: about 10⁻⁷ m. One cell, with its contents.**

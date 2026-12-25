@@ -2,7 +2,7 @@ title: Scene: Worm embryo
 section: Scenes
 order: 9
 summary: The measured path of every cell of a real worm embryo, from one cell to hundreds.
-see: data-sources, scene-tissue, scene-cell
+see: data-sources, maths-thermal, scene-tissue, scene-cell
 tags: worm, embryo, c elegans, lineage, microscope, data
 
 **Size: about 10⁻⁴ m. This scene shows measurements, not a model.**

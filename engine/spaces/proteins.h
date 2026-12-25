@@ -1,5 +1,6 @@
 // Chains of amino acids fold into proteins, and proteins build machines (see physics/folding.h).
 #pragma once
+#include "../core/steady.h"
 #include "../physics/folding.h"
 #include "../render/crowd.h"
 #include "../render/ribbon.h"
@@ -17,6 +18,7 @@ public:
     Folding fold;  // one chain
     Assembly kit;  // or a machine with many parts
     int preset = 0;
+    Steady still; // the mean shape, for the "Steady shape" setting
     double celsius = 37;
     double glue = 1;        // strength of the bonds between the parts of a machine
     int style = 0;          // 0 ribbon, 1 ribbon and atoms, 2 all atoms, 3 one ball for each amino acid
@@ -75,6 +77,11 @@ public:
     vec3 background() const override { return {.012f, .018f, .034f}; }
 
     float nearPlane() const override { return float(std::clamp(cam.dist * .02, .01, 1.)); }
+
+    // ---- The stages of the story, for the "Stages" setting of Space::motion
+    int stageCount() const override { return 5; }
+    const char *stageName(int i) const override;
+    bool stageDone(int i) const override;
 
     void draw(const View &v) override;
     void describe(Properties &p) override;

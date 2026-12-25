@@ -64,6 +64,40 @@ void Space::settingsAt(double t) {
 // six seconds, thus the user always sees movement: hours on a planet, years in a planetary system, and
 // millions of years between the galaxies. The limits of the space still hold, thus a scene whose
 // calculation cannot run faster simply stays at its top speed.
+void Space::holdAtStage() {
+    if (motion != MotionStages || atStage || !playing) return;
+    if (stage < stageCount() && stageDone(stage)) {
+        atStage = true;
+        playing = false;
+    }
+}
+
+void Space::describeMotion(Properties &p, const char *why, const char *because, const char *wiki) {
+    p.group("Movement");
+    // The short reason stands in the menu itself and not only in the wiki: a person who finds the
+    // scene too busy is looking at this control, not reading an article.
+    p.fact("why", "Why it moves so much", [why] { return std::string(why); });
+    p.choice("motion", "How to show it", motion, {"Full speed", "Slow", "Steady shape", "Stages"},
+             {.help = because, .wiki = wiki});
+    if (motion == MotionStages && stageCount() > 0) {
+        p.fact("stage", "Stage", [this] { return std::string(stageName(std::min(stage, stageCount() - 1))); });
+        p.action(
+            "gostage", "Go on to the next stage",
+            [this] {
+                // Past the last stage the number goes one further than the list. The guard in
+                // holdAtStage() then never holds again, thus the scene runs on freely to the end.
+                ++stage;
+                atStage = false;
+                playing = true;
+            },
+            "Runs until the next stage, then stops again");
+        p.action("firststage", "Back to the first stage", [this] {
+            stage = 0;
+            atStage = false;
+        });
+    }
+}
+
 void Space::paceByZoom() {
     if (!followZoom) return;
     const double want = paceOf(viewPeriod(), showTime, second());

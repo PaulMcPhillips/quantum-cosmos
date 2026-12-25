@@ -2,7 +2,7 @@ title: Scene: Proteins
 section: Scenes
 order: 5
 summary: A chain of amino acids folds into its shape, and machines of the cell build themselves.
-see: maths-go-model, scene-molecules, scene-cell, data-sources
+see: maths-go-model, maths-thermal, scene-molecules, scene-cell, data-sources
 tags: protein, folding, chain, amino acid, assembly, pdb
 
 **Size: about 10⁻⁹ m. The scene shows one protein, or a group that builds itself.**

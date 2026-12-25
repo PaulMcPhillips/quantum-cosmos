@@ -2,7 +2,7 @@ title: Molecular dynamics and bonds
 section: Maths
 order: 19
 summary: Morse bonds, angle terms, Lennard-Jones and charges. Reactions come from collision energy, not from rules.
-see: scene-molecules, scene-life, maths-integrators, maths-random
+see: scene-molecules, scene-life, maths-integrators, maths-random, maths-thermal
 tags: molecular dynamics, morse, lennard-jones, bonds, thermostat, reactions
 
 The scene [[scene-molecules]] moves each atom with the law of Newton. The chemistry is in the forces.

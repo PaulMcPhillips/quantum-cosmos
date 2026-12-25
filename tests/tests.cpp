@@ -14,6 +14,7 @@
 #include "engine/physics/tectonics.h"
 #include "engine/physics/weather.h"
 #include "engine/physics/lifecycle.h"
+#include "engine/core/steady.h"
 #include "engine/physics/pacing.h"
 #include "engine/physics/folding.h"
 #include "engine/physics/tissue.h"
@@ -3516,6 +3517,40 @@ static void weather() {
 // The clock of a scene takes its speed from the size of the picture: the user sees one turn of whatever
 // fills the screen in about six seconds. These checks hold the formulas to the real sky.
 
+// The running mean that calms a shaking picture (engine/core/steady.h).
+static void steady() {
+    Steady s;
+    // A point that only shakes about one place must come to rest at that place. The shake here is
+    // 1 unit to each side, which is far larger than any real one.
+    std::vector<vec3> p(3);
+    const vec3 home[3] = {{0, 0, 0}, {5, 1, -2}, {-3, 4, 9}};
+    double worst = 0;
+    for (int step = 0; step < 400; ++step) {
+        const float wobble = step % 2 ? 1.f : -1.f;
+        for (int i = 0; i < 3; ++i) p[i] = home[i] + vec3(wobble, -wobble, wobble * .5f);
+        const auto &m = s.of(p, .93f);
+        if (step > 100)
+            for (int i = 0; i < 3; ++i) worst = std::max(worst, double(glm::distance(m[i], home[i])));
+    }
+    check("the mean of a shaking point stands at its middle, error < 0.06", worst < .06, worst);
+    // A point that really travels must still travel. It moves one unit in each step; the mean must
+    // follow it and lag by a fixed distance, not stop.
+    s.clear();
+    std::vector<vec3> q(1);
+    vec3 last(0);
+    for (int step = 0; step < 300; ++step) {
+        q[0] = vec3(float(step), 0, 0);
+        last = s.of(q, .93f)[0];
+    }
+    // The lag of a filter of the first order is keep / (1 - keep) steps: 0.93 gives 13.3.
+    near("the mean of a moving point lags by 13.3 steps", 299 - last.x, 13.3, .02);
+    // A list of another length starts the mean again, thus nothing of the old thing stays.
+    std::vector<vec3> two(2, vec3(7, 7, 7));
+    check("a list of another length starts the mean again", s.of(two, .93f)[0] == vec3(7, 7, 7));
+    // Without a mean the points come back as they are.
+    check("keep 0 gives the points themselves", s.of(q, 0.f)[0] == q[0]);
+}
+
 static void pacing() {
     // 1. Kepler's third law against the solar system. The unit of length is the kilometre and GM of the
     //    Sun is 132 712 440 042 km^3/s^2, thus one astronomical unit must give one year.
@@ -3679,7 +3714,7 @@ int main(int argc, char **argv) {
                                                {"cell", cell},           {"files", files},
                                                {"layers", layers},       {"wiki", wikitext},
                                                {"weather", weather},
-                                               {"lifecycle", lifecycle}, {"pacing", pacing}};
+                                               {"lifecycle", lifecycle}, {"pacing", pacing}, {"steady", steady}};
     for (auto &[n, f] : g)
         if (argc < 2 || !strcmp(argv[1], n)) {
             printf("--- %s\n", n);

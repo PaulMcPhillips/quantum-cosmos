@@ -54,6 +54,7 @@ ProteinState &ProteinSpace::state() {
 }
 
 void ProteinSpace::restored() {
+    still.clear(); // after a jump in time the old mean would creep into the picture
     if (folding())
         fold.s = both.chain;
     else
@@ -236,8 +237,32 @@ std::string ProteinSpace::rateText() const {
     return number(rate) + " ns per second" + (slow ? " (limit of the CPU)" : "");
 }
 
+// The five stages of the story. A chain folds, thus its stages are the contacts that have formed; a
+// machine builds itself, thus its stages are the parts that have joined. Both run from nothing to done.
+const char *ProteinSpace::stageName(int i) const {
+    static const char *chain[] = {"The chain is made", "A quarter of the contacts are made",
+                                  "Half of the contacts are made", "Nearly folded",
+                                  "Folded, as the measurement shows it"};
+    static const char *made[] = {"The parts are apart", "The first parts have joined",
+                                 "A quarter of the parts are in one piece", "Half of the parts",
+                                 "The machine is built"};
+    const auto &t = folding() ? chain : made;
+    return t[std::clamp(i, 0, 4)];
+}
+
+bool ProteinSpace::stageDone(int i) const {
+    if (folding()) {
+        static const double want[] = {0, .25, .5, .75, .95};
+        return fold.s.grown >= fold.size() && built >= want[std::clamp(i, 0, 4)];
+    }
+    const int parts = std::max(1, int(kit.s.part.size()));
+    static const double want[] = {0, .08, .25, .5, .9};
+    return double(group) / parts >= want[std::clamp(i, 0, 4)];
+}
+
 void ProteinSpace::update(double dt) {
     Stepped::update(dt);
+    holdAtStage(); // stops at the next stage when the player asked for stages
     drawn = dt;
     if (engine.wall - last > .1) { // these measurements need some time
         last = engine.wall;
@@ -277,6 +302,9 @@ void ProteinSpace::drawChain(const View &v) {
     auto &r = engine.r;
     const auto &m = fold.molecule();
     const int n = fold.s.grown;
+    // Where the picture takes its places from. With "Steady shape" it is the mean of the last moments,
+    // which stands still and shows the fold; otherwise it is the chain as it is in this moment.
+    const std::vector<vec3> &x = motion == MotionSteady ? still.of(fold.s.x, steadyKeep()) : fold.s.x;
     // The colour shows the place in the chain: blue is the start, red is the end.
     auto rainbow = [&](int i) {
         const float t = float(i) / std::max(1, fold.size() - 1);
@@ -297,7 +325,7 @@ void ProteinSpace::drawChain(const View &v) {
         const auto shape = fold.shapes();
         std::vector<Ribbon::Node> node(n);
         for (int i = 0; i < n; ++i) {
-            node[i] = {fold.s.x[i], side[i], int(shape[i]), rainbow(i), 0};
+            node[i] = {x[i], side[i], int(shape[i]), rainbow(i), 0};
             if (shine > 0)
                 node[i].colour = glm::mix(node[i].colour, vec3(.05f, .62f, .16f), shine),
                 node[i].glow = .22f * shine;
@@ -307,9 +335,9 @@ void ProteinSpace::drawChain(const View &v) {
     }
     if (style == 3)
         for (int i = 0; i < n; ++i) {
-            r.spheres.push_back({v.rel(fold.s.x[i]), .19f, vec4(rainbow(i), 1)});
+            r.spheres.push_back({v.rel(x[i]), .19f, vec4(rainbow(i), 1)});
             if (i)
-                r.cylinders.push_back({v.rel(fold.s.x[i - 1]), .06f, v.rel(fold.s.x[i]), 0,
+                r.cylinders.push_back({v.rel(x[i - 1]), .06f, v.rel(x[i]), 0,
                                        vec4(rainbow(i - 1), 1), vec4(rainbow(i), 1)});
         }
     // The atoms. Near the camera, they also appear in the ribbon view.
@@ -374,15 +402,15 @@ void ProteinSpace::drawChain(const View &v) {
     if (contacts)
         for (auto &c : fold.contacts) {
             if (c.j >= n) continue;
-            const vec3 d = fold.s.x[c.i] - fold.s.x[c.j];
+            const vec3 d = x[c.i] - x[c.j];
             if (glm::dot(d, d) > 1.44f * c.length2) continue;
-            r.line(v.rel(fold.s.x[c.i]), v.rel(fold.s.x[c.j]), {1, .85f, .35f, .5f}, {1, .85f, .35f, .5f},
+            r.line(v.rel(x[c.i]), v.rel(x[c.j]), {1, .85f, .35f, .5f}, {1, .85f, .35f, .5f},
                    1.4f);
         }
     if (fold.chainGrows && n < fold.size()) {
         // The part of the chain that is still in the tunnel: about 30 amino acids
         const int hidden = std::min(fold.size() - n, 30);
-        vec3 before = fold.s.x[n - 1];
+        vec3 before = x[n - 1];
         for (int k = 0; k < hidden; ++k) {
             const float f = float(k + 1) / 30;
             const vec3 q = tunnel * f + vec3(0, std::sin(f * 21.f), std::cos(f * 21.f)) * .16f;
@@ -393,13 +421,13 @@ void ProteinSpace::drawChain(const View &v) {
         }
     }
     if (engine.ov.labels && n > 1) {
-        engine.label(v, fold.s.x[0], "start of the chain", ink(150, 180, 255, 220));
-        if (n == fold.size()) engine.label(v, fold.s.x[n - 1], "end", ink(255, 150, 140, 220));
+        engine.label(v, x[0], "start of the chain", ink(150, 180, 255, 220));
+        if (n == fold.size()) engine.label(v, x[n - 1], "end", ink(255, 150, 140, 220));
         // Names of amino acids near the camera
         if (cam.dist < 4)
             for (int i = 1; i + 1 < n; ++i)
-                if (glm::distance(v.eye, dvec3(fold.s.x[i])) < 3.2)
-                    engine.label(v, fold.s.x[i],
+                if (glm::distance(v.eye, dvec3(x[i])) < 3.2)
+                    engine.label(v, x[i],
                                  std::string(aminoName(m.residues[fold.residue[i]].letter)) + " " +
                                      std::to_string(i + 1),
                                  ink(220, 230, 245, 190));
@@ -428,10 +456,15 @@ void ProteinSpace::drawRibosome(const View &v) {
 
 void ProteinSpace::drawKit(const View &v) {
     std::vector<CrowdBody> b(kit.s.part.size());
+    // The same mean as for a chain: with "Steady shape" the parts stop trembling and the machine that
+    // they build can be seen. Only the places are averaged, not the turns: a mean of turns means little.
+    std::vector<vec3> at(kit.s.part.size());
+    for (size_t i = 0; i < at.size(); ++i) at[i] = kit.s.part[i].pos;
+    const std::vector<vec3> &pos = motion == MotionSteady ? still.of(at, steadyKeep()) : at;
     for (size_t i = 0; i < b.size(); ++i) {
         auto &p = kit.s.part[i];
         const int k = kit.equal ? int(i) % 5 : kit.kindOf[i];
-        b[i] = {p.pos, uint32_t(kindOf[k]), vec4(p.turn.x, p.turn.y, p.turn.z, p.turn.w)};
+        b[i] = {pos[i], uint32_t(kindOf[k]), vec4(p.turn.x, p.turn.y, p.turn.z, p.turn.w)};
     }
     crowd->bodies(b);
     CrowdLook look;
@@ -474,6 +507,8 @@ void ProteinSpace::describe(Properties &p) {
                   .help = "0: the machine falls apart",
                   .wiki = "maths-go-model",
                   .format = "%.2f"});
+    describeMotion(p, "Heat. Water strikes it ten thousand billion times a second",
+                   "At 37 \u00b0C a water molecule strikes this protein about ten thousand billion times in a second, and every strike moves it. The shaking is the heat itself, and it is also what folds the chain: it tries shape after shape until one holds. Slow runs at a twelfth of the speed. Steady shape draws the mean of the last moments, which is what every measured structure is. Stages stops at each step of the fold.");
     p.group("Picture");
     if (folding()) {
         p.choice("style", "Style", style, {"Ribbon", "Ribbon and atoms", "All atoms", "Amino acids"});

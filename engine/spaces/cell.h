@@ -1,6 +1,7 @@
 // A complete living cell (see physics/minicell.h). Each protein has its measured atoms, thus the camera can go from the
 // complete cell to one atom without a stop.
 #pragma once
+#include "../core/steady.h"
 #include "../physics/minicell.h"
 #include "../render/crowd.h"
 #include "../world/space.h"
@@ -31,6 +32,8 @@ public:
     double horizon = 1440; // end of the time slider, minutes
 
     // ---- The selected molecule
+    Steady still;          // the mean place of each molecule, for the "Steady shape" setting
+    int divisionsAtStart = 0; // the number of divisions when the stages began
     uint32_t selected = 0; // CellCrowd::Body::id, 0 = none
     int gene = -1;         // number of the selected gene
     bool follow = false;   // the camera follows the selection
@@ -50,6 +53,11 @@ public:
     double crowding() const { return filled; }
 
     // ---- Space
+    // ---- The stages of the story, for the "Stages" setting of Space::motion
+    int stageCount() const override { return 5; }
+    const char *stageName(int i) const override;
+    bool stageDone(int i) const override;
+
     const char *name() const override { return "Cell"; }
 
     const char *scale() const override { return "10\u207b\u2077 m"; }

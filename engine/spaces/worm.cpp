@@ -307,6 +307,28 @@ std::string WormSpace::stage() const {
     return "All cells are in place";
 }
 
+// The eight stages, by the minute at which each one is reached. All of them are measured values; see
+// WormLife in physics/lifecycle.h for where the numbers come from.
+double WormSpace::stageTime(int i) {
+    const double t[] = {0, 150, measured, hatch, WormLife::moult[0], WormLife::moult[1],
+                        WormLife::moult[2], WormLife::adult};
+    return t[std::clamp(i, 0, 7)];
+}
+
+const char *WormSpace::stageName(int i) const {
+    static const char *t[] = {"One cell: the egg",
+                              "The first divisions",
+                              "All cells are in place",
+                              "It hatches and begins to crawl",
+                              "First moult",
+                              "Second moult",
+                              "Third moult",
+                              "An adult that lays eggs"};
+    return t[std::clamp(i, 0, 7)];
+}
+
+bool WormSpace::stageDone(int i) const { return clock >= stageTime(i); }
+
 void WormSpace::select(int cell) {
     selected = cell >= 0 && cell < int(embryo.cell.size()) ? cell : -1;
     // The cell must exist at this time, else the view jumps to the time of its birth.
@@ -330,7 +352,8 @@ void WormSpace::update(double dt) {
         cam.yaw += (aim - cam.yaw) * std::min(1., dt * .9);
         return;
     }
-    if (playing) clock = std::min(end_, clock + rate * dt);
+    if (playing) clock = std::min(end_, clock + shownRate() * dt); // "Slow" runs at a twelfth
+    holdAtStage();
     if (clock < measured) embryo.living(clock, live);
     // The young worm becomes six times as long as the egg. The camera goes back with it, but only while the
     // user does not move it: `autoDist` holds the last value that this function set.
@@ -687,6 +710,17 @@ void WormSpace::draw(const View &v) {
     }
     bodies.resize(at);
     kinds.resize(at);
+    // With "Steady shape" each cell is drawn where it has been over the last moments. A cell that only
+    // trembles then stands still, while a cell that really crawls to a new place still crawls, only
+    // smoothly. The beat of the body is a slow movement, thus it stays: this setting calms the jitter
+    // and not the worm.
+    if (motion == MotionSteady) {
+        static std::vector<vec3> at2;
+        at2.resize(at);
+        for (int i = 0; i < at; ++i) at2[i] = bodies[i].pos;
+        const std::vector<vec3> &place = still.of(at2, steadyKeep());
+        for (int i = 0; i < at; ++i) bodies[i].pos = place[i];
+    }
     // Far away a single cell is smaller than a pixel. The cells then melt into sheets: the skin becomes
     // one surface, the gut one tube and the muscle four bands, which is what a worm looks like under a
     // weak microscope. The cells only melt by colour when the colour shows the kind of tissue.
@@ -782,6 +816,8 @@ bool WormSpace::cancel() {
 }
 
 void WormSpace::describe(Properties &p) {
+    describeMotion(p, "It beats twice a second, and this clock runs hours in one second",
+                   "The worm beats its body about twice a second, and this clock runs hours in one second of yours. Its cells move as well: a cell of an embryo crawls over its neighbours to reach its place, and that is how the body takes shape. Slow runs at a twelfth of the speed. Steady shape calms the trembling of the cells and leaves the crawl. Stages stops at the egg, the hatching and each moult.");
     p.group("Picture");
     p.choice(
         "colours", "Colours", colours,

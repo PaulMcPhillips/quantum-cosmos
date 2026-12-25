@@ -289,13 +289,30 @@ void CellSpace::seek(double t) {
     twinWay = 0;
 }
 
+// The five stages of the life of a cell. A bacterium copies its DNA, then divides: these are the
+// steps that a person can see and name, and the model calculates all of them.
+const char *CellSpace::stageName(int i) const {
+    static const char *t[] = {"The cell as it stands", "The DNA is a quarter copied",
+                              "The DNA is half copied", "The DNA is copied",
+                              "The cell has divided in two"};
+    return t[std::clamp(i, 0, 4)];
+}
+
+bool CellSpace::stageDone(int i) const {
+    static const double want[] = {0, .25, .5, 1, 2};
+    if (i >= 4) return moment.divisions > divisionsAtStart;
+    return moment.copied >= want[std::clamp(i, 0, 3)];
+}
+
 void CellSpace::update(double dt) {
     live.damage = engine.ov.radiation ? std::max(live.damage, .2) : 0;
     if (!(live == used)) { // new conditions are valid from now on. The past stays as it was
         used = live;
         life.solve(live, horizon, clock);
     }
-    if (playing) clock = std::min(horizon, clock + rate * dt);
+    if (playing) clock = std::min(horizon, clock + shownRate() * dt); // "Slow" runs at a twelfth
+    if (motion != MotionStages || !playing) divisionsAtStart = moment.divisions;
+    holdAtStage();
     // The clock has no end. When it comes near the end of the calculated history, the model calculates
     // twice as much. At the same time it keeps only half of the samples for each minute, thus the memory
     // stays small. One sample for each ten minutes is the limit: the divisions must stay visible.
@@ -359,7 +376,10 @@ void CellSpace::update(double dt) {
         selected = 0;
     } else if (idle && playing && engine.wall - jobStart > 1 / 32.) {
         const auto m = moment;
-        const double ns = std::clamp(microseconds * 1000 * (engine.wall - jobStart), 1., 90.);
+        // "Slow" and "Steady shape" also slow the molecules themselves, which is the motion that makes
+        // this scene hard to watch. The lower limit falls with them, or the step would stay the same.
+        const double ns = std::clamp(microseconds * motionScale() * 1000 * (engine.wall - jobStart),
+                                     motionScale(), 90.);
         jobStart = engine.wall;
         job = std::async(std::launch::async, [this, m, ns] { return work(m, false, ns, 0); });
     }
@@ -552,11 +572,19 @@ void CellSpace::draw(const View &v) {
     list.clear();
     auto &parts = CellCrowd::parts();
     const vec3 way(0, float(twinWay), 0);
+    // With "Steady shape" the picture shows where each molecule has been over the last moments instead
+    // of where it is in this one. A molecule that only shakes then stands still, and one that really
+    // travels still travels: that is the difference the setting is there to show.
+    static std::vector<vec3> at;
+    at.resize(now_.bodies.size());
+    for (size_t i = 0; i < at.size(); ++i) at[i] = now_.bodies[i].pos;
+    const std::vector<vec3> &place = motion == MotionSteady ? still.of(at, steadyKeep()) : at;
     for (size_t i = 0; i < now_.bodies.size(); ++i) {
         CrowdBody b = now_.bodies[i];
         const int k = int(b.kind & 0xffff);
         const bool mine = now_.id[i] == selected && selected;
         if (!group[parts[k].group] && !mine) continue;
+        b.pos = place[i];
         b.kind = uint32_t(kindOf[k]) | (mine ? CrowdBody::selected : 0);
         list.push_back(b);
     }
@@ -704,6 +732,8 @@ void CellSpace::describe(Properties &p) {
     p.toggle("elements", "Colours of the elements", elements);
     p.number("microseconds", "Speed of the molecules", microseconds,
              {.unit = "\u00b5s per second", .least = 0, .most = 2.5, .wiki = "maths-cell-model"});
+    describeMotion(p, "Heat. The water pushes every molecule millions of times a microsecond",
+                   "A cell has no pump that carries a molecule from one end to the other. The water pushes each one millions of times in a millionth of a second, and the molecule arrives by chance; at this size chance is fast enough. The jitter is the transport. Slow runs at a twelfth of the speed. Steady shape draws where each molecule has been, thus the ones that only shake stand still. Stages stops at each step of the cell cycle.");
     p.group("Measurements");
     p.measure("energy", "Energy (ATP)", [this] { return moment.energy; }, {.unit = "mmol/l"});
     p.measure("proteins", "Proteins", [this] { return moment.protein * 1e6 / 330; });

@@ -4,6 +4,7 @@
 // exists here, and a simple model continues: the body becomes longer, it coils in the egg, and the young worm
 // hatches and crawls. The space marks this part as a model.
 #pragma once
+#include "../core/steady.h"
 #include "../physics/embryo.h"
 #include "../physics/lifecycle.h"
 #include "../render/cells.h"
@@ -21,6 +22,7 @@ public:
     double cut = 1;      // 1 = closed, 0 = open to the middle
     bool shell = true;   // show the egg
     bool tracks = false; // show the path of each cell
+    Steady still;        // the mean place of each cell, for the "Steady shape" setting
     int selected = -1;   // number of the cell, or -1
     bool follow = false;
 
@@ -45,6 +47,14 @@ public:
     int dead() const;
     int bodyNow(double minute) const; // how many cells of `body` exist at this minute
     std::string stage() const;
+
+    // ---- The stages of the story, for the "Stages" setting of Space::motion. These are the eight
+    // moments that a book on this worm names: the egg, the body built, hatching, the four moults, and
+    // the adult that lays its eggs.
+    int stageCount() const override { return 8; }
+    const char *stageName(int i) const override;
+    bool stageDone(int i) const override;
+    static double stageTime(int i);
 
     // ---- The rebuild: the worm comes apart and its cells build a person
     void startRebuild();

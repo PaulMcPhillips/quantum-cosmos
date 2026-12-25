@@ -120,6 +120,48 @@ public:
     // of the user that sets a speed turns it off.
     bool followZoom = true;
 
+    // ---- How much the picture calms things that move by themselves
+    //
+    // Some scenes show the world at the size at which heat itself moves matter. A protein at body heat
+    // is struck by water molecules about ten thousand billion times in a second, and every strike moves
+    // it; a worm beats its body twice a second and the clock of that scene runs hours in one second. All
+    // of that is true, and all of it is hard to watch. These settings do not change the physics: they
+    // change how much of it reaches the eye.
+    enum Motion {
+        MotionFull,   // every step, at the speed the slider says
+        MotionSlow,   // a twelfth of that speed, thus one shake lasts long enough to follow
+        MotionSteady, // the same slow speed, and the picture shows the mean shape, not one moment
+        MotionStages  // runs at full speed and stops at each stage, which the player then leaves
+    };
+    int motion = MotionFull;
+    int stage = 0;        // the stage that the player has reached
+    bool atStage = false; // true while the scene waits at a stage
+
+    // The part of the set speed that the picture really uses.
+    double motionScale() const { return motion == MotionSlow || motion == MotionSteady ? 1 / 12. : 1; }
+
+    double shownRate() const { return rate * motionScale(); }
+
+    // How much of the old mean a still picture keeps. 0 means no mean at all.
+    float steadyKeep() const { return motion == MotionSteady ? .93f : 0.f; }
+
+    // The stages of this scene, for MotionStages. A scene without stages gives none.
+    virtual int stageCount() const { return 0; }
+
+    virtual const char *stageName(int) const { return ""; }
+
+    virtual bool stageDone(int) const { return false; } // has the scene reached this stage?
+
+    // Stops the scene at the next stage. A scene with stages calls this at the end of its update.
+    void holdAtStage();
+
+    // Adds the control and its explanation to the menu. `why` is one short line that stands in the
+    // menu itself, and `because` the longer reason that the help shows; the wiki holds the whole story.
+    // Every scene that uses this offers the same four settings, thus a player who learns the control in
+    // one scene knows it in all of them.
+    void describeMotion(Properties &p, const char *why, const char *because,
+                        const char *wiki = "maths-thermal");
+
     // ---- What it is
     virtual const char *name() const = 0;
     virtual const char *scale() const = 0; // its typical length as a text
