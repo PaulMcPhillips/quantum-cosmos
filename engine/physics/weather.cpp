@@ -287,23 +287,33 @@ void Weather::reset(const AirSetup &s, int nx, int ny) {
         // The air rises where the flow to the north changes its direction with a fall, that is at the
         // equator and at every second border between the cells of wind.
         const double rise = std::max(0., std::cos(2 * cells * lat));
+        // How much of the sky each belt covers. The measured mean of the Earth is two thirds, with
+        // most of it in the belt of rain at the equator and in the belts of storms near 55 degrees,
+        // and least in the dry belts near 30 degrees, where the deserts of the Earth lie.
+        const double belt = .08 + .66 * std::pow(rise, .45);
         for (int i = 0; i < nx; ++i) {
+            const double lon = lonOf(i, nx);
             air.v[size_t(j) * nx + i] = float(q0);
-            // The amount that the model itself keeps where the air rises. Starting at that amount
-            // means the first picture already shows the belts of rain and the deserts between them.
-            cloud.v[size_t(j) * nx + i] = float(1.5e-4 * (.02 + .98 * std::pow(rise, .7)));
+            // A belt of cloud is never a ring. Waves run along it, as the fronts of the Earth do, and
+            // they lean because the wind is faster at the top of the belt than at its foot.
+            const double wave = .42 * std::sin(4 * lon + 3.1 * lat + s.seed) +
+                                .30 * std::sin(7 * lon - 5.0 * lat + 2.1 * s.seed) +
+                                .22 * std::sin(11 * lon + 8.0 * lat);
+            const double cover = std::clamp(belt * (1 + wave) + .04 * wave, .004, .93);
+            // The model keeps the water that gives this cover; see coverOf() below. Starting at the
+            // state that the model itself holds means the first picture already looks like weather.
+            cloud.v[size_t(j) * nx + i] = float(6e-5 * cover / (1 - cover));
         }
     }
-    // Noise on three scales breaks the belts: without it the planet would show clean stripes, and the
-    // storms would need many days of simulated time to grow out of the round-off error alone.
-    addNoise(cloud, tmp, seed, 1.1e-4f, 4);
-    addNoise(cloud, tmp, seed + 17, 6e-5f, 1);
-    addNoise(vort, tmp, seed + 991, 4e-5f, 2);
+    // Noise on two scales breaks the waves into single storms.
+    addNoise(cloud, tmp, seed, 5e-5f, 4);
+    addNoise(cloud, tmp, seed + 17, 3e-5f, 2);
+    addNoise(vort, tmp, seed + 991, 6e-5f, 2);
     for (auto &c : cloud.v) c = std::max(c, 0.f);
-    // A day and a half of weather before the first picture. A storm doubles in about a day, thus the
-    // belts already carry waves and swirls when the planet first appears, and not clean stripes. The
-    // cost is about a tenth of a second, once, and only for a planet that the camera comes near.
-    for (int n = 0; n < 72; ++n) onestep(1800, 0, 0);
+    // Three days of weather before the first picture. A storm doubles in about a day, thus the waves
+    // of the start are already swirls when the planet first appears. The cost is a quarter of a
+    // second, once, and only for a planet that the camera comes near.
+    for (int n = 0; n < 144; ++n) onestep(1800, 0, 0);
     clock = 0; // the clock counts the weather that the caller asked for, not this start
     makeImage();
 }
