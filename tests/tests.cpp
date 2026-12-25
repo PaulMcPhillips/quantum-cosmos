@@ -3347,21 +3347,111 @@ static void weather() {
         // The winds of the Earth: west winds at 45 degrees, east winds (the trade winds) at the equator.
         check("west winds in the middle latitudes", w.windAt(45 * k::pi / 180) > 2, w.windAt(.7854));
         check("trade winds blow to the west", w.windAt(10 * k::pi / 180) < 0, w.windAt(.1745));
-        // The belt of rain at the equator and the deserts at 25 degrees. The model must put more cloud
-        // at the equator than in the subtropics, as the real Earth does.
-        const auto &pix = w.image();
-        auto band = [&](double lat) {
-            const int j = std::clamp(int((k::pi / 2 - lat) / k::pi * w.height()), 0, w.height() - 1);
-            double sum = 0;
-            for (int i = 0; i < w.width(); ++i) sum += pix[size_t(j) * w.width() + i];
-            return sum / w.width();
-        };
-        check("the belt of rain at the equator is cloudier than the desert belt",
-              band(0) > band(25 * k::pi / 180) * 1.3, band(0) / std::max(band(25 * k::pi / 180), 1.));
+        // The belt of rain near the equator and the belts of desert at 25 to 35 degrees. The sun
+        // heats the tropics most, that air rises, and its water becomes cloud; the same air comes
+        // down again in the subtropics, warms, and its cloud goes away. This pair of numbers is
+        // therefore the plainest test that heat, and not the turn of the planet, drives the model.
+        // The belt of rain of the real Earth does not sit on the equator itself but a few degrees to
+        // the side of it, and the model does the same, thus the test takes the whole belt.
+        // Cloud cover saturates: a belt that is already white cannot become whiter, thus the rain
+        // shows the contrast far better than the cover does, and rain is what the belt is named for.
+        const double wet = w.rainBetween(0, 20), dry = w.rainBetween(25, 35);
+        check("the belt of rain gets 2 times the rain of the belt of desert", wet > dry * 2,
+              wet / std::max(dry, 1e-9));
+        check("the belt of rain is cloudier than the belt of desert",
+              w.cloudBetween(0, 20) > w.cloudBetween(25, 35) * 1.1,
+              w.cloudBetween(0, 20) / std::max(w.cloudBetween(25, 35), 1e-9));
         // No cell may become a number that is not a number: that would spread over the whole map.
         bool clean = true;
-        for (uint8_t v : pix) clean = clean && v <= 255;
+        for (uint8_t v : w.image()) clean = clean && v <= 255;
         check("the map holds only valid numbers", clean && w.meanCloud() == w.meanCloud(), 0);
+    }
+
+    // 4b. The solver of Helmholtz, which the half-implicit step of the model needs. For the same
+    //     function Y(1,0) the operator laplace - k now gives -(2/a^2 + k) times the function, thus the
+    //     answer must be -1/(2/a^2 + k) times it. The test uses a large k, where the diagonal rules
+    //     the matrix, and a small one, where the Laplace part does.
+    {
+        const int nx = 64, ny = 32;
+        const double a = 6.371e6;
+        for (double k : {1e-14, 1e-11}) {
+            SpherePoisson p;
+            p.prepare(nx, ny, a, k);
+            std::vector<float> rhs(size_t(nx) * ny), out;
+            for (int j = 0; j < ny; ++j)
+                for (int i = 0; i < nx; ++i)
+                    rhs[size_t(j) * nx + i] = float(std::sin((ny * .5 - j - .5) * k::pi / ny));
+            p.solve(rhs, out);
+            const double want = -1 / (2 / (a * a) + k);
+            double worst = 0;
+            for (size_t n = 0; n < rhs.size(); ++n)
+                if (std::fabs(rhs[n]) > .3)
+                    worst = std::max(worst, std::fabs(out[n] / (rhs[n] * want) - 1));
+            check("Helmholtz solver follows Y(1,0), error < 2 %", worst < .02, worst);
+        }
+    }
+
+    // 4c. The ground. The height file of the real Earth must give the right part of water and the
+    //     right highest mountain; an invented world must give the part of water that it was asked for.
+    {
+        const Surface g = Surface::earth(256, 128);
+        check("the map of the Earth loaded", g.ready(), g.nx);
+        if (g.ready()) {
+            double water = 0, weight = 0, top = 0;
+            for (int j = 0; j < g.ny; ++j) {
+                const double c = std::cos((g.ny * .5 - j - .5) * k::pi / g.ny);
+                for (int i = 0; i < g.nx; ++i) {
+                    water += g.seaAt(i, j) * c;
+                    weight += c;
+                    top = std::max(top, double(g.heightAt(i, j)));
+                }
+            }
+            near("water covers 71 % of the Earth", water / weight, .71, .07);
+            // One cell covers 150 km, thus it holds the mean of a whole range and not one peak. The
+            // highest cell of the Earth lies on the plateau of Tibet, between 4 and 6 km.
+            check("the highest ground of the Earth is 4 to 6 km", top > 4000 && top < 6000, top);
+        }
+        const Surface made = Surface::invent(.3, 5000, 7, 128, 64);
+        double wet = 0;
+        for (float v : made.sea) wet += v;
+        near("an invented world keeps the part of water it was given", wet / made.sea.size(), .3, .2);
+    }
+
+    // 4d. The Earth with its real ground, which is what the game shows. Every check here is one of the
+    //     forces that Paul described: heat lifts the air, the sea feeds the cloud, and a mountain
+    //     wrings the water out of the wind that must climb it.
+    {
+        AirSetup earth2 = earth;
+        earth2.ground = groundFor("Earth", earth2, 8848);
+        Weather w;
+        w.reset(earth2, 256, 128);
+        for (int day = 0; day < 21; ++day) w.step(k::day, std::fmod(day * .37, 1.) * 2 * k::pi - k::pi, 0, 48);
+        // Warm ground lifts the air above it. This is the force that makes every pressure system.
+        check("air over warm ground rises faster than air over cold ground", w.warmRise() > 1e-4,
+              w.warmRise());
+        // Where the air rises, cloud forms; where it sinks, cloud goes away.
+        const double up = w.cloudWhere(true), down = w.cloudWhere(false);
+        check("rising air is 1.2 times cloudier than sinking air", up > down * 1.2,
+              up / std::max(down, 1e-9));
+        // Open water feeds the air and dry ground does not.
+        const double sea = w.cloudOver(true), land = w.cloudOver(false);
+        check("the sea is 1.15 times cloudier than the land beside it", sea > land * 1.15,
+              sea / std::max(land, 1e-9));
+        // A wind that must climb a range cools and drops its water on the way up. The other side of
+        // the range stays dry: this is the rain shadow, and it is why one side of the Andes is a
+        // forest and the other a desert.
+        const double climb = w.rainSlope(true), fall = w.rainSlope(false);
+        check("rain on the slopes the wind climbs is 3 times the rain on the slopes it leaves",
+              climb > fall * 3, climb / std::max(fall, 1e-9));
+        // Dry ground holds almost no heat and swings far between day and night; the sea mixes its
+        // heat through fifty metres of water and hardly changes. This difference drives a monsoon.
+        check("the land swings more than 15 K between day and night", w.groundSwing(false) > 15,
+              w.groundSwing(false));
+        check("the sea swings less than half as much as the land",
+              w.groundSwing(true) < w.groundSwing(false) * .5, w.groundSwing(true));
+        // The Earth gets 2.7 mm of rain in a day, taken over the whole planet and the whole year.
+        check("the Earth gets 1 to 8 mm of rain in a day", w.meanRain() > 1 && w.meanRain() < 8,
+              w.meanRain());
     }
 
     // 5. A planet with bands. Jupiter has no ground, thus its storms come from the jets, and the model
@@ -3425,6 +3515,7 @@ static void weather() {
 //
 // The clock of a scene takes its speed from the size of the picture: the user sees one turn of whatever
 // fills the screen in about six seconds. These checks hold the formulas to the real sky.
+
 static void pacing() {
     // 1. Kepler's third law against the solar system. The unit of length is the kilometre and GM of the
     //    Sun is 132 712 440 042 km^3/s^2, thus one astronomical unit must give one year.

@@ -29,6 +29,10 @@ AirSetup airOf(const PlanetLook &p, double radiusKm, double spin) {
     } else {
         a.poleDrop = std::clamp(60 / (1 + a.airDensity), 3., 80.);
         a.water = p.kind > .9f ? .8 : 0; // kind 1 = a world with seas
+        // A world that the player made needs a ground of its own: its seas feed the clouds and its
+        // mountains make the rain. The name of the cache is the seed, thus two worlds with the same
+        // seed share one map and a new world builds its own.
+        a.ground = groundFor("made" + std::to_string(int(p.seed * 1000)), a, 2000 + p.seed * 4000);
     }
     return a;
 }
