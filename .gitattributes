@@ -1,0 +1,4 @@
+# The browser build is binary. Git must not change its line ends.
+*.wasm binary
+*.data binary
+*.bin binary

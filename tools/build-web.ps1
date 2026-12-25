@@ -68,7 +68,8 @@ Get-ChildItem $Out -File | ForEach-Object {
 if ($Publish) {
     $play = "$proj\docs\play"
     New-Item -ItemType Directory -Path $play -Force | Out-Null
-    Copy-Item "$Out\*" $play -Force
+    # quantumcosmos.html stays out: index.html is the same page under the name that a server opens.
+    Copy-Item "$Out\index.html", "$Out\quantumcosmos.js", "$Out\quantumcosmos.wasm", "$Out\quantumcosmos.data" $play -Force
     Write-Host "copied to docs\play"
 }
 
