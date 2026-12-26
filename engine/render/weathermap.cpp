@@ -82,7 +82,10 @@ WeatherMaps::Slot *WeatherMaps::find(const std::string &name, const AirSetup &ai
     s->name = name;
     s->model.setDetail(detail);
     s->model.reset(air, grid, grid / 2);
-    s->tex = makeMap(s->model.width(), s->model.height(), GL_R8);
+    // Four channels, because the picture carries four numbers: the depth of the water cloud, the
+    // depth of the ice cloud above it, how much of the cell is covered, and the wind. See
+    // Weather::paintFine.
+    s->tex = makeMap(s->model.width(), s->model.height(), GL_RGBA8);
     return s;
 }
 
@@ -138,7 +141,7 @@ void WeatherMaps::apply(PlanetLook &p, const std::string &name, const AirSetup &
         s->model.step(s->pending, sunLon, sunLat, 2, year);
         s->pending = 0;
         s->step = wall;
-        glTextureSubImage2D(s->tex, 0, 0, 0, s->model.width(), s->model.height(), GL_RED,
+        glTextureSubImage2D(s->tex, 0, 0, 0, s->model.width(), s->model.height(), GL_RGBA,
                             GL_UNSIGNED_BYTE, s->model.image().data());
     }
     // The model comes in slowly while the camera approaches, thus the cloud of the map does not jump
@@ -147,6 +150,8 @@ void WeatherMaps::apply(PlanetLook &p, const std::string &name, const AirSetup &
     s->mix += std::clamp(want - s->mix, -.03f, .03f); // at most three parts in a hundred in each frame
     p.cloudSim = s->tex;
     p.cloudMix = s->mix;
+    p.cloudAge = float(s->model.age());
+    p.cloudPerMetre = float(1. / std::max(air.radius, 1.));
     p.simBands = set.banded;
     if (!set.banded) p.clouds = std::max(p.clouds, cloudy * s->mix);
 }

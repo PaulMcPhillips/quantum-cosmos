@@ -51,14 +51,100 @@ Four things move water:
    gives warms the air, which raises the limit again. The two are solved together in one step.
 4. **Rain.** Drops that grow large enough fall out (Kessler, 1969). The threshold is a number for the
    inside of a cloud, so it is scaled by how much of the cell is cloud, as Sundqvist (1978) joins them.
+   Where that threshold sits decides how thick every cloud on the planet looks, and it cannot be taken
+   from a textbook: Kessler quotes half a gram in each cubic metre, which is measured inside a cloud,
+   while this model carries a mean over a layer 1500 m deep. So it is pinned to the observation
+   instead, at the value that leaves the water path satellites report: 80 g in each square metre of
+   liquid cloud, which over a column of 1838 kg is 4.35e-5 of its mass.
+5. **Virga.** Rain that falls through air below saturation evaporates on the way down, and in a dry
+   place much of it never lands. The grey streaks that hang under a cloud and stop in mid air are rain
+   doing this. Two fifths of the drizzle is lost under a shallow cloud in the dry belt and almost none
+   in the rain belt, and that difference is most of what tells the two belts apart. Rain from a deep
+   tower is left alone: it falls down a column its own downdraught has already saturated.
 
 ## How much of a cell is cloud
 
-A cell of the grid is 150 km wide and the cloud inside it is never spread evenly. The part that is
-white follows how near the mean air is to its limit, not how much water the cell holds in all. Below
-about two fifths of the limit there is none. This one curve is what keeps the subtropical oceans
-clear: the air there is wet in absolute terms, because the sea under it is warm, but it is warm air
-and could hold far more.
+A cell of the grid is 150 km wide and the cloud inside it is never spread evenly. The covered part
+follows how near the mean air is to its limit, not how much water the cell holds in all. That is the
+straight ramp of Smith (1990), and it is what keeps the subtropical oceans clear: the air there is wet
+in absolute terms, because the sea under it is warm, but it is warm air and could hold far more.
+
+Humidity alone is not enough, and this is worth saying plainly, because getting it wrong is what made
+the planet look painted. The model's humidity is a mean over 1500 m of depth and its range across the
+planet is narrow. Any single curve from one narrow range gives another narrow range, so the whole
+planet comes out evenly half covered, and a photograph of the Earth is never evenly anything. A
+measured cloud map piles up at both ends: a quarter nearly clear, a third nearly solid, little between.
+
+What separates the two is whether the air is going up or down. Air that sinks warms as it comes down,
+its limit climbs away from it and the cell clears; air that rises cools, meets its limit and goes
+over. So the foot of the ramp moves with the speed upwards, and the clear sky falls where the real
+planet keeps it: over the Sahara, over Australia, off Peru, over the middle of a summer continent.
+
+## How the cloud is drawn
+
+Everything above decides how much water is where. Turning that into a picture is the other half, and
+it is a chain of published relations with no number left free after the water path.
+
+**Water path to optical depth.** For drops much larger than the wavelength, `tau = 3 W / (2 rho r)`,
+with `W` the water in a column of one square metre, `rho` the density of water and `r` the radius of
+the drops. Drops are 12 to 13 micrometres across the sea and 10 to 11 over land, because land air
+carries more dust for water to gather on and makes more and smaller drops out of the same water. Put
+the measured 80 g/m2 through it at 12.9 micrometres: it gives 9.3, and MODIS measures 9.9.
+
+All of the water of a cell stands in its covered part, so the water path inside the cloud is the mean
+over the cell divided by that part. This matters more than anything else here. A sky of a few deep
+clouds and a sky of one thin sheet can hold the same water and look nothing alike, and only that
+division tells them apart.
+
+**Optical depth to brightness.** A cloud of drops does not swallow visible light, it only turns it
+round, so what it does not send back it lets through, and one number does both jobs:
+
+```
+albedo = (1 - g) tau / ((1 - g) tau + 2 mu)
+```
+
+`g` is how strongly one drop throws light forward, 0.85 for water and lower for ice, and `mu` is the
+cosine of the angle of the Sun. Held against a measurement: Cahalan and others (1994) report marine
+stratocumulus of optical depth 15 sending back 0.69 of the light with the Sun 60 degrees from
+overhead, and the formula gives 2.25 / 3.25 = 0.69.
+
+The shape of that curve is the whole reason a sky is not a blanket. It climbs slowly: depth 5 sends
+back a quarter of the light, depth 15 two thirds, and only past 30 does a cloud go white. Most of the
+sea carries depth 2 to 8, which has to read as haze and not as snow. Turning the water straight into a
+shade of grey, which is what this program did before, puts every one of those at white.
+
+Because one number does both jobs, the shadow a cloud throws on the sea below cannot disagree with how
+bright it looks from above. Thin cloud casts a weak shadow and a deep tower a dark one, with nothing
+left to tune.
+
+**Two decks, not one.** Water cloud and ice cloud are kept apart and drawn at their measured heights,
+2.5 km and 8.3 km. The ice is the anvil a storm spreads at its top and the veil it leaves behind, and
+it is thinner and greyer because ice crystals are large and send light back less strongly. Standing at
+different heights they slide across each other as the camera moves, which is what makes the sky over a
+planet look deep instead of painted on.
+
+**The grain between the cells.** One cell holds hundreds of clouds and the model knows only their
+total. What fills in the rest is not invention either: aircraft flew through marine stratocumulus and
+measured both how the water is spread and how it is shared out (Cahalan and others, 1994). The
+spectrum is a power law in `k^(-5/3)` and the amounts follow a lognormal curve. A sum of octaves whose
+amplitude falls by `2^(-1/3)` each time has exactly that spectrum, which is why the gain is 0.794 and
+not the usual half: a half gives `k^(-3)`, far too smooth, and that is what makes computer cloud look
+like soft blobs.
+
+The coarse octaves say where there is cloud at all, in lumps of 2500, 1250 and 625 km, which is the
+range of sizes a cloud system comes in. The fine ones say how thick it is there, down to 20 km when
+the camera is close. Keeping the two apart is what stops the planet reading as even popcorn: holes the
+size of a sea, grain the size of a cloud.
+
+Where the model says a cell is half covered, half of it is cut away as clear sky. The field is
+lognormal, so its quantiles are known and the cut that leaves exactly the covered part standing is a
+plain function of that part; the water over the cell does not change. Weather models share out their
+own sunlight between the clear and the cloudy parts of a cell the same way (Raisanen and others, 2004).
+
+**It travels.** The grain is read in a frame the wind of the model drags along, so the shapes move
+with the air instead of standing still while the field slides under them. Dragging a noise field along
+a wind stretches it without end, so it is read twice, half a period apart, and the two readings are
+crossfaded: each one is young while it is shown and is dropped before it smears (Neyret, 2003).
 
 ## The crowd of single clouds
 
@@ -102,10 +188,10 @@ test. `qc_tests earth` runs the real Earth for thirty July days and compares bel
 | Storm belt, south | 0.6 | 3.0 |
 | Whole planet | 2.4 | 2.7 |
 
-White cloud covers 0.48 of the planet, against the 0.50 a photograph from space shows. (Satellites
-count 0.67 as cloudy, but more than a third of that is thin ice high up that you see straight
-through.) The ground settles at 283 K and the air 3 K above it. Convective energy in the tropics
-comes out near 430 J/kg.
+Against measurement: 0.59 of the planet counts as cloudy against the 0.67 satellites report, with
+0.61 over the sea against 0.72 and 0.53 over the land against 0.55. Cloud optical depth comes out at
+12.8 against 9.9. The ground settles at 283 K and the air 3 K above it. Convective energy in the
+tropics comes out near 430 J/kg.
 
 ## Where it is wrong
 
@@ -120,10 +206,15 @@ more time.
 **The storm belt of the summer half is too dry as well**, by a little over a third, for the same
 reason and to a smaller degree.
 
-**The dry belts hold too much low cloud.** They should hold some: a grey deck of stratocumulus lies
-over the eastern half of every subtropical ocean. The model makes about a third more of it than
-satellites count, which leaves the dry belts reading as slightly cloudier than the rain belt even
-though they rain only two thirds as much.
+**The rain belt at the equator is a fifth too dry**, 3.4 mm a day against 4.3. The evaporation of
+falling rain that fixed the dry belts takes a little too much from the equator with them.
+
+**The cloud is a third thicker than it should be and covers too little of the sky**, optical depth
+12.8 against 9.9 and cover 0.59 against 0.67. These are one fault seen from two sides: the total water
+is right, so the same water spread over more of the sky would be thinner by the same amount.
+
+**Half the planet reads as nearly solid cloud**, where a measured map gives a quarter to a third. The
+clear end is about right at a sixth. The ramp saturates too readily once the air starts rising.
 
 ## What it costs
 

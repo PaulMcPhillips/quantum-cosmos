@@ -45,6 +45,8 @@ struct PlanetLook {
     // with bands keeps the bands of its map and the model adds only the vortices that move.
     GLuint cloudSim = 0;
     float cloudMix = 0;
+    float cloudAge = 0;      // simulated seconds the air has run, to carry the fine cloud on the wind
+    float cloudPerMetre = 0; // radians of arc for each metre along the ground, = 1 / radius
     bool simBands = false;
     float relief = 0; // planet radii for each metre of height
     bool earth = false;

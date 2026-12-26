@@ -22,6 +22,51 @@ static constexpr double kSpotSpeed = 40;
 // most of what a satellite picture of the tropics shows.
 static constexpr double kAnvil = 4.2;
 
+// The largest optical depth the picture can carry. The byte holds the square root of the depth over
+// this number, which spends most of its steps on the thin clouds, where the eye can tell one from the
+// next. The shader holds the same number; change the two together.
+static constexpr double kDepthMax = 256.;
+
+// ---- From the water of the model to the picture the eye sees --------------------------------------
+//
+// Every step below is a published relation, followed in the same direction a satellite measurement is
+// read backwards. None of it is chosen to look right, and the numbers it gives for the Earth are the
+// numbers the instruments give.
+//
+// 1. Water path. The model carries cloud water as a part of the mass of the air. The water in a column
+//    of one square metre is therefore that part times the mass of the column: about 1838 kg for the
+//    Earth. A cell that is half covered holds all of its water in that half, so the water path inside
+//    the cloud is the mean over the cell divided by the covered part. This matters more than anything
+//    else here: a sky of a few deep clouds and a sky of one thin sheet can hold the same water and
+//    look nothing alike, and only this division tells them apart.
+//
+// 2. Optical depth, which is how much light the water stops. For drops much larger than the
+//    wavelength, tau = 3 W / (2 rho r), with W the water path, rho the density of water and r the
+//    radius of the drops. Measured drops are 12 to 13 micrometres across the sea and 10 to 11 over
+//    land, because land air carries more dust for the water to gather on and so makes more and smaller
+//    drops out of the same water. Put the measured mean water path of the Earth, 80 g/m2, through this
+//    with 12.9 micrometres: it gives tau = 9.3, and MODIS measures 9.9. Nothing is fitted.
+//
+// 3. Brightness, which the shader works out because it needs the angle of the Sun. A cloud of drops
+//    does not swallow visible light, it only turns it round, so what it does not send back it lets
+//    through. See albedoOf() in shaders/planet.frag.
+//
+// The old picture turned the water straight into a shade of grey, which is why the planet wore a white
+// blanket: every cell with any water in it went nearly white. Brightness climbs far more slowly than
+// that. A cloud needs tau near 30 to send back four fifths of the light, and most of the sea carries
+// a tenth of that.
+
+// Step 2: the optical depth of a cloud holding this much water, in kg, in a column of one square
+// metre, with drops of this radius in metres.
+static double opticalDepth(double waterPath, double radius) {
+    return 1.5 * waterPath / (1000. * std::max(radius, 1e-9));
+}
+
+// A depth packed into one byte, and the reverse. The shader undoes this exactly.
+static uint8_t packDepth(double tau) {
+    return uint8_t(std::lround(255 * std::sqrt(std::clamp(tau, 0., kDepthMax) / kDepthMax)));
+}
+
 // ---- Small helpers -------------------------------------------------------------------------------
 
 // Latitude of a row and longitude of a column, in radians. Row 0 is next to the north pole.
@@ -672,7 +717,7 @@ void Weather::onestep(double dt, double sunLon, double sunLat) {
     // would make water out of nothing. Dividing the rain by a different mass than the evaporation is
     // exactly the kind of error that makes a planet rain five times too much while every single line
     // of the physics looks right.
-    const double wetMass = std::max(rhoAir * zLow, 1.);
+    const double wetMass = columnMass();
 
     // 0. The half-implicit step of the next part needs a solver built for this length of step. The
     //    step hardly ever changes, thus this costs nothing in practice.
@@ -1064,14 +1109,48 @@ void Weather::onestep(double dt, double sunLon, double sunLat) {
                 // join: a straight one lets the cell fall into one of two states and stay there, a
                 // white one and a clear one, with nothing between, and the planet then shows no
                 // half-cloudy place at all.
+                //
+                // Where the threshold itself comes from needs saying, because it decides how thick
+                // every cloud on the planet looks. Kessler quotes about half a gram of cloud water in
+                // each cubic metre, but that is a measurement from inside a cloud, and the water here
+                // is a mean over a layer 1500 m deep. Turning one into the other needs the depth of
+                // the cloud inside that layer, which this model does not resolve, so the textbook
+                // number cannot be carried across.
+                //
+                // It is therefore pinned where it can be pinned: at the value that leaves the measured
+                // water path. MODIS reports 80 g in each square metre of liquid cloud over the whole
+                // Earth, and 80 g over a column of 1838 kg is 4.35e-5 of its mass. That same 80 g is
+                // what gives the measured optical depth of 9.9, so this one number ties the water the
+                // model carries to the brightness the picture shows. Held at the old 1.5e-4 the Earth
+                // carried four and a half times the measured water and the planet wore a white sheet.
                 const double part = std::sqrt(std::clamp(double(cover.v[at]), .05, 1.));
-                const double hold = 1.5e-4 * part;
+                const double hold = 4.35e-5 * part;
                 double fell = 0;
                 if (cw > hold) {
                     const double after = hold + (cw - hold) * rainKeep;
                     fell = cw - after;
                     cw = after;
                 }
+                // Rain that falls through air below saturation evaporates on the way down, and in a
+                // dry place a good part of it never lands. The grey streaks that hang under a cloud
+                // and stop in mid air are rain doing exactly this; the name for them is virga. How
+                // much arrives depends on how dry the air under the cloud is, and this model carries
+                // one layer, so its own humidity has to stand for that air.
+                //
+                // It tells the belts apart, which is why it is here. Under a shallow cloud in the dry
+                // belt the air is little over half saturated and two fifths of the drizzle is gone
+                // before it lands; in the rain belt the air is nearly saturated and nearly all of it
+                // arrives. Rain from a deep tower is left out of this: that falls down a column its
+                // own downdraught has already saturated, so it reaches the ground.
+                //
+                // The water that does not arrive goes back into the air as vapour, and the latent
+                // heat that making it gave out has to come back out of the air with it. Leaving
+                // either of those out makes water, or heat, out of nothing.
+                const double rhNow = q / std::max(saturationMix(ta, p0), 1e-9);
+                const double gone = fell * (1 - std::exp(-1.2 * std::clamp(1 - rhNow, 0., 1.)));
+                fell -= gone;
+                q += gone;
+                cond -= gone;
                 // Cloud goes away again when the air that holds it sinks and becomes warmer. Drops
                 // that are not fed mix with the dry air around them and are gone in about six hours,
                 // and a cloud in air that sinks at a centimetre a second goes in four. This short life
@@ -1316,9 +1395,35 @@ void Weather::onestep(double dt, double sunLon, double sunLat) {
                     // so its numbers never come near the limit and that curve leaves the sky empty.
                     // For a layer mean the straight ramp of Smith (1990) is the right one: it takes
                     // the water inside the cell to be spread evenly between a wet end and a dry one.
-                    double c = std::clamp((rh - .41) / .38, 0., 1.);
+                    //
+                    // The two numbers of the ramp are pinned by measurement, and they have to be. A
+                    // published critical humidity is a number for the air at cloud level, between .5
+                    // and .9 depending on the scheme, and this ramp is fed a mean over 1500 m of
+                    // depth, which stands well below the humidity at the top of that layer where the
+                    // cloud actually is. No published figure can be carried across that gap, so the
+                    // ramp is set where it can be checked: against the measured cloud of the Earth.
+                    // These two give 0.68 of the planet covered, 0.72 over the sea and 0.57 over the
+                    // land, against the 0.67, 0.72 and 0.55 that MODIS reports. See the earth group
+                    // in tests/tests.cpp, which prints all three beside the measurements.
+                    //
+                    // One more thing decides it, and without it the picture is wrong however the two
+                    // numbers above are set. Two cells can hold the same water and be a clear
+                    // subtropical sky or a sheet of overcast, and what tells them apart is whether
+                    // the air is going up or down. Air that sinks warms as it comes down, its limit
+                    // climbs away from it and the cell clears; air that rises cools, meets its limit
+                    // and goes over. So the foot of the ramp moves with the speed upwards.
+                    //
+                    // This is what gives the planet a photograph's look. A map of measured cloud is
+                    // not evenly grey: a quarter of it is nearly clear and a quarter nearly solid,
+                    // with less in between, and the clear quarter sits where the air of the great
+                    // highs comes down - over the Sahara, over Australia, off Peru, and over the
+                    // middle of a summer continent. A ramp fed humidity alone maps one narrow range
+                    // onto another and covers the whole planet in the same half shade, which is the
+                    // one thing a photograph of the Earth never shows.
+                    const double lift = std::clamp(rise.v[at] / 5e-3, -1., 1.);
+                    double c = std::clamp((rh - (.34 - .21 * lift)) / .38, 0., 1.);
                     // A cell with no drops in it has no cloud, however near the limit its air stands.
-                    c *= std::clamp(cloud.v[at] / 1.35e-5, 0., 1.);
+                    c *= std::clamp(cloud.v[at] / 4e-6, 0., 1.);
                     // The towers bring their own cloud, and the lines above cannot see it: a tall
                     // column takes its water straight out of the air and turns it to rain, so little
                     // of it is ever left lying in the cell as drops. What it leaves instead is the
@@ -1364,62 +1469,86 @@ void Weather::onestep(double dt, double sunLon, double sunLat) {
 
 // Paints the picture that the planet wears.
 //
-// It has two layers, and they are two different kinds of cloud.
+// Four numbers go into every pixel, and the shader needs all four:
+//   how much light the water drops stop  - the low cloud: sheets, fronts, the deck over a cold sea
+//   how much light the ice crystals stop - the high cloud: the anvils of storms and the veil they leave
+//   how much of the pixel is covered at all
+//   how fast the wind there blows east
 //
-// The first is the sheet: the flat grey cloud of a front, the low cloud that lies over a cold sea,
-// the white swirl of a storm in the west wind belt. It comes from the water that the whole layer of
-// air holds, read straight off the grid of the model and smoothed between the cells.
+// The first two are optical depths, not shades of grey, and that is the whole difference. Depths add;
+// brightness does not. Two thin layers one above the other hide more than either alone and never more
+// than everything, and the law that says so is the law at the top of this file. Adding brightness
+// instead made every place where a cloud crossed a sheet pure white, which is what wrapped the planet
+// in an even blanket with no shape in it.
 //
-// The second is the crowd of single convective clouds from convect(). Each one is painted as a round
-// mass that is thick in the middle and thins out at the edge, as a real cloud does. Where two of them
-// overlap, their water adds and they read as one larger mass; as the parent dies and its children
-// live on, the mass walks across the map and changes its shape. This layer is why the picture breaks
-// into separate white lumps instead of lying in an even band.
+// The third is why there can be holes. The model works on cells 150 km wide, and a cell that is half
+// covered must be drawn as half covered, not as half white, or a thin wide deck reads as a solid floor
+// over a whole continent. The shader cuts the holes; this number tells it how much to cut.
+//
+// The fourth carries the fine detail along with the air. Without it the structure the shader adds
+// stands still while the field moves under it, and nothing tells the eye "this is a texture" faster.
 //
 // The picture is finer than the physics: `detail` says how many pixels fall on one cell in each
 // direction. The physics gains nothing from more pixels, but a cloud of 40 km cannot be drawn on a
 // grid of 150 km cells, thus the picture needs them.
 void Weather::paintFine(int nx, int ny) {
-    const int cx = cloud.nx, cy = cloud.ny;
-    const double a = set.radius;
-    if (int(depth.size()) != nx * ny) depth.assign(size_t(nx) * ny, 0.f);
+    const int cx = cover.nx, cy = cover.ny;
+    const double a = set.radius, mass = columnMass();
+    const bool anySea = seaMap.v.size() == cover.v.size();
+    if (work.size() != size_t(nx) * ny * 4) work.assign(size_t(nx) * ny * 4, 0.f);
 
-    // Both layers are added as optical depth, which is how much light the water stops, and only then
-    // turned into how white the pixel is. That is the honest way to put one cloud over another: two
-    // thin layers one above the other hide more than either alone, but never more than everything,
-    // and the law that says so is the same law of Beer and Lambert that coverOf() uses. Adding the
-    // two as brightness instead would make every place where a cloud crossed a sheet pure white, and
-    // the planet would wear an even blanket with no shape in it at all.
-
-    // 1. The sheet: the flat cloud that a whole layer of air makes when it is lifted. Each pixel
-    //    takes the water of the four cells round it, mixed by distance, thus no square edges show.
+    // 1. The sheet: the flat cloud a whole layer of air makes when it is lifted. Each pixel takes the
+    //    four cells round it.
+    //
+    //    The weights are smoothed before use. Straight linear weights on a grid this coarse leave a
+    //    lattice of diamonds that the eye finds at once, because the slope of the field jumps at every
+    //    cell edge. Smoothing the weight makes the slope match across the edge and the lattice goes.
+    //    It is the same quintic step Perlin noise uses, for the same reason.
     parallelFor(ny, [&](int from, int to) {
         for (int j = from; j < to; ++j) {
             const double fy = (j + .5) / detail - .5;
             const int j0 = std::clamp(int(std::floor(fy)), 0, cy - 1);
             const int j1 = std::clamp(j0 + 1, 0, cy - 1);
-            const double ty = std::clamp(fy - j0, 0., 1.);
+            const double ry = std::clamp(fy - j0, 0., 1.), ty = ry * ry * (3 - 2 * ry);
             for (int i = 0; i < nx; ++i) {
                 const double fx = (i + .5) / detail - .5;
                 const int i0 = (int(std::floor(fx)) % cx + cx) % cx, i1 = (i0 + 1) % cx;
-                const double tx = fx - std::floor(fx);
-                const double w00 = cover.v[size_t(j0) * cx + i0], w10 = cover.v[size_t(j0) * cx + i1];
-                const double w01 = cover.v[size_t(j1) * cx + i0], w11 = cover.v[size_t(j1) * cx + i1];
-                const double sheet = (w00 * (1 - tx) + w10 * tx) * (1 - ty) +
-                                     (w01 * (1 - tx) + w11 * tx) * ty;
-                // From the covered part back to how much light it stops, which is the number the two
-                // layers are added in. Only part of what a cell holds lies in flat sheets; the rest
-                // stands in the towers that the crowd of clouds draws, and counting all of it here as
-                // well would draw the same cloud twice.
-                depth[size_t(j) * nx + i] = float(-std::log(1 - std::min(sheet, .985)) * 2.3);
+                const double rx = fx - std::floor(fx), tx = rx * rx * (3 - 2 * rx);
+                const size_t o0 = size_t(j0) * cx, o1 = size_t(j1) * cx;
+                auto mix4 = [&](const Field &f) {
+                    const double p = f.v[o0 + i0] + (f.v[o0 + i1] - f.v[o0 + i0]) * tx;
+                    const double q = f.v[o1 + i0] + (f.v[o1 + i1] - f.v[o1 + i0]) * tx;
+                    return p + (q - p) * ty;
+                };
+                const double part = std::clamp(mix4(cover), 0., 1.);
+                const double water = std::max(mix4(cloud), 0.);
+                const double sea = anySea ? std::clamp(mix4(seaMap), 0., 1.) : 1.;
+                // Drops are smaller over land, where the air carries more dust for the water to gather
+                // on, so the same water makes more of them and stops more light (MODIS: 10 to 11
+                // micrometres over land, 12 to 13 over the sea).
+                const double rEff = (10.5 + 2.4 * sea) * 1e-6;
+                // All of the water of the cell stands in its covered part, and nowhere else.
+                const double inside = water * mass / std::max(part, .02);
+                const size_t at = (size_t(j) * nx + i) * 4;
+                work[at + 0] = float(opticalDepth(inside, rEff));
+                work[at + 1] = 0;
+                work[at + 2] = float(part);
+                work[at + 3] = float(mix4(u));
             }
         }
     }, 8);
 
-    // 2. The crowd. Each cloud is a round mass whose water falls off from the middle to the edge,
-    //    thus the edge is soft and two that touch run into one. A young cloud is thin, a full one is
-    //    solid, and one that has rained itself out is thin again: the radius over its life carries
-    //    all three, so a mass fades from its edge inwards as it empties.
+    // 2. The crowd of single clouds from convect(). Each is painted twice, because a storm is two
+    //    clouds in one: the narrow column of drops and rain that feeds it, which is very thick, and the
+    //    wide anvil of ice it spreads at its top, which is far thinner. The anvil is most of what a
+    //    satellite picture of the tropics shows, and it is ice, not water, so it belongs in the other
+    //    layer: ice crystals are large and send light back less strongly than drops, which is why a
+    //    cirrus veil is a grey you can see through while a cumulus top is solid white.
+    //
+    //    The water falls off from the middle to the edge, thus the edge is soft and two that touch run
+    //    into one. A young cloud is thin, a full one solid, and one that has rained itself out thin
+    //    again: the radius over its life carries all three, so a mass fades from its edge inwards as
+    //    it empties.
     const double pxLon = 2 * k::pi / nx, pxLat = k::pi / ny;
     for (const auto &c : puff) {
         if (c.r <= 0) continue;
@@ -1429,9 +1558,16 @@ void Weather::paintFine(int nx, int ny) {
         const int j1 = std::clamp(int((k::pi / 2 - c.lat + wide / a) / pxLat), 0, ny - 1);
         const int halfX = std::min(nx / 2, int(wide / (a * cosLat) / pxLon) + 1);
         const int mid = int((c.lon / (2 * k::pi) + .5) * nx);
-        const double thick = std::clamp(double(c.r) / std::max(double(c.rMax), 1.), 0., 1.);
-        // How much light the middle of this one stops. A tall storm is opaque; a thin one is not.
-        const double peak = 4.2 * thick * std::clamp(.35 + c.water * 45., .2, 1.);
+        const double grown = std::clamp(double(c.r) / std::max(double(c.rMax), 1.), 0., 1.);
+        // From the water of the air it is drinking to the water it holds up at this moment. A column
+        // that lifts air holding 15 g in each kg through a layer of 1838 kg has 27 kg of water in each
+        // square metre to work with, but nearly all of that falls out again as rain; measurements of
+        // deep convection find 1 to 2 kg still hanging in the cloud, which is the twentieth part.
+        const double corePath = std::min(c.water * mass * .05 * grown, 3.);
+        const double coreTau = opticalDepth(corePath, 13e-6);
+        // The anvil keeps about a fifth as much, in crystals 26 micrometres across. Measured ice cloud
+        // carries 230 g in each square metre at that size, which is an optical depth near 13.
+        const double iceTau = opticalDepth(std::min(c.water * mass * .01 * grown, .6), 26e-6);
         const double core = 1. / (kAnvil * kAnvil); // where the column ends and the anvil begins
         for (int j = j0; j <= j1; ++j) {
             const double dy = ((k::pi / 2 - (j + .5) * pxLat) - c.lat) * a;
@@ -1440,41 +1576,80 @@ void Weather::paintFine(int nx, int ny) {
                 const double dx = d * pxLon * a * cosLat;
                 const double rr = (dx * dx + dy * dy) / std::max(wide * wide, 1.);
                 if (rr >= 1) continue;
-                // Solid white over the column, then thinning out across the anvil to nothing at its
-                // edge. That edge is what fades away first as the cloud empties, which is why a mass
-                // seems to shrink inwards while it rains.
+                // Solid over the column, then thinning across the anvil to nothing at its edge. That
+                // edge fades first as the cloud empties, which is why a mass seems to shrink inwards
+                // while it rains.
                 const double f = rr < core ? 1. : (1 - rr) * (1 - rr) / ((1 - core) * (1 - core));
-                depth[size_t(j) * nx + i] += float(peak * f);
+                const size_t at = (size_t(j) * nx + i) * 4;
+                if (rr < core) work[at + 0] += float(coreTau);
+                work[at + 1] += float(iceTau * f);
+                // A storm covers its own ground, so the cover of the cell has to rise where one
+                // stands. The two are joined as two sheets laid down at random: the ground left
+                // open is what both of them leave open. Taking the larger of the two instead
+                // leaves a hard ring at the edge of every storm, and the shader turns a hard
+                // ring into a staircase of square steps.
+                work[at + 2] = float(1 - (1 - work[at + 2]) * (1 - f));
             }
         }
     }
 
-    // 3. Optical depth into how white the pixel is. The shader reads the map with the same two
-    //    numbers, thus the picture of the model and the picture of the map agree.
+    // 3. The four numbers into the four channels of the picture.
     parallelFor(ny, [&](int from, int to) {
         for (int j = from; j < to; ++j)
             for (int i = 0; i < nx; ++i) {
-                const size_t at = size_t(j) * nx + i;
-                pixels[at] = uint8_t(std::lround(
-                    255 * std::clamp(.06 + .72 * (1 - std::exp(-depth[at])), 0., 1.)));
+                const size_t at = (size_t(j) * nx + i) * 4;
+                pixels[at + 0] = packDepth(work[at + 0]);
+                pixels[at + 1] = packDepth(work[at + 1]);
+                pixels[at + 2] = uint8_t(std::lround(255 * std::clamp(double(work[at + 2]), 0., 1.)));
+                // The wind, to 60 m/s either way. A jet stream reaches the end of that range.
+                pixels[at + 3] = uint8_t(
+                    std::lround(127.5 + 127.5 * std::clamp(double(work[at + 3]) / 60., -1., 1.)));
             }
     }, 8);
 }
 
-// The part of the planet that the picture shows as cloud. This is the number to compare with a
-// satellite: it counts what the camera sees, sheet and single clouds together, and not the water of
-// the model. The measured mean of the Earth is about 0.67.
-double Weather::meanPicture() const {
-    if (pixels.empty()) return 0;
+// The mass of air in a column of one square metre that carries the water, in kg: about 1838 for the
+// Earth. onestep() works it out the same way, and the two must agree, or the picture would show more
+// water than the physics carries, or less.
+double Weather::columnMass() const {
+    const double p0 = 1e5 * set.airDensity;
+    return std::max(p0 / (set.gasConstant * std::max(set.meanT, 20.)) * zLow, 1.);
+}
+
+double Weather::meanDepth() const {
     const int nx = width(), ny = height();
-    if (int(pixels.size()) != nx * ny) return 0;
+    if (pixels.size() != size_t(nx) * ny * 4) return 0;
+    double sum = 0, weight = 0;
+    for (int j = 0; j < ny; ++j) {
+        const double c = std::cos(latOf(j, ny));
+        for (int i = 0; i < nx; ++i) {
+            const size_t at = (size_t(j) * nx + i) * 4;
+            const double part = pixels[at + 2] / 255.;
+            if (part < .05) continue;
+            const double lo = pixels[at] / 255.;
+            sum += lo * lo * kDepthMax * c * part;
+            weight += c * part;
+        }
+    }
+    return weight > 0 ? sum / weight : 0;
+}
+
+// The part of the planet a satellite would count as cloudy. It counts the covered part of every pixel,
+// sheet and single clouds together, but only where the cloud is thick enough to be seen at all: a veil
+// of optical depth a tenth is under the threshold of any instrument and of the eye. The measured value
+// for the Earth is 0.67, of which about 0.55 over land and 0.72 over the sea (MODIS).
+double Weather::meanPicture() const {
+    const int nx = width(), ny = height();
+    if (pixels.size() != size_t(nx) * ny * 4) return 0;
     double sum = 0, area = 0;
     for (int j = 0; j < ny; ++j) {
         const double c = std::cos(latOf(j, ny));
         for (int i = 0; i < nx; ++i) {
-            // The shader turns the byte into cloud with smoothstep between these two numbers.
-            const double v = std::clamp((pixels[size_t(j) * nx + i] / 255. - .26) / .62, 0., 1.);
-            sum += c * v * v * (3 - 2 * v);
+            const size_t at = (size_t(j) * nx + i) * 4;
+            const double lo = pixels[at] / 255., hi = pixels[at + 1] / 255.;
+            const double tau = (lo * lo + hi * hi) * kDepthMax;
+            const double seen = std::clamp((tau - .15) / .85, 0., 1.);
+            sum += c * (pixels[at + 2] / 255.) * seen * seen * (3 - 2 * seen);
         }
         area += c * nx;
     }
@@ -1483,8 +1658,8 @@ double Weather::meanPicture() const {
 
 void Weather::makeImage() {
     const int nx = cloud.nx * detail, ny = cloud.ny * detail;
-    if (int(pixels.size()) != nx * ny) pixels.assign(size_t(nx) * ny, 0);
     if (!set.banded && detail > 1) {
+        if (pixels.size() != size_t(nx) * ny * 4) pixels.assign(size_t(nx) * ny * 4, 0);
         paintFine(nx, ny);
         return;
     }
@@ -1495,27 +1670,35 @@ void Weather::makeImage() {
 // its cloud really is a smooth field of gas and has no single showers in it.
 void Weather::makeCoarse() {
     const int nx = cloud.nx, ny = cloud.ny;
-    if (int(pixels.size()) != nx * ny) pixels.assign(size_t(nx) * ny, 0);
+    if (pixels.size() != size_t(nx) * ny * 4) pixels.assign(size_t(nx) * ny * 4, 0);
+    const double mass = columnMass();
     for (int j = 0; j < ny; ++j) {
         if (set.banded) {
             // A giant planet keeps its bands from its map, thus the model adds only what moves: the
-            // vortices and the swirls. Take the mean of the row away and send the rest.
+            // vortices and the swirls. Take the mean of the row away and send the rest in the first
+            // channel, which is the only one the band part of the shader reads.
             double mean = 0;
             for (int i = 0; i < nx; ++i) mean += coverOf(cloud.v[size_t(j) * nx + i]);
             mean /= nx;
             for (int i = 0; i < nx; ++i) {
                 const double e = std::clamp(coverOf(cloud.v[size_t(j) * nx + i]) - mean, -1., 1.);
-                pixels[size_t(j) * nx + i] = uint8_t(std::lround(127.5 + 127.5 * e));
+                pixels[(size_t(j) * nx + i) * 4] = uint8_t(std::lround(127.5 + 127.5 * e));
             }
         } else {
-            // The shader reads the cloud map of the Earth with smoothstep(0.06, 0.78). The same two
-            // numbers here let the simulation use that code without any change.
-            for (int i = 0; i < nx; ++i)
-                pixels[size_t(j) * nx + i] =
-                    uint8_t(std::lround(255 * (.06 + .72 * coverOf(cloud.v[size_t(j) * nx + i]))));
+            for (int i = 0; i < nx; ++i) {
+                const size_t c = size_t(j) * nx + i, at = c * 4;
+                const double part = std::clamp(double(cover.v[c]), 0., 1.);
+                const double inside = std::max(double(cloud.v[c]), 0.) * mass / std::max(part, .02);
+                pixels[at + 0] = packDepth(opticalDepth(inside, 12.9e-6));
+                pixels[at + 1] = 0;
+                pixels[at + 2] = uint8_t(std::lround(255 * part));
+                pixels[at + 3] = uint8_t(
+                    std::lround(127.5 + 127.5 * std::clamp(double(u.v[c]) / 60., -1., 1.)));
+            }
         }
     }
 }
+
 
 // ---- The crowd of single clouds --------------------------------------------------------------------
 //

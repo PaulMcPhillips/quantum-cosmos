@@ -154,7 +154,7 @@ struct Puff {
     float lon = 0, lat = 0; // where its middle is now, radians
     float r = 0;            // radius, metres. It grows while it is fed and shrinks while it rains
     float rMax = 0;         // the largest radius it will reach
-    float water = 0;        // water it holds, kg over each square metre of ground
+    float water = 0;        // the water of the air it drinks, kg in each kg of air
     float age = 0, life = 1; // seconds
     float top = 0;          // how high its top stands, metres. Tall clouds make lightning
     float rain = 0;         // what it is dropping now, mm a day
@@ -217,6 +217,13 @@ public:
 
     double meanCloud() const;   // part of the planet under the flat sheet of cloud, 0 to 1
     double meanPicture() const; // part that the picture shows as cloud: sheet and single clouds
+
+    // The mean optical depth of the water cloud over the part of the planet it covers. This is the
+    // number a satellite reports as the cloud optical thickness, and MODIS gives 9.9 for liquid
+    // cloud over the whole Earth. It is the one number that decides whether the picture comes out
+    // the right brightness: get it right and the shading cannot go far wrong, because every step
+    // after it is a published law with no free number left in it.
+    double meanDepth() const;
     double meanWater() const;  // mean water vapour, kg/kg
     double meanGround() const; // mean temperature of the ground and sea, K
     double meanAir() const;    // mean temperature of the air next to it, K
@@ -272,6 +279,10 @@ public:
     double strongestStorm() const;
     int storms() const;
 
+    // Simulated seconds since reset. The shader needs it to carry the fine detail of the cloud
+    // along with the wind: see the flow map in shaders/planet.frag.
+    double age() const { return clock; }
+
     // The clouds themselves, for a caller that wants to draw them as objects.
     const std::vector<Puff> &clouds() const { return puff; }
 
@@ -290,6 +301,7 @@ private:
     void makeImage();
     void makeCoarse();        // one pixel for each cell of the model
     void paintFine(int nx, int ny); // the sheet and the crowd of clouds, finer than the model
+    double columnMass() const;      // mass of the air column that carries the water, kg/m2
 
     AirSetup set{};
     int cells = 1;        // number of cells of wind in each half of the planet (Hadley, Ferrel, polar)
@@ -326,8 +338,8 @@ private:
     double zLow = 1500, zMid = 5500, zTop = 11000; // the three heights of the sounding, m
     double lapseDry = .0098, lapseWet = .0055;     // how fast a dry and a wet parcel cool, K/m
     uint64_t rng = 88172645463325252ull;           // for the random draw of the clouds
-    std::vector<uint8_t> pixels;
-    std::vector<float> depth; // how much light the cloud of each pixel stops, before it is painted
+    std::vector<uint8_t> pixels; // four bytes for each pixel: see paintFine()
+    std::vector<float> work;     // the same four numbers before they are packed into bytes
     uint64_t tick = 0;
 };
 

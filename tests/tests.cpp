@@ -3278,6 +3278,80 @@ static void wikitext() {
 
 // The weather and the plasma of a star. The model solves the barotropic vorticity equation on a
 // sphere; these checks compare it with exact solutions and with measured values of the real air.
+// ---- What the shader does to the cloud -------------------------------------------------------------
+//
+// Three things decide how a cloud looks, and all three live in shaders/planet.frag where no test can
+// call them. They are copied here and held against the measurements they came from. Change one in the
+// shader without changing it here and this group fails, which is the whole point of the copy.
+
+// How much light a cloud of this optical depth sends back. Two-stream, conservative scattering.
+static double shaderAlbedo(double tau, double g, double mu) {
+    const double x = (1 - g) * tau;
+    return x / (x + 2 * std::max(mu, .04));
+}
+
+// The hash and the smooth random field of shaders/common.glsl, in double instead of float. The spread
+// of the field does not depend on the precision, which is the only thing measured here.
+static double shaderHash(double x, double y, double z) {
+    auto fr = [](double v) { return v - std::floor(v); };
+    double px = fr(x * .1031), py = fr(y * .1031), pz = fr(z * .1031);
+    const double d = px * (pz + 31.32) + py * (py + 31.32) + pz * (px + 31.32);
+    px += d;
+    py += d;
+    pz += d;
+    return fr((px + py) * pz);
+}
+
+static double shaderNoise(double x, double y, double z) {
+    const double ix = std::floor(x), iy = std::floor(y), iz = std::floor(z);
+    auto step = [](double t) { return t * t * (3 - 2 * t); };
+    const double fx = step(x - ix), fy = step(y - iy), fz = step(z - iz);
+    auto lerp = [](double a, double b, double t) { return a + (b - a) * t; };
+    auto h = [&](int a, int b, int c) { return shaderHash(ix + a, iy + b, iz + c); };
+    return lerp(lerp(lerp(h(0, 0, 0), h(1, 0, 0), fx), lerp(h(0, 1, 0), h(1, 1, 0), fx), fy),
+                lerp(lerp(h(0, 0, 1), h(1, 0, 1), fx), lerp(h(0, 1, 1), h(1, 1, 1), fx), fy), fz);
+}
+
+static void shaderCloud() {
+    // 1. Brightness from depth. Cahalan and others (1994) flew through marine stratocumulus of
+    //    optical depth 15 and measured it sending back 0.69 of the light with the Sun 60 degrees
+    //    from overhead. The relation has to give that, and it is the only check it needs.
+    const double sc = shaderAlbedo(15, .85, .5);
+    check("a cloud 15 deep sends back 0.69 of the light at 60 degrees", std::fabs(sc - .69) < .01, sc);
+    // It has to climb slowly as well, or every cloud with any water in it goes white. These three
+    // are the shape of the curve, and the middle one is why most of the sea must read as haze.
+    check("a cloud 5 deep sends back only a quarter", shaderAlbedo(5, .85, 1.) < .3,
+          shaderAlbedo(5, .85, 1.));
+    check("a cloud 30 deep is not yet white", shaderAlbedo(30, .85, 1.) < .75, shaderAlbedo(30, .85, 1.));
+    check("a cloud 150 deep is white", shaderAlbedo(150, .85, 1.) > .9, shaderAlbedo(150, .85, 1.));
+
+    // 2. Depth from water. MODIS reports liquid cloud over the whole Earth as 9.9 deep, holding 80 g
+    //    in each square metre, with drops 12.9 micrometres across. The third has to follow from the
+    //    other two by tau = 3 W / (2 rho r), and it does, to within the width of the measurement.
+    const double tau = 1.5 * .080 / (1000 * 12.9e-6);
+    check("80 g of water in drops of 12.9 um is 9.9 deep", std::fabs(tau - 9.9) < 1., tau);
+
+    // 3. The width of the random field. The shader divides by this number to leave a field one wide,
+    //    and both the holes it cuts and the thickness it spreads are wrong if it is wrong: the sky
+    //    fills with an even haze and no hole ever opens. It is .1843 and not the .289 of an even
+    //    draw, because the smooth step between lattice points pulls every value towards the middle.
+    double sum = 0, sum2 = 0;
+    const int n = 20000;
+    uint64_t r = 12345;
+    for (int i = 0; i < n; ++i) {
+        auto next = [&] {
+            r = r * 6364136223846793005ull + 1442695040888963407ull;
+            return double(r >> 11) / double(1ull << 53) * 800 - 400;
+        };
+        const double v = shaderNoise(next(), next(), next());
+        sum += v;
+        sum2 += v * v;
+    }
+    const double mean = sum / n, sd = std::sqrt(sum2 / n - mean * mean);
+    check("the noise of the shader sits at a half", std::fabs(mean - .5) < .02, mean);
+    check("the noise of the shader is .1843 wide", std::fabs(sd - .1843) < .006, sd);
+}
+
 static void weather() {
     // 1. The pressure of water vapour at saturation (August, Roche and Magnus). The table in tables of
     //    physics gives 611 Pa at the freezing point and 2339 Pa at 20 C.
@@ -3807,16 +3881,53 @@ static void earthWeather() {
     // every wisp, and more than a third of it is thin ice high up that you see straight through. The
     // part that is solid white in a photograph from space is about half the planet, and that is the
     // part this model draws.
-    printf("        %-28s model %5.2f   measured %5.2f\n", "white cloud over the planet",
-           w.meanPicture(), .50);
-    check("solid cloud covers 35 to 65 per cent of the planet",
-          w.meanPicture() > .35 && w.meanPicture() < .65, w.meanPicture());
+    // 4e. The picture. These are the numbers a satellite reports, measured off the picture the
+    //     shader is handed, so what the screen shows can be held against what the instruments see.
+    //
+    //     The optical depth is the one that matters. Every step after it - how bright the cloud is,
+    //     how dark its shadow, how much light reaches the sea - is a published law with no free number
+    //     left to turn, so if this one is right the picture is right, and if it is wrong no work on
+    //     the shading will save it.
+    printf("        %-28s model %5.2f   measured %5.2f\n", "cloud optical depth", w.meanDepth(), 9.9);
+    printf("        %-28s model %5.2f   measured %5.2f\n", "cloudy part of the planet",
+           w.meanPicture(), .67);
+    printf("        %-28s model %5.2f   measured %5.2f\n", "   of that, over the sea",
+           w.cloudOver(true, 0, 90), .72);
+    printf("        %-28s model %5.2f   measured %5.2f\n", "   and over the land",
+           w.cloudOver(false, 0, 90), .55);
+    check("the cloud is 5 to 20 deep, as the satellites measure it",
+          w.meanDepth() > 5 && w.meanDepth() < 20, w.meanDepth());
+    check("cloud covers 35 to 75 per cent of the planet",
+          w.meanPicture() > .35 && w.meanPicture() < .75, w.meanPicture());
+    check("the sea is cloudier than the land, as it is on the real planet",
+          w.cloudOver(true, 0, 90) > w.cloudOver(false, 0, 90),
+          w.cloudOver(true, 0, 90) / std::max(w.cloudOver(false, 0, 90), 1e-6));
+    // How the covered part is spread over the planet, and not only its mean. A map of measured cloud
+    // is not evenly grey: it piles up at both ends, with a quarter of the planet nearly clear and a
+    // quarter nearly solid. A model that gets the mean right and the spread wrong covers everything
+    // in the same half shade, which is the one thing a photograph of the Earth never shows.
+    { int bin[10] = {0}; int n = 0;
+      for (size_t at = 2; at < w.image().size(); at += 4) { ++n; ++bin[w.image()[at] * 10 / 256]; }
+      printf("        covered part, tenths:");
+      for (int b = 0; b < 10; ++b) printf(" %.2f", double(bin[b]) / std::max(n, 1));
+      printf("\n");
+      const double clear = double(bin[0]) / std::max(n, 1), solid = double(bin[9]) / std::max(n, 1);
+      check("a tenth of the planet is nearly clear sky", clear > .1, clear);
+      check("a fifth of the planet is nearly solid cloud", solid > .2, solid); }
     printf("        %-28s %d\n", "separate clouds carried", w.cloudCount());
-    // The picture must hold every shade, not white and clear alone. A planet whose cells all stand
-    // at nothing or at everything looks painted, and it means the model has fallen into two states.
-    { int mid = 0; for (uint8_t v : w.image()) if (v > 70 && v < 180) ++mid;
-      const double part = double(mid) / std::max<size_t>(w.image().size(), 1);
-      check("a fifth of the planet is part cloud, neither white nor clear", part > .2, part); }
+    // The picture must hold every shade, not white and clear alone. A planet whose cells all stand at
+    // nothing or at everything looks painted, and it means the model has fallen into two states. The
+    // test is on the depth itself: a third is a veil nobody sees, thirty is solid white, and most of
+    // the cloudy part of a real planet lies between the two.
+    { size_t mid = 0, any = 0;
+      for (size_t at = 0; at + 3 < w.image().size(); at += 4) {
+          if (w.image()[at + 2] < 13) continue; // nothing covered in this pixel
+          ++any;
+          const double v = w.image()[at] / 255., tau = v * v * 256.;
+          if (tau > .3 && tau < 30.) ++mid;
+      }
+      const double part = double(mid) / std::max<size_t>(any, 1);
+      check("most cloud is neither a veil nor solid white", part > .5, part); }
 }
 
 static void lifecycle() {
@@ -3915,6 +4026,7 @@ int main(int argc, char **argv) {
                                                {"cell", cell},           {"files", files},
                                                {"layers", layers},       {"wiki", wikitext},
                                                {"weather", weather}, {"earth", earthWeather},
+                                               {"cloudlook", shaderCloud},
                                                {"lifecycle", lifecycle}, {"wormparts", wormParts}, {"pacing", pacing}, {"steady", steady}};
     for (auto &[n, f] : g)
         if (argc < 2 || !strcmp(argv[1], n)) {

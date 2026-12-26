@@ -271,6 +271,8 @@ void PlanetPainter::draw(Renderer &r, const PlanetLook &p) {
     // difference to the mean of each circle of latitude, and the shader reads it in another way.
     s.set("uSim", p.cloudSim && p.cloudMix > 0 ? (p.simBands ? 2 : 1) : 0);
     s.set("uSimMix", p.cloudMix);
+    s.set("uCloudAge", p.cloudAge);
+    s.set("uPerMetre", p.cloudPerMetre);
     const GLuint tex[8] = {p.day,          p.night,
                            p.cloudMap,     p.ringMap,
                            p.heightMap,    moving ? p.plateId : 0,
