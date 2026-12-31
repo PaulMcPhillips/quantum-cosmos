@@ -4087,6 +4087,15 @@ static void quality() {
     Quality q;
     for (int n = 0; n < 600; ++n) q.watch(n == 100 ? 6. : 1 / 60.);
     check("one pause of six seconds changes nothing", q.level == 3 && q.lowered == 0, q.level);
+    // Pauses that come again and again, for example while files load. A picture with fewer pixels would not
+    // help.
+    Quality often;
+    for (int n = 0; n < 1200; ++n) often.watch(n % 20 == 19 ? 1. : 1 / 60.);
+    check("many short pauses change nothing", often.level == 3 && often.lowered == 0, often.level);
+    // A computer that really needs half a second for each picture still gets less work.
+    Quality slow;
+    for (double t = 0; t < 40; t += slow.level > 0 ? .5 : .2) slow.watch(slow.level > 0 ? .5 : .2);
+    check("long frames that never end lower the level", slow.level == 0, slow.level);
     // A scene that calculates a lot, then a different one with too many pixels: the program must not wait.
     Quality two;
     for (double t = 0; t < 12; t += .1) two.watch(.1, 1);

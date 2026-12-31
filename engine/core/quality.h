@@ -51,8 +51,10 @@ struct Quality {
             time = pause = 0;
             patience = kPatience;
         }
-        // A pause, for example while a file loads, counts as one second at most. Thus one slow frame does not
-        // lower the level.
+        // One long frame among fast ones is a pause: a file loads, or the user holds the title bar of the
+        // window. It says nothing about the speed of the computer, thus it does not count. On a computer that
+        // is really slow, `seen` falls after some frames, and then the long frames count.
+        if (dt > .3 && seen > floorFps) return;
         const double part = std::clamp(dt, 0., 1.);
         time += part;
         pause -= part;
