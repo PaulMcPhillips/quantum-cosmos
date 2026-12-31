@@ -17,7 +17,7 @@ The program keeps one number, the **level**, from Lowest to Highest. Two things 
 | Lowest | 50 % | 256 x 128 cells |
 | Low | 70 % | also relief and shadow of the clouds, and lightning |
 | Medium | 85 % | 512 x 256 cells, thus also smaller eddies |
-| High | 100 % | also heaps of cloud that are smaller than 5 km, when the camera is near |
+| High | 100 % | also single heaps of cloud, about 10 to 1 km wide, when the camera is near |
 | Highest | 100 % | the same as High |
 
 On the computer of the author, the Earth with a typhoon needs 7 ms for a picture of 2560 x 1080 at High. A very

@@ -1,7 +1,7 @@
 // A small block of noise for the fine shape of the clouds.
 //
 // Nothing uses this block any more. The clouds take their small shapes from a photo of the real Earth, see
-// cloudshapes.h. The text below describes the program of 31 December 2026.
+// cloudshapes.h. The text below describes the clouds before that change (commit ec2ccbf).
 //
 // One pixel of the weather is 80 km wide on the Earth, and a cloud can be smaller than that. The shader
 // fills in the small shapes. Until version 1.2 it calculated them in each pixel, from up to 16 sums of

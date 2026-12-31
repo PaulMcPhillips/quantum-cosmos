@@ -23,8 +23,8 @@ behind them the stars of our neighbourhood and the whole Milky Way.
 ## What to look for
 
 - **The heliosphere** (press M): the bubble that the wind of the Sun blows into the gas between the stars.
-  The nose of the bubble stands at 94.8 au in this model, near the 94 au that Voyager 2 measured. See
-  [[maths-heliosphere]].
+  The wind slows down at 94.8 au in this model, near the 94 au that Voyager 1 measured. The border of the
+  bubble stands at 121.4 au (measured: 121.6 au). See [[maths-heliosphere]].
 - **Light and shadow**: a planet has a day side and a night side, and a moon can fall into the shadow of
   its planet.
 - **The weather**: zoom to the Earth until it fills about half of the height of the window, and the clouds start

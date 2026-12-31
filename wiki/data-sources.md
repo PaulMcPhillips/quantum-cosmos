@@ -20,7 +20,7 @@ The program invents as little as possible. Where a measurement exists, it uses t
 | Plates of the last 1000 million years | Müller and others 2022 | CC BY 4.0 |
 | Plates of today | PB2002, Bird 2003 | ODC-By |
 | Earthquakes and volcanoes | USGS, NOAA NCEI | Public domain |
-| 24 molecules and machines | RCSB Protein Data Bank | CC0 |
+| 29 molecules and machines | RCSB Protein Data Bank | CC0 |
 | Genome of the cell JCVI-syn3A | GenBank, NCBI | Public domain |
 | Paths of the 1332 cells of the worm | Moyle and others 2021 | CC BY 4.0 |
 | Names of the cells of the worm | WormBase anatomy | CC BY 4.0 |
@@ -30,19 +30,21 @@ The program invents as little as possible. Where a measurement exists, it uses t
 ## The licences
 
 The code, the shaders and the tools are under the **MIT licence**. The data are not: each set keeps the
-licence of its source. Three of them ask for more than a name:
+licence of its source. Seven of them have a licence with conditions:
 
 - The star catalogue is **CC BY-SA 4.0**.
 - The plates of today are **ODC-By**.
-- The planet maps and the plate reconstruction are **CC BY 4.0**.
+- The planet maps, the photo of the clouds, the plates of the last 1000 million years, and the paths and the
+  names of the cells of the worm are **CC BY 4.0**.
 
-Name the source when you use them.
+Name the source and the licence when you use them. A changed star catalogue must also keep its licence.
 
 ## The folder
 
-The folder `data` holds the files in small, plain formats: CSV for tables and simple binary files for
-large arrays. `tools/fetch_data.py` builds them again from the public sources, thus you can see exactly
-where each number came from.
+The folder `data` holds the files in small, plain formats: CSV for tables, simple binary files for large
+arrays, and one JPEG photo of the clouds. `tools/fetch_data.py` builds them again from the public sources, and
+`tools/fetch-climate.ps1` builds the sea temperature and the rainfall. Thus you can see exactly where each
+number came from.
 
 > Where no measurement exists, the program says so. Each article in the section "Maths" names the model it
 uses and what it leaves out.

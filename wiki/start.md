@@ -18,7 +18,7 @@ and the scenes hand their results to each other. See [[scales]].
 |---|---|
 | `QuantumCosmos.exe` | The game. One scene fills the screen. The menus change every setting while it runs. |
 | `CosmosEditor.exe` | The editor. Panels, handles, charts and a time line. It saves a world as a file. |
-| `qc_tests.exe` | The tests. 48 groups compare the physics with published measurements. |
+| `qc_tests.exe` | The tests. 51 groups test the physics, many of them against published measurements. |
 
 ## Where to begin
 

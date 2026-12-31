@@ -12,7 +12,7 @@
 namespace qc {
 
 // The range of zoom, as the radius of the planet on the screen in pixels. The thread starts at kWake. It
-// needs about three seconds, and most of the time the camera needs longer to come nearer. From kNear to
+// needs 3 to 5 seconds, and most of the time the camera needs longer to come nearer. From kNear to
 // kFull the cloud goes over from the map of the body to the model. Below kNear one storm is only some
 // pixels wide, and nobody could see that it moves.
 static constexpr float kWake = 150, kNear = 190, kFull = 300;
@@ -297,7 +297,7 @@ WeatherMaps::Slot *WeatherMaps::find(const std::string &name, int made) {
 //   0 Lowest   a picture of 256 x 128 pixels, and the shapes of the photo that flow with the air
 //   1 Low      + relief and shadow of the clouds, and lightning
 //   2 Medium   + a picture of 512 x 256 pixels, thus smaller eddies too
-//   3 High     + heaps that are smaller than a pixel of the photo, when the camera is near
+//   3 High     + single heaps, about 10 to 1 km wide, when the camera is near
 //   4 Highest  the same as High
 static int fineOf(int level) { return level >= 2 ? 4 : 2; } // see Weather::reset()
 

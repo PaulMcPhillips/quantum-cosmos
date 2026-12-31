@@ -1,8 +1,9 @@
-# Builds the browser version with Emscripten. The result is in dist\web: three files that any web server
+# Builds the browser version with Emscripten. The result is in dist\web: four files that any web server
 # can hold.
 #
 # STOPPED, December 2026. The browser version is no longer published, and the page of the project now
-# offers the Windows release instead. This script still works, for anyone who takes the port up again.
+# offers the Windows release instead. This script works with the source of commit bb6653d. The present
+# web/main.cpp does not compile, because it calls old functions of the class Weather.
 #
 # Usage:
 #   powershell -ExecutionPolicy Bypass -File .\tools\build-web.ps1

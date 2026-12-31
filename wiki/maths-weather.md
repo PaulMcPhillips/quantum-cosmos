@@ -18,8 +18,8 @@ Three parts make the clouds, and each part has one job:
 
 You cannot see a storm that is only some pixels wide. Therefore the model starts when the radius of the
 planet on the screen reaches 150 pixels. For the Earth, it first calculates 17 days of weather. This takes 3
-to 5 seconds, and a small planet needs a little longer. From 190 to 300 pixels, the cloud of the model becomes
-visible and replaces the still picture.
+to 5 seconds. A planet with a radius below 2500 km, or one that turns in less than 9 hours, needs two to three
+times as long. From 190 to 300 pixels, the cloud of the model becomes visible and replaces the still picture.
 **Clouds and haze** must be on, and the plate tectonics of the planet must be off.
 
 | Planet | Model | What you see |
@@ -53,7 +53,7 @@ equator and the poles. The formula says how the light, the tilt and the season c
 - **Tilt.** The axis of the Earth leans by 23.4 degrees, and this makes the seasons. Above a tilt of about 55
   degrees, the poles get more light in a year than the equator.
 - **Season.** The sea stores 20 times more heat than the land. The formula makes the land at 50 degrees north
-  47 K warmer in summer than in winter, but the sea only 4.5 K.
+  42 K warmer in summer than in winter, but the sea only 4.5 K.
 - **Ice.** Ice that stays all year sends light back. It makes the ground up to 10 K colder.
 
 For the Earth, the model also reads two measurements for each month: the temperature of the sea and the rain
@@ -108,7 +108,7 @@ tropics a thick cloud of ice ends soon, because its crystals grow large and fall
 drops. It stands where the air is nearly full of vapour. A second kind lies over a cold sea, below warm air
 that sinks. This warm air works like a lid. Where it is much warmer than the sea, the low cloud grows together
 to one closed sheet, for example west of Peru and Namibia. In other places, air that sinks dries the cloud.
-Therefore about half of the sky of the Earth is clear.
+Therefore about half of the sky is clear in the model. On the real Earth it is 37 %.
 
 ## Lows, fronts and the monsoon
 
@@ -158,16 +158,16 @@ ones. They pull the drop into a thread, fold the thread and roll it up. The air 
 The model above cannot show this. Its cells of air are 310 km wide, and an eddy needs several cells. Two more parts
 add what is missing. The file `engine/physics/ink.h` explains them.
 
-**The small eddies.** They are about 620 to 240 km wide on the Earth. One field, psi, holds all of them: a hill in psi
-turns one way, and a hollow turns the other way. The wind of the eddies is
+**The small eddies.** Their radius is 620 to 240 km on the Earth. One field, psi, holds all of them: a hill in
+psi turns one way, and a hollow turns the other way. The wind of the eddies is
 
 ```
 u = -d(psi)/dy        v = d(psi)/dx
 ```
 
 u is the wind to the east, and v is the wind to the north. Such a wind never flows together and never spreads out, as
-in water. The large wind carries the eddies along. They fade in 20 hours, and new ones appear, most of them in the
-storms of the middle latitudes.
+in water. The large wind carries the eddies along. They fade in 20 hours, and new ones appear at
+random places. In the storms of the middle latitudes they turn faster.
 
 **The way back.** The program does not move the ink itself. It moves the answer to a question: where did this air stand
 some hours ago? Each cell of a map M holds this old place. The wind moves the map like every other field:
@@ -200,7 +200,8 @@ depth of the cloud = water of the model x share at the old place of the air
 - **Old shapes go.** After about 15 hours the wind has pulled the shapes into very thin threads. A real cloud does not
   live that long. Therefore each place changes over to the younger map at some time, and a new cloud grows there.
 - **Thick cloud closes.** A thick field of cloud has fewer gaps than a thin one. A group of showers keeps its gaps.
-- **Near the ground**, noise adds heaps that are smaller than a pixel of the photo (5 km).
+- **When the camera is near**, noise adds single heaps that are about 10 to 1 km wide. This needs the level
+  High.
 - **No twins.** Somebody retouched the photo, and a few clouds stand in it two or three times. The program leaves out
   the copies that the eye would find.
 
@@ -228,7 +229,8 @@ Cloud that is thinner than a depth of 0.3 goes away. Thus the sky between two he
 
 ## How the program stays fast
 
-- Each planet has its own thread, and one step takes 0.01 to 0.03 seconds. The game never waits for it.
+- Each planet has its own thread. One step takes 0.01 to 0.03 seconds, and about 0.08 seconds for a small
+  planet or one that turns fast. The game never waits for it.
 - The thread keeps one picture ready ahead. The screen mixes the pictures before and after this moment.
 - One real second normally shows 15 minutes to 8 hours of weather. When the clock of the game stands still,
   the cloud goes on with 15 minutes in each second.

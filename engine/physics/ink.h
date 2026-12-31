@@ -15,8 +15,8 @@
 //        u = -d(psi)/dy,   v = d(psi)/dx
 //
 //    A wind that is made like this never flows together and never spreads out, just as water does. The large
-//    wind carries the eddies along, they fade in 20 hours, and new ones appear at random places. Most of them
-//    appear where the air already turns: in the storms of the middle latitudes.
+//    wind carries the eddies along, they fade in 20 hours, and new ones appear at random places all over the
+//    planet. Their wind is strongest where the air already turns: in the storms of the middle latitudes.
 //
 // 2. The way back. The program does not carry the ink. It carries the answer to the question "where did this
 //    air stand before?". Each cell of a map holds the place on the planet where its air stood when the map
@@ -38,9 +38,10 @@
 //    the "characteristic mapping method" (Mercier, Yin and Nave, 2020). Every pixel of the screen gets a
 //    sharp thread, and the maps stay small.
 //
-//    After about 15 hours the wind has pulled the shapes too much, and they are only thin threads. A real
-//    cloud does not live that long. Therefore each place changes over from the old map to the young one at
-//    some time, and a new cloud grows there in place of the old one. Two maps are thus always enough.
+//    A real cloud lives only for some hours. Therefore each place changes over from the old map to the young
+//    one at some time, and a new cloud grows there in place of the old one. The shapes of a map are 12 to 18
+//    hours old when they go. The wind has then made most of them 1.3 to 1.6 times longer, and in a strong
+//    storm much longer. Two maps are thus always enough.
 #pragma once
 #include "sphere.h"
 #include <array>

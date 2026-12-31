@@ -41,14 +41,15 @@ git clone https://github.com/emscripten-core/emsdk.git $env:USERPROFILE\emsdk
 & "$env:USERPROFILE\emsdk\emsdk.bat" activate latest
 ```
 
-Then build it:
+The port fits the source of commit `bb6653d` (25 December 2026). It does not compile with the present source,
+because `web/main.cpp` calls old functions of the class `Weather`. Check out this commit, then build it:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tools\build-web.ps1 -Serve
 ```
 
-The result is in `dist\web`: four files that any web server can hold. The port is at the state of
-December 2026: it has the weather of the planets, but not the life of the worm or the rebuild.
+The result is in `dist\web`: four files that any web server can hold. The port has the weather of the
+planets, but not the life of the worm or the rebuild.
 
 ## Start the program
 
@@ -86,9 +87,9 @@ build.
 
 A portable build is the important part. A normal build writes the path of this project into the program, as
 the last place to look for data. A portable build does not, thus it finds its data only in its own folder or
-in the current folder. The package holds the two programs and three folders beside them: `data`, `shaders`
-and `wiki`. The maps go into a fourth folder, `assets`. Without `wiki` the programs run, but the key F2 shows
-only a note.
+in the current folder. The package holds the two programs and four folders beside them: `data`, `shaders`,
+`wiki` and `tools`. The maps go into a fifth folder, `assets`. Without `wiki` the programs run, but the key F2
+shows only a note.
 
 The first start of a scene can need up to 10 seconds, because the graphics driver must translate the shaders.
 It keeps the result, thus all later starts are fast.
@@ -251,7 +252,7 @@ move.
 - **Other planets.** Jupiter, Saturn, Uranus and Neptune have bands and jets, and Mars has thin cloud of ice. A planet
   from the Forge has weather when it has seas and clear air. Venus and Titan show only their haze.
 - **What if?** The section "Weather" of the menu changes the light, the tilt of the axis, the water, the rotation and
-  the thickness of the air. After a change, the model needs about three seconds.
+  the thickness of the air. After a change, the model needs 3 to 5 seconds.
 
 The model runs on its own thread, thus the picture does not wait for it. The article "The model of the weather" in the
 wiki explains the equations.
@@ -495,9 +496,11 @@ the menu "New world" and in the file format.
 ## Data and licences
 
 The source code is under the **MIT licence**: see [LICENSE](LICENSE). This covers the programs, the shaders
-and the tools, but not the data. Each set of data keeps the licence of its source. Three of them ask for more
-than a name: the star catalogue is CC BY-SA 4.0, the plates of today are ODC-By, and the maps of the planets
-are CC BY 4.0. Name the source when you use them.
+and the tools, but not the data. Each set of data keeps the licence of its source. Seven of them have a
+licence with conditions: the star catalogue (CC BY-SA 4.0), the plates of today (ODC-By), and with CC BY 4.0
+the planet maps, the photo of the clouds, the plates of the last 1000 million years, and the paths and the
+names of the cells of the worm. Name the source and the licence when you use them, and say what you changed. A
+changed star catalogue must also keep its licence.
 
 | Data | Source | Licence |
 |---|---|---|
@@ -513,7 +516,7 @@ are CC BY 4.0. Name the source when you use them.
 | Plates of today | PB2002, Bird 2003, digital version of H. Ahlenius | ODC-By |
 | Earthquakes, volcanoes | USGS, NOAA NCEI | Public domain |
 | Sea temperature and rainfall of the Earth, by month | NOAA PSL, OISST v2 and GPCP v2.3, 1981-2010 mean | Public domain |
-| 24 molecules and machines (proteins, DNA, virus) | RCSB Protein Data Bank | CC0 |
+| 29 molecules and machines (proteins, DNA, RNA, virus) | RCSB Protein Data Bank | CC0 |
 | Genome of the cell JCVI-syn3A (CP016816.2) | GenBank, NCBI | Public domain |
 | Paths of the 1332 cells of the worm embryo | Moyle and others 2021, [Zenodo 6460375](https://zenodo.org/records/6460375) | CC BY 4.0 |
 | Names and work of the cells of the worm | WormBase anatomy (WBbt) | CC BY 4.0 |

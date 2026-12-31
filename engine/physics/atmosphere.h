@@ -80,8 +80,8 @@ struct SunClimate {
     // x is the sine of the latitude. All temperatures are means over one day, in K at sea level.
     double yearMean(double x) const { return T0 + T2 * .5 * (3 * x * x - 1); }
 
-    // The mean of the planet at this moment, K. On a circle it is T0. On a long, narrow orbit the year has the
-    // light of the far places, and near its star the planet is much warmer than T0.
+    // The mean of the planet at this moment, K. On a circle it is T0. On a long, narrow orbit the year has
+    // the light of the far places, and near its star the planet is much warmer than T0.
     double meanNow() const { return T0 + seaNear; }
 
     double land(double x, double height) const; // `height` in m decides only where the ice stays
@@ -272,7 +272,8 @@ public:
     // these numbers from the program). The water moves with the real wind.
     //
     // kShieldOut was set by eye. The maps go back along a straight line for half an hour, and the air goes
-    // round a curve. Thus near the eye of a strong storm only about half of the way outward remains.
+    // round a curve. Thus near the eye of a strong storm only about two thirds of the way outward
+    // remain.
     static constexpr double kShieldOut = .35, kShieldWide = .45;
 
     static double shieldHold(double strength, double part) {

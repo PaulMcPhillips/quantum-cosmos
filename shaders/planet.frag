@@ -24,8 +24,8 @@ layout(binding = 3) uniform sampler2D uRingTex;
 layout(binding = 4) uniform sampler2D uHeight;
 uniform vec2 uHeightShift; // the height map of the Earth lies half a pixel beside the right place
 // The weather (see engine/render/weathermap.h). uSim: 0 = off, 1 = the model makes the cloud of this planet,
-// 2 = a planet with bands, where the model adds only the vortices. The model gives a new picture about once
-// in each second. The shader always holds two of them, the one before this moment and the one after it.
+// 2 = a planet with bands, where the model adds only the vortices. At the normal speed, the model gives a new picture
+// about once in two seconds. The shader always holds two of them, the one before this moment and the one after it.
 layout(binding = 7) uniform sampler2DArray uSky;   // low cloud, ice cloud, how broken it is, thunder
 layout(binding = 8) uniform sampler2DArray uWinds; // low wind to the east and north, high wind to the east and north
 layout(binding = 9) uniform sampler2D uShapes;     // how the water is shared out inside a field of cloud, see shareAt()
@@ -205,8 +205,9 @@ float shareAt(vec3 y, vec2 place, vec3 ex, vec3 ey) {
     return kShareMost * r * r * r;
 }
 
-// Heaps and gaps that are smaller than a pixel of the photo (5 km on the Earth). Only a near camera can see them. `most`
-// is the size of a screen pixel at the old place, in radii. A size of noise that is smaller than three pixels is left out.
+// Single heaps and gaps: about 10, 5, 2 and 1 km wide on the Earth. The photo (5 km for each pixel) cannot show them
+// well. Only a near camera can see them. `most` is the size of a screen pixel at the old place, in radii. A size of
+// noise that is smaller than three pixels is left out.
 float heapsAt(vec3 y, float most) {
     float sum = 0., var = 0., f = 800., part = 3.;
     for (int o = 0; o < 4; ++o) {

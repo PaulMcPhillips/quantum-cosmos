@@ -162,7 +162,7 @@ void Atmosphere::makeParcels() {
         const double t = 100 + n * .25;
         wetTable[n] = float(saturation(t, p0));
         // The column. The ground is `drop` warmer than the middle air, and the vapour falls by e in each
-        // Rv T^2 / (Lv lapse) metres: 2.2 km for the Earth. Density times this height times the vapour at
+        // Rv T^2 / (Lv lapse) metres: 2.4 km for the Earth. Density times this height times the vapour at
         // the ground is the whole column.
         const double ground = t + drop, height = Rv * ground * ground / (Lv * lapse);
         holdTable[n] = float(saturation(ground, p0) * p0 / (R * ground) * height);

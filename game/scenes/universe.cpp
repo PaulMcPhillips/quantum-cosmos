@@ -263,8 +263,8 @@ public:
             ui::note("Go nearer to a planet with air to see its weather. Far away the planet shows a still "
                      "map of its cloud, which costs almost no work. Venus and Titan show only haze.");
         else if (!now.ready)
-            ui::note("The model builds the first two weeks of weather. This takes about three seconds, and "
-                     "longer for a small planet.");
+            ui::note("The model builds the first 17 days of weather. This takes 3 to 5 seconds, and two "
+                     "to three times as long for a small planet.");
         else {
             const WeatherReport &w = now.report;
             // The program puts "own: " before the name of an object that the player made.
@@ -272,7 +272,7 @@ public:
             ui::row("Planet", "%s, %d x %d pixels", name.c_str(), now.width, now.height);
             ui::row("Jet stream", "%.0f m/s", w.wind);
             if (!now.banded) {
-                ui::row("White cloud", "%.0f %% of the planet", w.white * 100);
+                ui::row("White cloud", "%.0f %% (mean brightness)", w.white * 100);
                 ui::row("Storms", "%d lows, %d hurricanes", w.lows, w.hurricanes);
                 ui::row("Rain", "%.1f mm in one day", w.rain);
                 ui::row("Lightning", "%.0f flashes in one minute", w.flashes);
@@ -295,7 +295,7 @@ public:
         if (weather.tweaked() && ImGui::Button("Back to the real planet")) weather.resetTweak();
         ui::note("The light of the star and the tilt of the axis make the climate and the seasons. The "
                  "difference between equator and pole drives the jet stream, and the storms grow out of it. "
-                 "After a change the model needs about three seconds for a new weather. The globe on the "
+                 "After a change the model needs 3 to 5 seconds for a new weather. The globe on the "
                  "screen keeps its own axis and its own light.");
 
         // ---- How much work the pictures are worth

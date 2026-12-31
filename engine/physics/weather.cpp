@@ -534,12 +534,12 @@ static const AirFacts *factsFor(const std::string &name) {
         // almost no pattern, thus a model would cost time and show nothing.
         {"Venus", 10, 100, 188, 0, 0, true, 243, 11000, .723},
         {"Earth", 45, 0, 287, .71, 1, false, 0, 8848, 1},
-        {"Mars", 60, 0, 189, .02, 1, false, 0, 22000, 1.5237},   // thin air with a few thin clouds
-        {"Jupiter", 3, 100, 3745, 0, 1, true, 0, 0, 5.203},      // a giant has no ground at all
-        {"Saturn", 3, 400, 3892, 0, 1, true, 0, 0, 9.54},        // the fastest wind of all the planets
-        {"Uranus", 2, 200, 3615, 0, 1, true, 0, 0, 19.2},        //
-        {"Neptune", 2, 300, 3615, 0, 1, true, 0, 0, 30.1},       // the fastest wind of all: 400 m/s
-        {"Titan", 3, 20, 290, 0, 0, true, 15.95, 3340, 9.54},    // it always shows the same side to Saturn
+        {"Mars", 60, 0, 189, .02, 1, false, 0, 22000, 1.5237}, // thin air with a few thin clouds
+        {"Jupiter", 3, 100, 3745, 0, 1, true, 0, 0, 5.203},    // a giant has no ground at all
+        {"Saturn", 3, 400, 3892, 0, 1, true, 0, 0, 9.54},      // the fastest wind of all the planets
+        {"Uranus", 2, 200, 3615, 0, 1, true, 0, 0, 19.2},      //
+        {"Neptune", 2, 300, 3615, 0, 1, true, 0, 0, 30.1},     // the fastest wind of all: 400 m/s
+        {"Titan", 3, 20, 290, 0, 0, true, 15.95, 3340, 9.54},  // it always shows the same side to Saturn
     };
     for (auto &f : t)
         if (name == f.name) return &f;

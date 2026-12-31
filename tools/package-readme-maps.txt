@@ -10,7 +10,7 @@ HOW TO INSTALL
 WHAT YOU GET
   8k_*, 4k_*, 2k_*   the surfaces of the Sun, the planets and the rings of Saturn
   h_*                the heights of Mercury, Venus, Earth, the Moon and Mars
-  m_*                the maps of 16 moons, Pluto and Charon
+  m_*                the maps of 13 moons, Pluto and Charon
 
   The program reads the maps from assets\textures. Without them it invents the
   surfaces from noise, thus the planets look plausible but not real.
@@ -27,8 +27,8 @@ SOURCES AND LICENCES
 
 THE ORIGINALS
   This pack holds the converted maps. To build them again from the original
-  1.7 GB of NASA, USGS, NOAA and Solar System Scope files, use Python 3:
-      python tools/fetch_data.py textures maps
+  files (1.7 GB), you need the source code, because it holds the converter
+  maptool. See "Maps of the planets" in the README.md of the source code.
 
 SOURCE CODE
   https://github.com/PaulMcPhillips/quantum-cosmos

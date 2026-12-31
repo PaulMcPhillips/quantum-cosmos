@@ -6,7 +6,7 @@ START
   CosmosEditor.exe    the editor with panels, handles and charts
 
 THE WIKI
-  Press F2 in either program. The wiki holds 65 articles: how to use the game
+  Press F2 in either program. The wiki holds 68 articles: how to use the game
   and the editor, what each scene shows, and the equations behind it.
   It opens at the article for the scene that you are in.
   Each setting with a (?) shows a short text. One click opens the full article.
@@ -25,10 +25,11 @@ MAPS OF THE PLANETS
   without them, but the planets get invented surfaces. Their weather works
   without the maps too.
   Get them in one step: open QuantumCosmos-{VERSION}-maps.zip into this folder.
-  Or build them again from the original files with Python 3:
-      python tools/fetch_data.py textures maps
-  This downloads approximately 1.7 GB from Solar System Scope, NASA, USGS
-  and NOAA.
+  Or get only the surfaces of the planets (85 MB) from Solar System Scope with
+  Python 3:
+      python tools/fetch_data.py textures
+  To build the heights and the moon maps again, you need the source code. See
+  "Maps of the planets" in README-full.md.
 
 FIRST START
   The first start of a scene can need up to 10 seconds, because the graphics

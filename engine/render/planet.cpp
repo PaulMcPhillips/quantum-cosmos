@@ -89,8 +89,9 @@ void realLook(PlanetLook &p, TextureCache &files, const std::string &name, doubl
             p.light = 1;
         }
     }
-    // ETOPO1 has its numbers on the corners of the cells and not in the middle of them. The picture thus lies half a
-    // cell, 3.7 km, too far to the north and to the east. Reading it half a cell further puts the mountains into place.
+    // ETOPO1 has its numbers on the corners of the cells and not in the middle of them. The picture thus lies
+    // half a cell, 3.7 km, too far to the north and to the east. Reading it half a cell further puts the
+    // mountains into place.
     if (earth) p.heightShift = {.5f / 5400, -.5f / 2700};
     if (earth && close) {
         p.earth = true;

@@ -1,7 +1,7 @@
 title: The tests
 section: Inside the engine
 order: 5
-summary: 51 groups compare the physics with published measurements, and 24 robots use the menus like a player.
+summary: 51 groups test the physics, many of them against published measurements, and 24 robots use the menus like a player.
 see: engine-structure, maths-random, editor-charts
 tags: tests, ctest, robot, measurements, checks, quality
 
@@ -9,8 +9,9 @@ The program has two kinds of test, and both run from one command: `ctest --test-
 
 ## The physics tests
 
-`qc_tests` runs 51 groups with no window. Each check compares a result of the model with a **published
-measurement**, not with an earlier run of the program:
+`qc_tests` runs 51 groups with no window. Many checks compare a result of the model with a **published
+measurement**. The other checks test an exact solution or a rule, for example that the photo adds no water to
+the clouds:
 
 | Group | What it compares |
 |---|---|

@@ -68,7 +68,7 @@ struct PlanetLook {
     int cyclones = 0;
     float shieldOut = 0; // the wind out of a hurricane, as a part of the wind round it
     float relief = 0; // planet radii for each metre of height
-    vec2 heightShift{0}; // where the height map must be read for the right place, in parts of its width and height
+    vec2 heightShift{0}; // moves the height map to its right place, in parts of its width and height
     bool earth = false;
 
     // Plate tectonics (see plates.h). plates: 0 = off, 1 = published past, 2 = force model, 3 = today

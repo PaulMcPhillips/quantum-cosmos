@@ -109,9 +109,9 @@ footer { border-top: 1px solid var(--line); margin-top: 60px; padding: 28px 0 56
   <figure class="shot">
     <img src="earth.jpg" alt="The Earth from space under broken cloud, with the scene menu at the right"
          width="1600" height="900">
-    <figcaption>The Earth on 1 January 2025. The position comes from the ephemeris of NASA JPL and the surface
-      from the maps of NASA and USGS. The cloud is a model of the air, not a picture: it forms, moves and
-      rains while you watch.</figcaption>
+    <figcaption>The Earth on 1 January 2025. The position comes from the ephemeris of NASA JPL, and the
+      surface from a map of Solar System Scope, which uses data of NASA. The cloud is a model of the air, not a
+      picture: it forms, moves and rains while you watch.</figcaption>
   </figure>
 
   <h2>One program, 37 steps of ten</h2>
@@ -137,8 +137,8 @@ footer { border-top: 1px solid var(--line); margin-top: 60px; padding: 28px 0 56
     <li><b>Real equations</b><span>The nuclear force, the Schrödinger equation, chemical bonds, gravity with
       the correction of general relativity, the heat of a planet, and the weather on it.</span></li>
     <li><b>Real data</b><span>The ephemeris of the planets, 109 400 stars, protein structures from the Protein
-      Data Bank, the measured embryo of the worm <i>C. elegans</i>, the maps of NASA and USGS, and the sea
-      temperature and rainfall of the Earth from NOAA and GPCP.</span></li>
+      Data Bank, the measured embryo of the worm <i>C. elegans</i>, the maps of Solar System Scope, NASA and
+      USGS, and the sea temperature and rainfall of the Earth from NOAA and GPCP.</span></li>
     <li><b>All settings live</b><span>Each number of each scene has a slider. The time line plays, pauses and
       jumps. Nothing needs a restart.</span></li>
     <li><b>No clock has an end</b><span>The slider grows while the simulation runs. The solar system moves a
@@ -286,7 +286,8 @@ footer { border-top: 1px solid var(--line); margin-top: 60px; padding: 28px 0 56
 
   <h2 id="download">Download</h2>
   <p>Quantum Cosmos is a Windows program. Take the newest release, unpack the zip anywhere, and run
-    <code>QuantumCosmos.exe</code>. There is no installer and nothing is written outside the folder.</p>
+    <code>QuantumCosmos.exe</code>. There is no installer. The game writes only inside its own folder. The
+    editor keeps your worlds and its layout in <code>Documents\Quantum Cosmos</code>.</p>
   <p class="buttons"><a class="btn btn-main"
       href="https://github.com/PaulMcPhillips/quantum-cosmos/releases/latest">Download the newest release</a></p>
   <ul class="facts">
@@ -322,12 +323,11 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Run</code></pre>
     NOAA. Without the maps the program also starts, but the planets get invented surfaces.</p>
 
   <h2>Tests</h2>
-  <p>The physics is tested against measurements, not against itself. 51 groups with more than 800 checks
-    compare the program with published numbers, and 24 robot scripts drive the menus of the game and look at the
-    picture.</p>
+  <p>The physics is tested against measurements, exact solutions and rules of nature. 51 groups hold more than
+    800 checks, and 24 robot scripts drive the menus of the game and look at the picture.</p>
   <table>
     <tr><th>Check</th><th>Program</th><th>Measurement</th></tr>
-    <tr><td>Radius of the Earth from iron and rock</td><td>6371 km</td><td>6371 km</td></tr>
+    <tr><td>Radius of the Earth from iron and rock</td><td>6300 km</td><td>6371 km</td></tr>
     <tr><td>Perihelion of Mercury, from general relativity</td><td>43.0 arcsec per century</td><td>43.0 arcsec</td></tr>
     <tr><td>Termination shock of the solar wind</td><td>94.8 au</td><td>94 au (Voyager 1, 2004)</td></tr>
     <tr><td>Heliopause</td><td>121.4 au</td><td>121.6 au (Voyager 1, 2012)</td></tr>
@@ -336,9 +336,10 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Run</code></pre>
   </table>
 
   <h2>Data and licences</h2>
-  <p>The program uses public data: the ephemeris DE440 of NASA JPL, the star catalogue Hipparcos, structures
-    from the Protein Data Bank, the genome and the proteins of JCVI-syn3A, the measured embryo of
-    <i>C. elegans</i>, maps of NASA, USGS and NOAA, and plate models from published work. Each source and its
+  <p>The program uses public data: the ephemeris DE441 of NASA JPL, the star catalogue HYG (CC BY-SA 4.0), the
+    planet maps of Solar System Scope (CC BY 4.0), structures from the Protein Data Bank, the genome and the
+    proteins of JCVI-syn3A, the measured embryo of <i>C. elegans</i>, heights and moon maps of NASA, USGS and
+    NOAA, and plate models from published work. Each source and its
     licence is named in the
     <a href="https://github.com/PaulMcPhillips/quantum-cosmos#data-and-licences">README</a>. The libraries are
     GLFW, GLM, Dear ImGui and stb.</p>
