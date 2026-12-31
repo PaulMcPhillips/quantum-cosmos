@@ -22,13 +22,21 @@ layout(binding = 1) uniform sampler2D uNight;
 layout(binding = 2) uniform sampler2D uClouds;
 layout(binding = 3) uniform sampler2D uRingTex;
 layout(binding = 4) uniform sampler2D uHeight;
-// The cloud that the weather model made (see engine/physics/weather.h). uSim: 0 = off, 1 = a planet
-// with cloud that the model draws, 2 = a planet with bands, where the model adds only the vortices.
-layout(binding = 7) uniform sampler2D uCloudSim;
+// The weather (see engine/render/weathermap.h). uSim: 0 = off, 1 = the model makes the cloud of this planet,
+// 2 = a planet with bands, where the model adds only the vortices. The model gives a new picture about once
+// in each second. The shader always holds two of them, the one before this moment and the one after it.
+layout(binding = 7) uniform sampler2DArray uSky;   // low cloud, ice cloud, how broken it is, thunder
+layout(binding = 8) uniform sampler2DArray uWinds; // low wind to the east and north, high wind to the east and north
+layout(binding = 9) uniform sampler3D uGrain;      // noise for the small shapes: round heaps, soft veils
 uniform int uSim;
-uniform float uSimMix;   // 0 = only the cloud map of the body, 1 = only the model
-uniform float uCloudAge; // simulated seconds the air has run, for the flow map of the fine cloud
-uniform float uPerMetre; // radians of arc for each metre along the ground, = 1 / radius
+uniform int uWork;        // 0 = least work, 1 = relief and shadow of the small shapes, 2 = smaller shapes too
+uniform float uSimMix;    // 0 = only the cloud map of the body, 1 = only the model
+uniform float uPerMetre;  // radians of arc for each metre along the ground, = 1 / radius
+uniform vec4 uSimTime;    // place between the pictures (0 to 1), s since the first, s until the second, first layer
+uniform vec4 uFlow;       // the two times of the small shapes in s, weight of the first, blocks of noise per radius
+uniform vec2 uFlowShift;  // the place in the noise from which each of the two readings starts
+uniform vec4 uStorm[6], uStormNow[6]; // hurricanes: direction, radius | strength, turn in 1/s, twist, radius of the eye
+uniform int uStorms;
 
 // ---- Moving plates. Two cube maps hold the crust of one moment in geological time.
 layout(binding = 5) uniform usamplerCube uPlateId;  // number of the crust piece
@@ -72,30 +80,28 @@ vec4 look(sampler2D t, vec2 uv) { return textureGrad(t, uv, gAcross, gAlong); }
 
 // ---- Cloud ---------------------------------------------------------------------------------------
 //
-// The weather model sends four numbers for each pixel, and this is the other half of the chain that
-// starts at the top of engine/physics/weather.cpp: how much light the water drops stop, how much the
-// ice crystals above them stop, how much of the pixel is covered at all, and how fast the wind blows
-// east there. The two depths are stored as the square root of the depth over 256, which spends most of
-// the steps of a byte on thin cloud, where the eye can tell one from the next. The number is also in
-// weather.cpp as kDepthMax; change the two together.
+// The weather model says how much cloud stands over each place (engine/physics/atmosphere.h). One pixel of
+// its picture is 80 km wide on the Earth. This part does three things with it: it joins the pixels with a
+// smooth curve, it adds the shapes that are smaller than a pixel, and it turns the cloud into light.
+
+// The largest optical depth in the picture. A byte holds the square root of the depth over this number. The
+// same number is in weather.h (Weather::kDepthMax); change the two together.
 const float kDepthMax = 256.;
 
 // How much of the light a cloud sends back.
 //
-// A cloud of water drops does not swallow visible light, it only turns it round, so what it does not
-// send back it lets through, and this one number does both jobs. For that case the two-stream solution
-// of the transfer equation is
+// A drop of water does not swallow visible light, it only turns it round. What the cloud does not send back,
+// it lets through. For that case the two-stream solution of the transfer equation is
 //     albedo = (1 - g) tau / ((1 - g) tau + 2 mu)
 // where g says how strongly one drop throws light forward and mu is the cosine of the angle of the Sun.
 //
-// Held against a measurement: Cahalan and others (1994) report marine stratocumulus of optical depth 15
-// sending back 0.69 of the light with the Sun 60 degrees from overhead. Here g = .85 and mu = .5, thus
-// (1 - g) tau = 2.25 and the formula gives 2.25 / 3.25 = 0.69. It agrees to the last digit.
+// The measurement: Cahalan and others (1994) report marine stratocumulus of optical depth 15 that sends back
+// 0.69 of the light, with the Sun 60 degrees from overhead. Here g = .85 and mu = .5, thus (1 - g) tau = 2.25
+// and the formula gives 2.25 / 3.25 = 0.69.
 //
-// The shape of this curve is the whole reason a sky is not a blanket. It climbs slowly: depth 5 sends
-// back a quarter of the light, depth 15 two thirds, and only past 30 does a cloud go white. Most of the
-// sea carries depth 2 to 8, which has to read as haze and not as snow. Turning the water straight into
-// a shade of grey, as this shader did before, puts every one of those at white.
+// The curve climbs slowly. With the Sun overhead, depth 2 sends back an eighth of the light and is only haze,
+// and depth 15 sends back a half. Only a storm goes past 100 and is white. With the Sun 60 degrees from
+// overhead the same depths send back a quarter and two thirds. This is why most of the sky looks clear.
 float albedoOf(float tau, float g, float mu) {
     float x = (1. - g) * tau;
     return x / (x + 2. * max(mu, .04));
@@ -108,84 +114,93 @@ float forward(float c, float g) {
     return (1. - g * g) / (d * sqrt(d));
 }
 
-// The fine grain of a cloud field.
-//
-// One cell of the model is 150 km across and holds hundreds of clouds; the model knows only their
-// total. What fills in the rest is not invention. Aircraft flew through marine stratocumulus and
-// measured both how the water is spread and how it is shared out (Cahalan and others, 1994): the
-// spectrum is a power law in k^(-5/3), and the amounts follow a lognormal curve.
-//
-// A sum of octaves whose amplitude falls by 2^(-1/3) each time has exactly that spectrum. That is why
-// the gain below is .794 and not the usual .5: a half gives k^(-3), far too smooth, and that is what
-// makes computer cloud look like soft blobs. Raising e to the sum turns it into the lognormal, and
-// taking half the square of the width off again leaves the mean at one, so the grain adds shape
-// without adding water.
-//
-// Two numbers come back from the one pass. The coarse octaves say where there is cloud at all, the
-// fine ones how thick it is there. They sit at different sizes and so are nearly unrelated, which is
-// what lets one field do both jobs.
-// The scale the cascade starts at: the width of the planet divided by this is the size of its
-// largest lump. Sixteen puts that at about 2500 km, the size of a cloud system, a front or the arm of
-// a storm; each octave after it halves that. The scale is fixed and does not follow the camera,
-// because how a cloud field is organised belongs to the planet and not to where it is watched from.
-const float kCloudScale = 16.;
+// Reads a map with a smooth curve through its pixels, the cubic B-spline. The filter of the graphics card
+// joins the pixels with straight lines. When one pixel of the map covers many pixels of the screen, the eye
+// sees the kinks between these lines, and the cloud looks as if it was made of squares. The curve has no
+// kinks. It needs only four readings, because each reading already joins two times two pixels (Sigg and
+// Hadwiger, 2005).
+vec4 smoothMap(sampler2DArray t, vec2 uv, float layer) {
+    vec2 size = vec2(textureSize(t, 0).xy), x = uv * size - .5, f = fract(x), c = x - f + .5, g = 1. - f;
+    vec2 w0 = g * g * g / 6., w1 = 2. / 3. - f * f * (2. - f) * .5, w3 = f * f * f / 6., s = w0 + w1;
+    vec2 a = (c - 1. + w1 / s) / size, b = (c + 1. + w3 / (1. - s)) / size;
+    return mix(mix(textureLod(t, vec3(b, layer), 0.), textureLod(t, vec3(a.x, b.y, layer), 0.), s.x),
+               mix(textureLod(t, vec3(b.x, a.y, layer), 0.), textureLod(t, vec3(a, layer), 0.), s.x), s.y);
+}
 
-vec2 cascade(vec3 p, float octaves) {
-    float sum = 0., coarse = 0., amp = 1., norm = 0., cNorm = 0.;
-    for (int i = 0; i < 8; ++i) {
-        // The last octave is faded in instead of being switched on. The number of octaves follows
-        // the camera, and a whole octave appearing at once draws a seam right across the planet
-        // where the count changes. The sums below are divided by what was actually added, so a half
-        // weighted octave leaves the width of the field unchanged.
-        float w = clamp(octaves - float(i), 0., 1.);
-        if (w <= 0.) break;
-        float a = amp * w;
-        float n = a * (noise(p) - .5);
-        // The first three octaves say where there is cloud at all: lumps of 2500, 1250 and 625 km,
-        // which is the range of sizes a cloud system comes in. The rest say how thick it is there,
-        // down to the finest octave the camera can see. Keeping the two apart is what stops the
-        // planet reading as even popcorn: holes the size of a sea, grain the size of a cloud.
-        if (i < 3) { coarse += n; cNorm += a * a; }
-        sum += n;
-        norm += a * a;
-        p = p * 2.03 + 11.3;
-        amp *= .794;
+// The picture of the weather at this moment. `way` is the movement on the map in one second of wind. The
+// cloud of the first picture has moved on since then, and the cloud of the second one is not here yet, thus
+// both are read at the place where this air was, or will be. Without this, a fast cloud would fade out at
+// one place and in at the next one.
+vec4 skyAt(vec2 uv, vec2 way) {
+    return mix(smoothMap(uSky, uv - way * uSimTime.y, uSimTime.w),
+               smoothMap(uSky, uv + way * uSimTime.z, 1. - uSimTime.w), uSimTime.x);
+}
+
+// Turns a point back round the eye of a hurricane that is near. The small shapes that were round then lie
+// along the arms of the storm: an arm winds inward by the same angle everywhere (a logarithmic spiral), and
+// the whole storm turns, against the clock in the north and with it in the south.
+vec3 unwind(vec3 p, float t) {
+    for (int i = 0; i < uStorms; ++i) {
+        vec3 c = uStorm[i].xyz;
+        float r = length(p - c) / uStorm[i].w; // 1 = the edge of its shield of cloud
+        if (r > 1.6) continue;
+        vec4 now = uStormNow[i];
+        float a = -(now.z * log(1.6 / max(r, .06)) + now.y * t) * now.x * smoothstep(1.6, .7, r);
+        p = p * cos(a) + cross(c, p) * sin(a) + c * dot(c, p) * (1. - cos(a));
     }
-    // Both halves come back one wide, which both uses depend on: the holes are cut at a quantile of a
-    // field taken to be one wide, and the thickness is spread by a width taken to be one. A field of
-    // the wrong width quietly breaks both, and the sky fills with an even haze. The number that sets
-    // it is the spread of noise() itself, which is .1843 and not the .289 of an even draw, because
-    // the smooth step between lattice points pulls every value in towards the middle. The check "the
-    // noise of the shader is .1843 wide" in tests/tests.cpp measures it and will catch a change here.
-    return vec2(coarse / (sqrt(cNorm) * .1843), sum / (sqrt(norm) * .1843));
+    return p;
 }
 
-// The grain has to travel with the air. If it does not, the eye sees a fixed pattern with the field
-// moving under it, and nothing tells it "this is a texture" faster. Dragging a noise field along a wind
-// stretches it without end, so it is read twice, half a period apart, and the two readings are
-// crossfaded: each one is young while it is shown and is dropped before it smears (Neyret, 2003).
-vec2 drift(vec3 p, float octaves, vec3 east, float rate) {
-    const float period = 5400.; // seconds of the air's own time in one reading
-    float f = fract(uCloudAge / period);
-    vec3 q = p * kCloudScale;
-    vec3 move = east * (rate * period * kCloudScale); // how far the wind carries it in one reading
-    return mix(cascade(q + move * (f - .5), octaves), cascade(q + move * f, octaves),
-               abs(1. - 2. * f));
+// The shapes that are smaller than a pixel of the model. Two numbers with the mean 0 and the width 1: heaps
+// for the low cloud and veils for the ice. `low` and `high` are the winds in radians for each second. The
+// noise is read two times and the readings fade into each other, see WeatherMaps::send.
+//
+// The wind high up pulls the ice into long streaks. A mean of some readings along the wind does the same with
+// the noise: what lies along the wind stays, what lies across it is averaged away. `pull` says how strong
+// this is, 0 = round shapes. The distance between the readings is smaller than the shapes of the smaller copy
+// of the noise (lod 1), or the eye would see the single readings as the teeth of a comb.
+float streaks(vec3 b, vec3 along, float pull, float lod) {
+    float sum = textureLod(uGrain, b, lod).g - .5;
+    if (pull <= 0.) return sum;
+    int n = uWork > 0 ? 3 : 1;
+    float all = 1.;
+    for (int i = 1; i <= n; ++i) {
+        float w = 1. - float(i) / float(n + 1);
+        sum += w * (textureLod(uGrain, b + along * float(i), lod).g + textureLod(uGrain, b - along * float(i), lod).g - 1.);
+        all += 2. * w;
+    }
+    return sum / all * (1. + .8 * pull); // the mean is flatter than one reading
 }
 
-// The four numbers above this point of the map. The cloud map of the body turns slowly with
-// uCloudShift; the cloud of the model moves by itself, thus it needs no turn. While the camera comes
-// near, the picture goes over from the one to the other and nothing jumps.
-// near, the model takes over from the map. A body with only a map has nothing to say how thick its
-// cloud is, so the grey of the map stands for both the cover and the depth: solid white in the
-// photograph is a deck that hides the ground, thin grey is a veil that does not.
-vec4 cloudAt(vec2 uv) {
-    float m = uEarth == 1 ? look(uClouds, uv + vec2(uCloudShift, 0)).r : .06;
-    vec4 map = vec4(80. * m * m * m, 0., m, 0.);
-    if (uSim != 1) return map;
-    vec4 s = look(uCloudSim, uv);
-    vec4 sim = vec4(s.x * s.x * kDepthMax, s.y * s.y * kDepthMax, s.z, (s.w - .5) * 120.);
-    return mix(map, sim, uSimMix);
+vec2 grain(vec3 p, vec3 low, vec3 high, float pull, float lod) {
+    vec2 sum = vec2(0);
+    vec3 along = normalize(high + 1e-12) * .062 * pull;
+    for (int k = 0; k < 2; ++k) {
+        float t = uFlow[k];
+        vec3 q = unwind(p, t), start = uFlowShift[k] * vec3(7.3, 3.1, 5.7), a = (q - low * t) * uFlow.w + start;
+        float heap = textureLod(uGrain, a, lod).r - .5;
+        // Shapes that are seven times smaller. They appear when the camera is near.
+        if (uWork > 1 && lod < 1.) heap = (heap + .55 * (textureLod(uGrain, a * 7.1, lod + 2.83).r - .5)) / 1.14;
+        float veil = streaks((q - high * t) * uFlow.w + start.zxy, along, pull, max(lod, pull));
+        sum += (k == 0 ? uFlow.z : 1. - uFlow.z) * vec2(heap, veil);
+    }
+    // The mean of two patterns is flatter than one of them. This root gives the full width back. The noise
+    // itself is .18 wide (kCloudNoiseWidth in physics/cloudnoise.h).
+    return sum / (.18 * sqrt(uFlow.z * uFlow.z + (1. - uFlow.z) * (1. - uFlow.z)));
+}
+
+// Optical depth of the low cloud and of the ice. `s` is the picture of the model and `n` the small shapes.
+//
+// The water inside a field of cloud follows a curve of Gauss in its logarithm (Cahalan and others, 1994),
+// thus the shapes go in as e to the power of the noise. Half of the square of the width goes out again: the
+// mean depth stays the one of the model. A narrow curve gives the smooth sheet of a front, and a wide one
+// gives single heaps with clear air between them. Cloud that is thinner than kThin evaporates. The function
+// Atmosphere::shown() in physics/atmosphere.h holds the same numbers; change the two together.
+const float kThin = .3;
+
+vec2 depths(vec4 s, vec2 n) {
+    vec2 wide = mix(vec2(.6, .75), vec2(1.3, .95), s.z);
+    return max(s.xy * s.xy * kDepthMax * exp(wide * n - .5 * wide * wide) - kThin, 0.);
 }
 
 vec3 turn(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); } // rotation
@@ -522,7 +537,9 @@ void main() {
         gAcross = mapStep(q0, moved ? turn(gBack, across * foot) : across * foot);
         gAlong = mapStep(q0, moved ? turn(gBack, along * slant) : along * slant);
         vec2 uv = uvOf(q0);
-        float shadow = sunVisible(p, sun), e = max(foot, 1.2 * PI / uTexSize.y);
+        // `shadow` is the shade of other bodies and of the rings, and it falls on everything. `hills` is the
+        // shade that a mountain throws on the ground beside it. The clouds stand above it.
+        float shadow = sunVisible(p, sun), hills = 1., e = max(foot, 1.2 * PI / uTexSize.y);
         vec3 base, bump = n, glow = vec3(0);
         float sea = 0., cloud = 0., cloudShade = 1., cloudLight = 0., h = 0., dust = 1.;
 
@@ -532,7 +549,7 @@ void main() {
             float hx = heightAt(normalize(p + ea * e)) - heightAt(normalize(p - ea * e)),
                   hy = heightAt(normalize(p + no * e)) - heightAt(normalize(p - no * e));
             bump = normalize(n - (ea * hx + no * hy) / (2. * e));
-            shadow *= reliefShadow(p, h, sun, nl, e * 1.3);
+            hills = reliefShadow(p, h, sun, nl, e * 1.3);
         }
         if (uHasTex == 1) {
             base = look(uDay, uv).rgb * uTint;
@@ -634,113 +651,96 @@ void main() {
         // vortices and the swirls that the jets pull apart. The model sends the difference to the mean
         // of the circle of latitude, thus it cannot make the bands themselves brighter or darker.
         if (uSim == 2) {
-            vec3 pc = ro + rd * max(hit(ro, rd, 1.0016).x, 0.);
-            float e = (texture(uCloudSim, uvOf(pc / 1.0016)).r - .5) * 2. * uSimMix;
+            vec2 at = uvOf((ro + rd * max(hit(ro, rd, 1.0016).x, 0.)) / 1.0016);
+            float e = (skyAt(at, vec2(0)).r - .5) * 2. * uSimMix;
             base *= 1. + .4 * e;
             base = mix(base, vec3(dot(base, vec3(.3333))) * 1.35, max(e, 0.) * .3); // fresh cloud is white
         }
 
-        // 2. Cloud. It floats above the ground, thus the view ray meets it at a different place, and
-        //    the two decks are at different heights again: the measured mean top is 2.5 km for water
-        //    cloud and 8.3 km for ice (MODIS). The gap between them is real parallax, and it is what
-        //    makes the sky over a planet look deep instead of painted on.
+        // 2. Cloud. It floats 5 km above the ground, thus the view ray meets it at a different place.
         gAcross = mapStep(p, across * foot); // the clouds do not move with the plates
         gAlong = mapStep(p, along * slant);
+        float flash = 0.;
         if ((uEarth == 1 || uSim == 1) && uCloudy > 0.) {
-            vec3 pLow = ro + rd * max(hit(ro, rd, 1.0004).x, 0.);
-            vec3 pIce = ro + rd * max(hit(ro, rd, 1.0013).x, 0.);
-            vec4 deck = cloudAt(uvOf(pLow / 1.0004));
-            float tauLow = deck.x, tauIce = cloudAt(uvOf(pIce / 1.0013)).y, part = deck.z;
-            float lump = 1., open = 1.;
-            if (uSim == 1 && uSimMix > 0.) {
-                // The grain, read in a frame that the wind of the model drags along. Octaves are
-                // added as the camera comes in, so the planet shows cloud systems from far off and
-                // single clouds from near, and none of the work is done for detail nobody can see.
-                // `foot` is how much of the sphere one pixel of the screen covers; five octaves reach
-                // 160 km, which is one pixel of the model's own picture, and eight reach 20 km, which
-                // is one cumulus tower.
-                float near = smoothstep(3., .4, foot * 8192. / (2. * PI));
-                vec2 g = drift(p, 5. + near * 3., ea, deck.w * uPerMetre);
-                // Holes. A cell the model calls half covered has to be drawn half covered, not half
-                // white, or a thin wide deck reads as a solid floor over a whole continent. The coarse
-                // part of the field decides which half: cloud stands where the air is wettest. Because
-                // that field is lognormal its quantiles are known, so the cut that leaves exactly the
-                // covered part standing is a plain function of that part, and the water over the cell
-                // is unchanged. Weather models share out their own sunlight between the clear and the
-                // cloudy part of a cell in the same way (Raisanen and others, 2004).
-                //
-                // The cut is held inside a range because the log runs away as the covered part nears
-                // nought or one. Without the limit, a step of a hundredth between two cells of the
-                // model turns into the whole of the ramp, and the edge of every cloud comes out as a
-                // staircase of squares the size of a cell.
-                float cut = clamp(-log(max(part, .02) / max(1. - part, .02)) / 1.702, -2.2, 2.2);
-                // The edge of a cloud is ragged at every size, not only at the size of the mass, so
-                // a little of the fine field goes into the cut as well as the coarse one. Cutting on
-                // the coarse field alone leaves smooth rounded shapes that look drawn rather than
-                // grown. The two are near enough unrelated that the mix is still one wide after it
-                // is divided by the root of the squares of the two parts.
-                float edge = (g.x * .68 + g.y * .32) / .75;
-                open = smoothstep(cut - .9, cut + .9, edge);
-                // Thickness. The fine part carries the lognormal spread the flights measured. A width
-                // of .9 gives their result that a real sheet sends back two thirds of what an even one
-                // holding the same water would, because brightness bends over as depth grows and so
-                // the thin parts lose more than the thick parts gain.
-                lump = exp(.9 * g.y - .405);
-                tauLow = mix(tauLow, tauLow * lump * open, uSimMix);
-                // The ice rides a faster wind at its own height and is drawn out into sheets, thus it
-                // is smoother than the deck below and keeps far softer holes.
-                tauIce = mix(tauIce, tauIce * (.45 + .9 * open), uSimMix);
+            vec3 c = normalize(ro + rd * max(hit(ro, rd, 1.0008).x, 0.));
+            float mu = max(nl, 0.);
+            // The place of the cloud that stands between this place and the Sun. The lower the Sun, the
+            // farther away it is. It gives two things: its shadow on the ground here, and the relief, because
+            // a heap with a thicker heap on its sunny side lies in the shade.
+            vec3 sunward = normalize(sun - c * dot(sun, c) + 1e-6) *
+                           clamp(.0008 * sqrt(1. - mu * mu) / max(mu, .1), 1.4 * foot, .008);
+            vec2 here = vec2(0), there = vec2(0), at = uvOf(c);
+            if (uSimMix < 1. && uEarth == 1) {
+                // Far away: the satellite map. Its grey says how thick the cloud is: solid white is a deep
+                // cloud that hides the ground, thin grey is a veil that does not.
+                float m = look(uClouds, at + vec2(uCloudShift, 0)).r;
+                float n = look(uClouds, at + mapStep(c, sunward) + vec2(uCloudShift, 0)).r;
+                here.x = 80. * m * m * m;
+                there.x = 80. * n * n * n;
             }
-            // 2b. From depth to light. Ice first, because the Sun meets it first: what it passes down
-            //     and the water sends back has to come up through it again.
-            float muS = max(nl, 0.);
-            float aIce = albedoOf(tauIce, .78, muS); // crystals throw forward less than drops do
-            float aLow = albedoOf(tauLow, .85, muS);
-            float down = 1. - aIce;
+            if (uSim == 1) {
+                // The winds. A byte of 128 is still air, and one step is .75 m/s (Weather::kWindUnit).
+                vec4 w = (mix(textureLod(uWinds, vec3(at, uSimTime.w), 0.),
+                              textureLod(uWinds, vec3(at, 1. - uSimTime.w), 0.), uSimTime.x) * 255. - 128.) * .75;
+                vec3 low = (ea * w.x + no * w.y) * uPerMetre, high = (ea * w.z + no * w.w) * uPerMetre;
+                vec4 s = skyAt(at, mapStep(c, .5 * (low + high)));
+                // How many cells of the noise fall into one pixel of the screen
+                float lod = log2(max(sqrt(foot * slant) * uFlow.w * 64., 1e-3)) - .5;
+                // The streaks need a fast wind.
+                float pull = clamp(length(w.zw) / 30. - .15, 0., 1.);
+                // A hurricane has a shield of dense cloud with a few broad arms, thus the small shapes go. In
+                // its eye the air sinks, and the sky is clear.
+                for (int i = 0; i < uStorms; ++i) {
+                    float r = length(c - uStorm[i].xyz), in_ = smoothstep(1.5, .5, r / uStorm[i].w) * uStormNow[i].x;
+                    pull *= 1. - in_;
+                    lod = mix(lod, max(lod, 2.), in_);
+                    s.z *= 1. - .8 * in_;
+                    if (uStormNow[i].w > 0.) s.xy *= smoothstep(.7, 1.3, r / uStormNow[i].w);
+                }
+                vec2 a = depths(s, grain(c, low, high, pull, lod));
+                vec2 b = uWork > 0 ? depths(s, grain(c + sunward, low, high, pull, lod)) : a;
+                // On the Earth the map of the satellites changes into the cloud of the model. The other worlds
+                // have no such map; their change comes below.
+                float part = uEarth == 1 ? uSimMix : 1.;
+                here = mix(here, a, part);
+                there = mix(there, b, part);
+                // Lightning. A flash lights one tower from inside, thus it shows on the night side. The number
+                // of flashes follows the thunder of the model.
+                if (uWork > 0 && s.w > .02 && nl < .04) {
+                    vec3 cell = floor(c * 70.);
+                    float tick = mod(floor(uRes.w * 9.), 997.);
+                    vec3 r = hash3(cell + tick * vec3(1.31, 2.17, .73)), d = c * 70. - cell - .25 - .5 * r.zxy;
+                    flash = step(1. - .05 * s.w * uSimMix, r.x) * exp(-dot(d, d) * 14.) * smoothstep(.04, -.04, nl);
+                }
+            }
+            // From depth to light. The ice comes first, because the Sun meets it first: what it lets through
+            // and the water sends back must come up through it again.
+            float aIce = albedoOf(here.y, .78, mu); // crystals throw forward less than drops do
+            float aLow = albedoOf(here.x, .85, mu), down = 1. - aIce;
             cloud = (aIce + down * aLow * down) * uCloudy;
-            // The light that reaches the top of the cloud. A thicker cloud stands higher, thus it
-            // catches more of the direct Sun and a little less of the blue of the sky, and that is
-            // why a tall cloud is brighter than a flat one and not only wider.
-            //
-            // A cloud does throw more light forward than back, but nothing like as much as one drop
-            // does. The curve above is for a single drop, and at g = .85 its forward peak stands
-            // eighty times the mean: put that on a cloud and the planet turns into a white ball,
-            // which is exactly what it did. Inside a thick cloud the light is turned so many times
-            // that the sharp peak is washed out and only a gentle bias is left, and the two-stream
-            // albedo has already counted the turning. So the bias is taken at a far weaker g, held
-            // to a bounded range, and allowed to change the brightness by a fifth at most.
+            // A cloud throws a little more light forward than back. The curve above is for a single drop.
+            // Inside a cloud the light turns many times and its sharp peak is gone, thus a much weaker g and
+            // a limit stand here.
             float glint = min(forward(dot(sun, -rd), .45), 2.5);
-            // A cloud is not a flat sheet. Its top is heaped, and the side of a heap that faces the
-            // Sun is brighter than the side away from it, which is most of what tells the eye it is
-            // looking at something solid. The slope of the heap costs nothing to find: the graphics
-            // card already works out how any value changes from one pixel to the next, so the slope
-            // of the depth across the screen is there for the asking. The way the light falls across
-            // the screen comes the same way, from how nl changes, and that points at the place where
-            // the Sun stands overhead.
-            float thick = tauLow + tauIce;
-            vec2 drop = vec2(dFdx(thick), dFdy(thick));
-            vec2 toSun = vec2(dFdx(nl), dFdy(nl));
-            float lean = dot(drop, toSun) / max(length(drop) * length(toSun), 1e-9);
-            // Only where the heap is steep enough to matter, and never by more than a quarter either
-            // way: the two-stream albedo has already decided the brightness, and this only shapes it.
-            float relief = lean * smoothstep(0., 12., length(drop)) * .25;
-            cloudLight = muS * (1. + .14 * (glint - 1.)) * (1. + relief) *
-                         mix(.86, 1.08, smoothstep(-1.5, 1.5, log(max(lump, 1e-3))));
-            // 2c. The shadow on the ground. This is a different ray: the one from the Sun, which
-            //     enters the deck away from where the eye is looking, and the lower the Sun the
-            //     further away. The grain of the view ray is used for it, which is right where the
-            //     shadow is dark and the Sun is high, and where it is not the ground is dim anyway.
-            vec4 sc = cloudAt(uvOf(normalize(p + sun * .0004 / max(nl, .15))));
-            float tauS = mix(sc.x + sc.y, (sc.x * lump * open + sc.y), uSimMix);
-            cloudShade = 1. - albedoOf(tauS, .84, muS) * uCloudy;
-        
-        } else if (uKind > .9 && uKind < 1.5) {
-            vec3 q = p * vec3(2.6, 2.6, 5.) + uSeed * 5.;
-            q += (vec3(fbm(q * 1.3, 4), fbm(q * 1.3 + 9., 4), 0.) - .45) * 1.7;
-            float c = fbm(q, 7);
-            cloud = smoothstep(.47, .72, c) * uCloudy;
-            cloudLight = max(nl, 0.) * mix(.75, 1., smoothstep(.5, .7, c));
-            cloudShade = 1. - .6 * uCloudy * smoothstep(.47, .72, fbm(q + sun * .02, 6));
+            float relief = .2 * clamp(log2((here.x + here.y + .7) / (there.x + there.y + .7)), -1.2, 1.);
+            cloudLight = mu * (1. + .14 * (glint - 1.)) * (1. + relief);
+            cloudShade = 1. - albedoOf(there.x + there.y, .84, mu) * uCloudy;
+        }
+        // A world without a map, for example one that the player made. From far away it has drawn clouds that
+        // stand still. When the camera comes near, the clouds of the model take their place step by step.
+        float model = uSim == 1 ? uSimMix : 0.;
+        if (uEarth == 0 && model < 1.) {
+            vec3 drawn = vec3(0., cloudLight, 1.); // a rock without water has no drawn clouds
+            if (uKind > .9 && uKind < 1.5) {
+                vec3 q = p * vec3(2.6, 2.6, 5.) + uSeed * 5.;
+                q += (vec3(fbm(q * 1.3, 4), fbm(q * 1.3 + 9., 4), 0.) - .45) * 1.7;
+                float c = fbm(q, 7);
+                drawn = vec3(smoothstep(.47, .72, c) * uCloudy, max(nl, 0.) * mix(.75, 1., smoothstep(.5, .7, c)),
+                             1. - .6 * uCloudy * smoothstep(.47, .72, fbm(q + sun * .02, 6)));
+            }
+            cloud = mix(drawn.x, cloud, model);
+            cloudLight = mix(drawn.y, cloudLight, model);
+            cloudShade = mix(drawn.z, cloudShade, model);
         }
 
         // 3. Sunlight at the ground, after its way through the air
@@ -759,7 +759,7 @@ void main() {
         // The Sun is a disc and not a point, thus the light does not stop suddenly at the terminator.
         // A mountain top sees the Sun a short time longer than the ground (term with h).
         float soft = uSunAngle * 1.3, up = uRelief > 0. ? sqrt(max(2. * h, 0.)) : 0.,
-              mu0 = max(dot(bump, sun), 0.) * smoothstep(-soft, soft, nl + up) * shadow;
+              mu0 = max(dot(bump, sun), 0.) * smoothstep(-soft, soft, nl + up) * shadow * hills;
         vec3 lit;
         if ((uKind > 1.5 && uKind < 2.5) || uHaze > .5) {
             // Gas giants: the light goes into the cloud layers and comes back mostly upwards (Minnaert law).
@@ -773,7 +773,7 @@ void main() {
                   mv = max(dot(bump, -rd), .03);
             lit = base * mu0 * mix(1., 2. / (mu0 + mv + .02) * .5, L) * (1. + .35 * exp(-phase * 7.)) * pass;
         } else
-            lit = base * (mu0 * pass * cloudShade + sky * shadow * mix(1., cloudShade, .4));
+            lit = base * (mu0 * pass * cloudShade + sky * shadow * hills * mix(1., cloudShade, .4));
 
         // 4. Water: the waves are many small mirrors. Their slopes give the size of the bright Sun spot
         // (measured by Cox and Munk, 1954, here for a wind of 6 m/s).
@@ -783,7 +783,7 @@ void main() {
             float wind = .55 + .9 * fbm(p * 22., 3); // smooth and rough areas
             float f = .02 + .98 * pow(1. - max(dot(hv, -rd), 0.), 5.);
             float glint = f * exp(-slope2 / mss) / (4. * mss * ch * ch * ch * ch * max(nv, .06)) * wind * .75;
-            lit += sea * glint * pass * shadow * cloudShade * smoothstep(-.02, .06, nl);
+            lit += sea * glint * pass * shadow * hills * cloudShade * smoothstep(-.02, .06, nl);
             lit += sea * (.02 + .98 * pow(1. - nv, 5.)) * sky * .5; // mirror image of the sky
         }
         // Cloud is barely blue: it turns a little more of the short light than the long. It also
@@ -795,6 +795,7 @@ void main() {
         // already lost the light the cloud kept, in cloudShade, so nothing is counted twice.
         lit = mix(lit, cloudCol, cloud);
         if (uEarth == 1) glow *= smoothstep(.02, -.14, nl) * cloudShade;
+        glow += vec3(.62, .74, 1.) * flash * (.2 + cloud);
 
         // 5. Weak light on the night side: from a near planet, from the bright ring, or fill light of the menu
         lit += base * uShine * max(dot(bump, inv * uShineDir), 0.);
@@ -806,6 +807,7 @@ void main() {
     }
 
     // The thin layer of air, before the planet and around its edge
+    vec4 beside = vec4(0); // light and opacity of the air beside the ground, for the pixels on the edge
     if (uAirDensity > 0.) {
         vec2 a = hit(ro, rd, 1. + uAirHeight * 9.);
         if (a.x < 1e8 && a.y > 0.) {
@@ -816,9 +818,25 @@ void main() {
                 col = col * pass + light * uLight * uSunColour;
                 if (!solid) alpha = 1. - dot(pass, vec3(.3333));
             }
+            if (solid && edge < 1.) {
+                // The ground covers only a part of this pixel. A second ray goes through the middle of the other
+                // part and meets only air. Without it, a thin dark line runs around the planet.
+                vec3 away = ro - rd * dot(ro, rd);
+                float side = length(away);
+                vec3 from = ro + away / side * (.5 * (1. + .5 * t * pix - side));
+                a = hit(from, rd, 1. + uAirHeight * 9.);
+                if (a.x < 1e8 && a.y > 0.) {
+                    vec3 light, pass;
+                    air(from, rd, max(a.x, 0.), a.y, false, sun, light, pass);
+                    beside = vec4(light * uLight * uSunColour, 1. - dot(pass, vec3(.3333)));
+                }
+            }
         }
     }
-    if (solid) col *= edge; // colours are multiplied by their opacity ("premultiplied alpha")
+    if (solid) { // colours are multiplied by their opacity ("premultiplied alpha")
+        col = mix(beside.rgb, col, edge);
+        alpha = mix(beside.a, 1., edge);
+    }
 
     if (uRing.z > .5 && abs(rd.z) > 1e-5) {
         float tr = -ro.z / rd.z;

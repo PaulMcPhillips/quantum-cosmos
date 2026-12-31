@@ -30,6 +30,7 @@ struct Options {
     std::string play;  // steps for the robot
     std::string saves; // folder for the systems and the results of the player
     double scale = 0;  // size of the menus. 0 = as the display scale of Windows
+    int quality = -1;  // hold this quality, 0 (least work) to 4. -1 = the program chooses
 };
 
 // A button that stays on. It gets a colour while it is on.
@@ -134,6 +135,8 @@ int main(int argc, char **argv) {
             o.saves = next();
         else if (a == "--scale")
             o.scale = atof(next());
+        else if (a == "--quality")
+            o.quality = std::clamp(atoi(next()), 0, 4);
         else if (a == "--size")
             sscanf(next(), "%dx%d", &o.w, &o.h);
         else if (a == "--version") {
@@ -148,7 +151,7 @@ int main(int argc, char **argv) {
                 "--preset N  --film (the guided tour)  --stop N (the tour starts here)  --tour (opens all "
                 "scenes, for a test)  --wheel V (turns the wheel, for a "
                 "test)  --play FILE (a robot uses the menus, see engine/platform/robot.h)  --saves FOLDER  "
-                "--scale 1.5 (size of the menus)  --version\n",
+                "--scale 1.5 (size of the menus)  --quality N (0 to 4)  --version\n",
                 SceneCount - 1);
             return a == "--help" ? 0 : 1;
         }
@@ -170,6 +173,10 @@ int main(int argc, char **argv) {
         }
         App app{ren, atoms};
         app.focus = o.focus;
+        if (o.quality >= 0) {
+            app.quality.automatic = false;
+            app.quality.level = o.quality;
+        }
         // A test must not change the results of the player.
         std::error_code none;
         app.saves = !o.saves.empty() ? o.saves
@@ -189,6 +196,7 @@ int main(int argc, char **argv) {
         float fade = 1;
         bool ui = !o.noUi, help = false;
         double exposure = 1, contrast = 1, saturation = 1;
+        double sharp = 1; // "Resolution scale": the pixels of the picture for each pixel of the window
         for (char c : o.overlay) {
             if (c == 'r') app.ov.radiation = true;
             if (c == 'g') app.ov.gravity = true;
@@ -249,6 +257,7 @@ int main(int argc, char **argv) {
         double wheelLimit = 0;
         int frame = 0;
         double t0 = 0;
+        double last = 0, slowest = 0; // the time of the last frame and the longest frame, s
         dvec2 press{0, 0};
         bool drag = false; // the mouse turns the camera
         int held = -1;     // the scene that uses the left mouse button now, or -1
@@ -270,7 +279,7 @@ int main(int argc, char **argv) {
             app.wall += dt;
             // Watches the frame rate and lowers the quality when the picture cannot keep up.
             // A hidden window (the tour, the robot) runs as fast as it can, thus it never lowers.
-            if (!win.hidden) app.quality.watch(win.fps, app.wall);
+            if (!win.hidden) app.quality.watch(win.took, uint32_t(cur));
             if (o.tour) { // test: opens each scene, changes the overlays, moves the time slider and zooms
                 int step = frame % 24, i = frame / 24;
                 if (i >= SceneCount * 2) {
@@ -314,7 +323,7 @@ int main(int argc, char **argv) {
                 if (frame == 0) ren.textures.waitAll();
                 // The maps load in the background. The robot is faster than a player, thus it must wait for
                 // them.
-                if (!robot.update(s.busy() || !ren.textures.idle())) {
+                if (!robot.update(s.busy() || !ren.textures.idle(), s.growing())) {
                     printf("Shader errors %d, OpenGL errors %d\n", Shader::errorCount(), win.errors);
                     code = Shader::errorCount() || win.errors || robot.errors;
                     ImGui::EndFrame();
@@ -323,7 +332,9 @@ int main(int argc, char **argv) {
             }
             ImGui::NewFrame();
             app.labels.clear();
-            ren.renderScale = std::clamp(ren.renderScale, .5f, 2.f);
+            // The pixels of the picture for each pixel of the window: what the user asked for, times what the
+            // level of the quality allows. All that goes from the window to the picture uses this number.
+            ren.renderScale = float(std::clamp(sharp, .5, 2.) * app.quality.sharpness());
             ren.resize(int(ww * ren.renderScale), int(wh * ren.renderScale));
             s.cam.smooth(dt);
             s.paceByZoom(); // the speed of the clock follows the zoom, when the user asked for it
@@ -533,10 +544,10 @@ int main(int argc, char **argv) {
                 ui::slide("Exposure", &exposure, .1, 5, "%.2f", true);
                 ui::slide("Contrast", &contrast, .6, 1.8, "%.2f");
                 ui::slide("Colour strength", &saturation, 0, 2, "%.2f");
-                float q = ren.renderScale;
+                float q = float(sharp);
                 ImGui::TextDisabled("Resolution scale");
                 ImGui::SetNextItemWidth(-1);
-                if (ImGui::SliderFloat("##rs", &q, .5f, 2, "%.2f")) ren.renderScale = q;
+                if (ImGui::SliderFloat("##rs", &q, .5f, 2, "%.2f")) sharp = q;
                 double fv = s.cam.fov * 57.29578;
                 if (ui::slide("Field of view (degrees)", &fv, 10, 100, "%.0f")) s.cam.fov = fv / 57.29578;
                 ImGui::Checkbox("Smooth edges", &ren.fxaa);
@@ -610,15 +621,21 @@ int main(int argc, char **argv) {
                 if (frame == 2) ren.textures.waitAll();
                 if (frame == 6) {
                     glFinish();
-                    t0 = seconds();
+                    t0 = last = seconds();
+                } else if (frame > 6) {
+                    // The mean hides a program that stands still for a moment, thus the longest frame counts
+                    // too.
+                    const double now = seconds();
+                    slowest = std::max(slowest, now - last);
+                    last = now;
                 }
                 int want = std::max(o.frames, 12);
-                if (frame >= want && !s.busy()) {
+                if (frame >= want && !s.busy() && !s.growing()) {
                     glFinish();
                     double ms = (seconds() - t0) * 1000 / std::max(1, frame - 6);
                     win.save(o.shot);
-                    printf("%s: %.1f ms per frame, shader errors %d, OpenGL errors %d\n", s.name(), ms,
-                           Shader::errorCount(), win.errors);
+                    printf("%s: %.1f ms per frame, slowest %.0f ms, shader errors %d, OpenGL errors %d\n",
+                           s.name(), ms, slowest * 1000, Shader::errorCount(), win.errors);
                     code = Shader::errorCount() || win.errors;
                     break;
                 }

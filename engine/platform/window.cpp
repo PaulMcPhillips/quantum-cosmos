@@ -103,9 +103,10 @@ bool Window::beginFrame() {
     dropped.clear();
     glfwPollEvents();
     const double now = glfwGetTime();
-    dt = hidden ? 1 / 60. : std::clamp(now - last, 1e-4, .1); // a test must give the same result each time
+    took = std::max(now - last, 1e-4);
+    dt = hidden ? 1 / 60. : std::min(took, .1); // a test must give the same result each time
     last = now;
-    fps += (1 / dt - fps) * .05;
+    fps += ((hidden ? 60 : 1 / took) - fps) * .05;
     if (hidden) return true;
     glfwGetFramebufferSize(win, &w, &h);
     if (w >= 8 && h >= 8) return true;

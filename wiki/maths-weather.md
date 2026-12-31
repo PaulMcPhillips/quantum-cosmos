@@ -1,224 +1,209 @@
 title: The model of the weather
 section: Maths
 order: 22
-summary: Moist shallow water on a sphere, a crowd of single clouds, and the measured sea of the Earth.
+summary: How the light of a star makes wind, storms, rain and cloud on the planets of this program.
 see: scene-universe, data-sources, maths-plates, quality
-tags: weather, cloud, rain, convection, lightning, monsoon, hurricane, air
+tags: weather, cloud, rain, storm, hurricane, monsoon, lightning, air, climate
 
-When a planet fills enough of the window, the program stops drawing a painted cloud map and starts a
-model of the air. The model runs on the processor, about one millisecond for each simulated hour, and
-it keeps running while you watch. Nothing in it is a texture that scrolls: every white mass you see
-was made by a parcel of air that rose, cooled past its limit and let its water go.
+The light of the star, the rotation of the planet, its ground and its water go into the model. Wind, storms,
+rain and cloud come out. The result is typical weather for the date. It is not the real weather of that day.
 
-## The large scale: moist shallow water
+## When the weather appears
 
-The air is one layer of fluid on a turning sphere, with a second temperature five kilometres above it.
-The layer obeys the shallow water equations in the form that uses spin and spread rather than the two
-winds, which is what weather models have used since Matsuno (1966) and Gill (1980):
+You cannot see a storm that is only some pixels wide. Therefore the model starts when the radius of the
+planet on the screen reaches 150 pixels. For the Earth, it first calculates 17 days of weather. This takes 3
+to 5 seconds. From 190 to 300 pixels, the cloud of the model becomes visible and replaces the still picture.
+**Clouds and haze** must be on, and the plate tectonics of the planet must be off.
 
-```
-d(spin)/dt   = -(spin + f) * spread - beta * v + friction + growth
-d(spread)/dt = -laplacian(geopotential) + f * spin + ...
-d(height)/dt = -H * spread + heat
-```
+| Planet | Model | What you see |
+|---|---|---|
+| Earth | air, ground and water | storms, fronts, hurricanes and lightning |
+| Mars | air, ground and very little water | fast wind, a few thin clouds, almost no rain |
+| Pluto | air and ground | no cloud, because the model gives it no water |
+| Your own worlds with seas and clear air | air, ground and water | their own climate and storms |
+| Jupiter, Saturn, Uranus, Neptune | one layer of gas | whirls between the bands |
+| Venus, Titan | no model | thick haze, which hides everything below it |
 
-`f` is twice the rotation times the sine of the latitude, and `beta` is how fast `f` changes as you go
-north. The fast waves of gravity are taken in one implicit step through a Helmholtz solve, thus the
-model stays steady with a step of half an hour instead of the two minutes an explicit step would need.
-The air is carried by following each parcel back to where it came from (semi-Lagrangian), which costs
-one interpolation and never blows up.
+## The climate
 
-## Water
-
-The air holds water as vapour up to a limit that climbs steeply with warmth. The limit is the formula
-of August, Roche and Magnus; how fast it climbs is Clausius and Clapeyron:
+The **climate** is the mean weather of a place. It starts with a balance of heat:
 
 ```
-q_max = 0.622 * 610.94 * exp(17.625 * (T - 273.15) / (T - 30.11)) / p
-dq_max/dT = q_max * L / (Rv * T * T)
+C dT/dt = light (1 - albedo) - (A + B T) + E laplace(T)
 ```
 
-Four things move water:
+T is the temperature of the ground or the sea, and C is the heat that it stores for each kelvin. The
+**albedo** is the part of the light that goes straight back to space. A + B T is the heat that the planet
+sends to space. The last part is the heat that air and sea carry from warm places to cold places, and E says
+how easily. laplace(T) is above zero where a place is colder than the places around it.
 
-1. **Evaporation.** The bulk formula of the sea: density times a number of about 0.0012 times the wind
-   times how far the air is from its limit. Over land it is scaled by how wet the ground is, and the
-   ground is wet where it rained, which is the feedback Charney (1975) described for the Sahel.
-2. **Entrainment.** The top of the stirred layer churns and pulls dry air down from above. This is why
-   the air over the open sea settles near seven tenths of its limit instead of being driven to the
-   limit and held there. Where the air rises the air above is as wet as the air below, so the drying
-   stops: that is why a front keeps its water while the sea beside it cannot.
-3. **Condensation.** Whatever stands above the limit turns to drops at once, and the latent heat that
-   gives warms the air, which raises the limit again. The two are solved together in one step.
-4. **Rain.** Drops that grow large enough fall out (Kessler, 1969). The threshold is a number for the
-   inside of a cloud, so it is scaled by how much of the cell is cloud, as Sundqvist (1978) joins them.
-   Where that threshold sits decides how thick every cloud on the planet looks, and it cannot be taken
-   from a textbook: Kessler quotes half a gram in each cubic metre, which is measured inside a cloud,
-   while this model carries a mean over a layer 1500 m deep. So it is pinned to the observation
-   instead, at the value that leaves the water path satellites report: 80 g in each square metre of
-   liquid cloud, which over a column of 1838 kg is 4.35e-5 of its mass.
-5. **Virga.** Rain that falls through air below saturation evaporates on the way down, and in a dry
-   place much of it never lands. The grey streaks that hang under a cloud and stop in mid air are rain
-   doing this. Two fifths of the drizzle is lost under a shallow cloud in the dry belt and almost none
-   in the rain belt, and that difference is most of what tells the two belts apart. Rain from a deep
-   tower is left alone: it falls down a column its own downdraught has already saturated.
+One kelvin (K) is as large as one degree Celsius (C), and water freezes at 273 K. The measured mean
+temperature of a real planet goes into the formula. For the Earth this is 288 K, with 45 K between the
+equator and the poles. The formula says how the light, the tilt and the season change these numbers:
 
-## How much of a cell is cloud
+- **Distance.** The light becomes weaker with the square of the distance to the star. One per cent more light
+  makes the Earth 1.2 K warmer. On the orbit of Mars, the Earth would have a mean of 204 K and freeze.
+- **Tilt.** The axis of the Earth leans by 23.4 degrees, and this makes the seasons. Above a tilt of about 55
+  degrees, the poles get more light in a year than the equator.
+- **Season.** The sea stores 20 times more heat than the land. The formula makes the land at 50 degrees north
+  47 K warmer in summer than in winter, but the sea only 4.5 K.
+- **Ice.** Ice that stays all year sends light back. It makes the ground up to 10 K colder.
 
-A cell of the grid is 150 km wide and the cloud inside it is never spread evenly. The covered part
-follows how near the mean air is to its limit, not how much water the cell holds in all. That is the
-straight ramp of Smith (1990), and it is what keeps the subtropical oceans clear: the air there is wet
-in absolute terms, because the sea under it is warm, but it is warm air and could hold far more.
+For the Earth, the model also reads two measurements for each month: the temperature of the sea and the rain
+([[data-sources]]). It uses the rain only to know how wet the soil is. Other worlds use formulas for both.
 
-Humidity alone is not enough, and this is worth saying plainly, because getting it wrong is what made
-the planet look painted. The model's humidity is a mean over 1500 m of depth and its range across the
-planet is narrow. Any single curve from one narrow range gives another narrow range, so the whole
-planet comes out evenly half covered, and a photograph of the Earth is never evenly anything. A
-measured cloud map piles up at both ends: a quarter nearly clear, a third nearly solid, little between.
+## Two layers of air
 
-What separates the two is whether the air is going up or down. Air that sinks warms as it comes down,
-its limit climbs away from it and the cell clears; air that rises cools, meets its limit and goes
-over. So the foot of the ramp moves with the speed upwards, and the clear sky falls where the real
-planet keeps it: over the Sahara, over Australia, off Peru, over the middle of a summer continent.
+The model has an upper and a lower layer, each with half of the air. Two is the smallest number of layers in
+which a difference in temperature can make storms. The map has 128 x 64 cells, and each cell has one wind in
+each layer. At the equator of the Earth, a cell is about 310 km wide. One step is half an hour of weather.
+The file `engine/physics/atmosphere.h` has the full equations. These are their main parts:
 
-## How the cloud is drawn
+```
+spin above   dz1/dt + v1.grad(z1 + f) = -(f + z1) D
+spin below   dz2/dt + v2.grad(z2 + f) = +(f + z2) D - friction
+spreading    dD/dt = f (z1 - z2) / 2 - G laplace(T)
+temperature  dT/dt + v.grad(T) = -S D + heating
+```
 
-Everything above decides how much water is where. Turning that into a picture is the other half, and
-it is a chain of published relations with no number left free after the water path.
+- v is the wind, and the part with grad is what it brings from other places.
+- z is the **spin**: how fast the air turns round a point.
+- f is the turn of the planet below the air: zero at the equator and largest at the poles.
+- D is the spreading of the upper layer. Where D is above zero, the lower air flows together and rises.
+- T is the temperature in the middle of the air. G turns a difference in T into a difference in pressure.
+- S is the cooling of air that rises.
 
-**Water path to optical depth.** For drops much larger than the wavelength, `tau = 3 W / (2 rho r)`,
-with `W` the water in a column of one square metre, `rho` the density of water and `r` the radius of
-the drops. Drops are 12 to 13 micrometres across the sea and 10 to 11 over land, because land air
-carries more dust for water to gather on and makes more and smaller drops out of the same water. Put
-the measured 80 g/m2 through it at 12.9 micrometres: it gives 9.3, and MODIS measures 9.9.
+A column of warm air is taller than a column of cold air. Thus the upper air flows to the cold side. The turn
+of the planet bends this flow until it goes along the border between warm and cold air. This fast wind is the
+**jet stream**.
 
-All of the water of a cell stands in its covered part, so the water path inside the cloud is the mean
-over the cell divided by that part. This matters more than anything else here. A sky of a few deep
-clouds and a sky of one thin sheet can hold the same water and look nothing alike, and only that
-division tells them apart.
+A **low** is a large whirl in the lower layer. North of the equator it turns against the clock. Its air flows
+together, rises and becomes colder. A **high** turns the other way, and its air sinks and becomes warmer.
 
-**Optical depth to brightness.** A cloud of drops does not swallow visible light, it only turns it
-round, so what it does not send back it lets through, and one number does both jobs:
+## Water, rain and cloud
+
+**Vapour** is water as a gas. Each kelvin more lets the air hold about 7 % more vapour. The water has a finer
+map than the wind: 512 x 256 cells, or 256 x 128 at the two lowest levels of [[quality]].
+
+1. **Evaporation.** The wind takes water from the sea and from wet soil. A warm sea, dry air and a fast wind
+   give more. The light sets a limit: on the Earth, a mean of 3 mm in one day over the whole planet.
+2. **Wide rain.** In a low and at a front, air rises over a large area. It cools and can hold less vapour.
+   Rain starts when the air is 80 % full, or 70 % where it rises fast. On the Earth, each millimetre of rain
+   warms the air above by 0.24 K. This heat makes the storm stronger.
+3. **Mountains.** The column of air above a mountain is shorter and holds less vapour. Therefore rain falls
+   on the side that faces the wind, and the land behind it stays dry.
+4. **Tall clouds.** Over warm land or a warm sea, single columns of air rise fast and make thunderstorms.
+   These are smaller than a cell. The model calculates how much rain they bring. A random pattern, which
+   moves with the wind, says where their large groups stand. The rest falls as single showers.
+
+**High cloud** is the ice that rain clouds leave high up. The upper wind pulls it into long veils. In the
+tropics a thick cloud of ice ends soon, because its crystals grow large and fall. **Low cloud** is made of
+drops. It stands where the air is nearly full of vapour. A second kind lies over a cold sea, below warm air
+that sinks. This warm air works like a lid. Where it is much warmer than the sea, the low cloud grows together
+to one closed sheet, for example west of Peru and Namibia. In other places, air that sinks dries the cloud.
+Therefore about half of the sky of the Earth is clear.
+
+## Lows, fronts and the monsoon
+
+The middle latitudes lie between the warm tropics and the cold poles, below the jet stream. When the
+difference in temperature is strong, the jet becomes unstable. In theory (Eady 1949), a small wave in the jet
+of the Earth doubles in about one day. The wave grows into a low. The low pulls warm air toward the pole and
+cold air toward the equator. A **front** is the narrow border between the two. The program has no rule for the
+place of a low or the shape of a front.
+
+In summer the land becomes warmer than the sea. Air rises above the land, and wet air comes in from the sea.
+This wind and its rain are the **monsoon**. In the model, the lower wind over the south of India blows from
+the east at 3 m/s in January. In July it blows from the sea in the west at 1 m/s. The rain of the tropics
+moves 9 degrees north from January to July.
+
+## Hurricanes and lightning
+
+A **hurricane** lives from the heat of a warm sea. Its calm middle, the eye, is smaller than a cell. Therefore
+the model carries each hurricane as an object with a place, a wind and a size.
+
+- **Birth.** Chance decides where and when, but only over a sea of at least 26.5 degrees C, from 5 to 35
+  degrees of latitude. Wet air and spin near the ground help.
+- **Life.** The wind can grow to 48 m/s over a sea of 26.5 degrees C, and to 62 m/s over 29 degrees C.
+  A large difference between the upper wind and the lower wind makes the storm weaker.
+- **End.** Land slows a wind of 50 m/s to 19 m/s in 18 hours. A sea below about 22 degrees C feeds nothing. The
+  storm then loses up to 5 % of its wind in each hour, thus it is weak after a day.
+
+Lightning follows the rain of the tall clouds and the energy of the air that rises. A cloud over the sea makes
+ten times fewer flashes than one over land. You see them on the night side, but not at the level Lowest.
+
+## The bands of the giant planets
+
+The coloured bands come from the planet maps ([[data-sources]]). The model adds only what moves: the whirls. It
+cannot make a band brighter or darker. A large planet that turns fast has many bands of wind. Jupiter gets 16
+in the model, Saturn 8, Uranus 6 and Neptune 6. Where the wind changes too sharply between two bands, whirls
+grow.
+
+## From cloud to light
+
+The **optical depth** tau says how thick a cloud is for light. A drop does not swallow the light, it only
+turns it to a new direction. The cloud sends this part back:
 
 ```
 albedo = (1 - g) tau / ((1 - g) tau + 2 mu)
 ```
 
-`g` is how strongly one drop throws light forward, 0.85 for water and lower for ice, and `mu` is the
-cosine of the angle of the Sun. Held against a measurement: Cahalan and others (1994) report marine
-stratocumulus of optical depth 15 sending back 0.69 of the light with the Sun 60 degrees from
-overhead, and the formula gives 2.25 / 3.25 = 0.69.
+g says how strongly a drop throws light forward: 0.85 for drops, 0.78 for ice. mu is the cosine of the angle
+between the Sun and the point overhead. For drops with the Sun overhead, depth 2 sends back 13 % of the light,
+depth 15 sends back 53 %, and depth 150 sends back 92 %. Thus only a very thick cloud looks white.
 
-The shape of that curve is the whole reason a sky is not a blanket. It climbs slowly: depth 5 sends
-back a quarter of the light, depth 15 two thirds, and only past 30 does a cloud go white. Most of the
-sea carries depth 2 to 8, which has to read as haze and not as snow. Turning the water straight into a
-shade of grey, which is what this program did before, puts every one of those at white.
+A block of noise adds the small shapes, on the Earth 160 to 20 km wide: heaps for low cloud, veils for ice.
+Cloud that is thinner than a depth of 0.3 then goes away. In a front the noise is weaker, and the cloud is
+smoother. In showers, clear gaps open.
 
-Because one number does both jobs, the shadow a cloud throws on the sea below cannot disagree with how
-bright it looks from above. Thin cloud casts a weak shadow and a deep tower a dark one, with nothing
-left to tune.
+## How the program stays fast
 
-**Two decks, not one.** Water cloud and ice cloud are kept apart and drawn at their measured heights,
-2.5 km and 8.3 km. The ice is the anvil a storm spreads at its top and the veil it leaves behind, and
-it is thinner and greyer because ice crystals are large and send light back less strongly. Standing at
-different heights they slide across each other as the camera moves, which is what makes the sky over a
-planet look deep instead of painted on.
+- Each planet has its own thread, and one step takes 0.01 to 0.03 seconds. The game never waits for it.
+- The thread keeps one picture ready ahead. The screen mixes the pictures before and after this moment.
+- One real second normally shows 15 minutes to 8 hours of weather. When the clock of the game stands still,
+  the cloud goes on with 15 minutes in each second.
+- The lower levels of [[quality]] have a coarser map of the water and fewer small shapes.
 
-**The grain between the cells.** One cell holds hundreds of clouds and the model knows only their
-total. What fills in the rest is not invention either: aircraft flew through marine stratocumulus and
-measured both how the water is spread and how it is shared out (Cahalan and others, 1994). The
-spectrum is a power law in `k^(-5/3)` and the amounts follow a lognormal curve. A sum of octaves whose
-amplitude falls by `2^(-1/3)` each time has exactly that spectrum, which is why the gain is 0.794 and
-not the usual half: a half gives `k^(-3)`, far too smooth, and that is what makes computer cloud look
-like soft blobs.
+## The Earth in numbers
 
-The coarse octaves say where there is cloud at all, in lumps of 2500, 1250 and 625 km, which is the
-range of sizes a cloud system comes in. The fine ones say how thick it is there, down to 20 km when
-the camera is close. Keeping the two apart is what stops the planet reading as even popcorn: holes the
-size of a sea, grain the size of a cloud.
+The test `earth` runs 12 days in January and 12 days in July. Where a row has two numbers, the first is
+January and the second is July. The brightness of a cloud goes from 0 (nothing) to 1 (white). "Clear sky"
+means a brightness below 0.1. "Set once" means that a factor in the model was chosen to reach the measured
+number. The rules for rain and cloud also hold numbers that were set once for the Earth.
 
-Where the model says a cell is half covered, half of it is cut away as clear sky. The field is
-lognormal, so its quantiles are known and the cut that leaves exactly the covered part standing is a
-plain function of that part; the water over the cell does not change. Weather models share out their
-own sunlight between the clear and the cloudy parts of a cell the same way (Raisanen and others, 2004).
-
-**It travels.** The grain is read in a frame the wind of the model drags along, so the shapes move
-with the air instead of standing still while the field slides under them. Dragging a noise field along
-a wind stretches it without end, so it is read twice, half a period apart, and the two readings are
-crossfaded: each one is young while it is shown and is dropped before it smears (Neyret, 2003).
-
-## The crowd of single clouds
-
-Above that, the model keeps a crowd of up to forty thousand separate clouds. They are born by a random
-draw whose rate comes from how much the cell is raining, in the way Craig and Cohen (2006) and Plant
-and Craig (2008) showed real convection behaves. Their widths follow a power law, which is what
-Cahalan and Joseph (1989) measured from satellite pictures. Each one:
-
-- grows, then empties, over a life that is longer for a wider cloud (Byers and Braham, 1949);
-- drifts with the wind of its cell;
-- spreads an **anvil** about four times its own width, which is most of what you see from above;
-- drops a cold pool of air when it rains, which can lift the air beside it and start a daughter cloud
-  (Rotunno, Klemp and Weisman, 1988). This is how a line of storms keeps itself going for a day.
-
-A cloud fades from its edge inwards as it empties, so a mass seems to shrink while it pours. Small
-ones go quickly; the ones at the edge of a group always go first.
-
-## Lightning
-
-Flashes follow the height of the cloud top, which Price and Rind (1992) found to the fifth power over
-land and the second over sea. The formula is for one storm about 10 km across, so it is scaled by the
-area of the column, not of the anvil: no lightning is made in the flat ice sheet at the top.
-
-## The measured Earth
-
-For the Earth alone the model is given two real measurements, in `data/earth_climate.bin`:
-
-- the **sea surface temperature**, month by month, from NOAA OISST v2 (1981-2010 mean), 1 degree;
-- the **rainfall**, month by month, from GPCP (1981-2010 mean), 2.5 degrees.
-
-The sea temperature replaces what the model would work out for itself, so the warm pool, the cold
-tongue of Peru and the Gulf Stream are all where they are. The rainfall is never fed in: it is the
-test. `qc_tests earth` runs the real Earth for thirty July days and compares belt by belt.
-
-| Belt | Model | Measured |
+| What | Model | Measured |
 |---|---|---|
-| Rain belt at the equator | 4.1 mm/day | 4.3 mm/day |
-| Dry belt, north | 2.8 | 2.5 |
-| Dry belt, south | 2.2 | 1.7 |
-| Storm belt, north | 1.6 | 2.7 |
-| Storm belt, south | 0.6 | 3.0 |
-| Whole planet | 2.4 | 2.7 |
+| Mean temperature of ground and sea | 286 and 289 K | 285 to 289 K |
+| Mean rain in one day | 2.8 and 2.4 mm | 2.7 mm |
+| Rain of India in one day | 0.9 and 5.2 mm | 0.5 and 9.8 mm |
+| Rain of North Australia in one day | 11.6 and 0.0 mm | 8.9 and 0.2 mm |
+| Vapour above each square metre | 26 and 28 kg | 25 kg |
+| Fastest wind of the jet stream | 67 and 46 m/s | 40 to 80 m/s |
+| Lows of the middle latitudes | 15 and 10 | 5 to 20 |
+| Part of the planet with clear sky | 52 and 53 % | 37 % |
+| Mean brightness of the cloud | 0.13 and 0.11 | 0.21 |
+| Hurricanes in one year | 63 and 115 (mean 89), set once | 85 |
+| Flashes of lightning in one minute | 4900 and 2940, set once | 2640 |
 
-Against measurement: 0.59 of the planet counts as cloudy against the 0.67 satellites report, with
-0.61 over the sea against 0.72 and 0.53 over the land against 0.55. Cloud optical depth comes out at
-12.8 against 9.9. The ground settles at 283 K and the air 3 K above it. Convective energy in the
-tropics comes out near 430 J/kg.
+## What the model leaves out
 
-## Where it is wrong
+- A thunderstorm and the eye of a hurricane are smaller than a cell. Thus thunderstorms and hurricanes follow
+  rules and chance, not the equations.
+- The middle latitudes are too dry, most of all in July. The monsoon of India brings only half of its rain.
+- The cloud is too dark, and too much of the sky is clear.
+- Measurements of the temperature and the rain go into the model of the Earth. Thus its mean temperature and
+  the rain over its land are not independent results.
+- The sea and the ground do not answer to the weather. There is no snow: all water that falls counts as rain.
+- Only the Earth has its real mountains and coasts in the model. The ground of Mars and Pluto is invented.
+- The mean wind of a band on a giant planet is at most 150 m/s. The real winds of Saturn, Uranus and Neptune
+  are faster.
 
-Two gaps are known and neither is hidden in the tests.
+## The publications
 
-**The storm belt of the winter half is far too dry**, about a quarter of what falls there. The rain of
-a winter storm track is carried in from the subtropics by the storms themselves, high above the
-ground. This model holds its water in one layer 1500 m deep that is tied to the surface, so it has
-nowhere to carry that water. A second layer of moisture would fix it and would cost about a third
-more time.
+- **Climate:** Budyko 1969; North 1975; North, Cahalan and Coakley 1981.
+- **Wind:** Eady 1949; Rhines 1975; Held and Suarez 1978 (the equations of the two layers); Gill 1980.
+- **Hurricanes:** DeMaria and Kaplan 1994; Kaplan and DeMaria 1995; Emanuel and Nolan 2004; DeMaria 2009.
+- **Rain and lightning:** Kessler 1969; Betts and Miller 1986; Christian and others 2003; Romps and others 2014.
+- **Cloud and light:** Henyey and Greenstein 1941; Klein and Hartmann 1993; Cahalan and others 1994.
+- **Small shapes:** Perlin 1985; Worley 1996; Neyret 2003; Sigg and Hadwiger 2005.
 
-**The storm belt of the summer half is too dry as well**, by a little over a third, for the same
-reason and to a smaller degree.
-
-**The rain belt at the equator is a fifth too dry**, 3.4 mm a day against 4.3. The evaporation of
-falling rain that fixed the dry belts takes a little too much from the equator with them.
-
-**The cloud is a third thicker than it should be and covers too little of the sky**, optical depth
-12.8 against 9.9 and cover 0.59 against 0.67. These are one fault seen from two sides: the total water
-is right, so the same water spread over more of the sky would be thinner by the same amount.
-
-**Half the planet reads as nearly solid cloud**, where a measured map gives a quarter to a third. The
-clear end is about right at a sixth. The ramp saturates too readily once the air starts rising.
-
-## What it costs
-
-The grid follows the [picture quality](quality): 64 cells across at the lowest level, 512 at the
-highest, and from one picture pixel for each cell up to four. At the highest level single storms are
-separate on the screen. Nine days of weather are run before a planet is first drawn, so it never
-appears with a blank sky.
+> Go near the Earth until it fills the window. Set **Sunlight** to 0.50 under **Weather**. Most cloud goes away.

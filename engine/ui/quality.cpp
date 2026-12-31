@@ -33,13 +33,15 @@ bool qualityPanel(Quality &q, double fps) {
                           "The level rises again when the frame rate stays over this.");
         if (q.easeFps < q.floorFps + 5) q.easeFps = q.floorFps + 5; // they must not cross
     } else {
+        ImGui::TextUnformatted("Hold this level");
+        help("The levels below High draw the picture with fewer pixels and make the weather of a planet less "
+             "fine. High and Highest look the same. The weather runs on when you change the level.",
+             "quality");
         int level = q.level;
-        if (segmented("qualityLevel", &level, kNames)) {
+        if (segmented("##Hold this level", &level, kNames)) {
             q.level = level;
             changed = true;
         }
-        help("Highest costs about four times as much work as High, and the picture stands still for "
-             "about 12 seconds while it starts. Set it there to see how far this simulation goes.");
     }
     return changed;
 }

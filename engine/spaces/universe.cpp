@@ -282,19 +282,19 @@ bool UniverseSpace::moonExists(int m) const {
 
 UniverseSpace::Sky UniverseSpace::skyAt(dvec3 p) const {
     Sky s;
-    auto add = [&](dvec3 star, double radius, double temperature, double suns) {
-        dvec3 to = star - p;
+    auto add = [&](int index, double radius, double temperature, double suns) {
+        dvec3 to = R[index] - p;
         double d = glm::length(to);
         if (d < radius * 1.01) return; // the star does not light itself
-        Lamp l{to, radius, temperature, suns * std::pow(k::au_km / d, 2)};
+        Lamp l{to, radius, temperature, suns * std::pow(k::au_km / d, 2), index};
         s.light += l.light;
         if (l.light > s.first.light) std::swap(l, s.first);
         if (l.light > s.second.light) s.second = l;
     };
-    if (host[0] < 0) add(R[0], 695700, 5772, 1);
+    if (host[0] < 0) add(0, 695700, 5772, 1);
     for (int i = known; i < int(bodies.size()); ++i)
         if (const CustomBody &c = *own(i); c.shines() && host[i] < 0)
-            add(R[i], c.radiusKm, c.temperature, c.luminosity / k::Lsun);
+            add(i, c.radiusKm, c.temperature, c.luminosity / k::Lsun);
     return s;
 }
 
@@ -443,6 +443,8 @@ std::string UniverseSpace::rateText() const {
 bool UniverseSpace::busy() const {
     return late || newLaws || toRemove >= 0 || toAdd || tect.reading() || (clock == Geology && tect.late());
 }
+
+bool UniverseSpace::growing() const { return weather.building(); }
 
 // ---- focus
 // Position of a body. The JPL file gives the common centre of mass of Pluto and Charon.
@@ -737,7 +739,10 @@ void UniverseSpace::drawBody(const View &v, const std::string &nm, dvec3 pos, do
         p.clouds = showClouds ? 1.f : 0.f;
         p.cloudShift = float(std::fmod((jd - k::epoch) * .02 / (2 * k::pi), 1.));
     }
-    if (cb) forgedLook(p, *cb, sky.light); // an object that the player made
+    if (cb) { // an object that the player made
+        forgedLook(p, *cb, sky.light);
+        if (!showClouds) p.clouds = 0;
+    }
     if (tect.holds(nm) && (tect.still || tect.sideLight)) {
         // The globe does not turn, thus one side would always be dark. Put the light beside the camera.
         p.sun = glm::normalize(v.fwd * -.64f + v.right * .67f + v.up * .38f);
@@ -745,40 +750,28 @@ void UniverseSpace::drawBody(const View &v, const std::string &nm, dvec3 pos, do
     }
     if (near_) tect.look(nm, p);
 
-    // The weather. It only runs for a body that is large on the screen, because a cloud that is smaller
-    // than one pixel cannot be seen. The plate tectonics uses the same cloud layer, thus it comes first.
-    if (showClouds && !cb && !(tect.on && tect.body == nm)) {
-        const BodyInfo *info = b ? b : infoFor(nm);
-        if (info && info->airDensity > 0) {
-            float cloudy = 0;
-            // The gravity at the surface, g = GM/r^2. The model needs it for the growth of the storms.
-            double gm = 0; // km^3/s^2
-            if (moon >= 0) gm = moons[moon].gm;
-            else if (int i = bodyIndex(nm); i >= 0 && i < int(bodies.size())) gm = bodies[i].gm;
-            const double metre = info->radius * 1e3;
-            AirSetup air = airOf(nm, *info, gm * 1e9 / (metre * metre), cloudy);
-            // The point above which the star stands, in the axes of the body. The shader reads the map
-            // with the same rule, thus the day side of the model lies below the day side of the picture.
-            const vec3 sb = glm::transpose(p.rot) * p.sun;
-            const double sunLon = std::atan2(sb.y, sb.x), sunLat = std::asin(std::clamp(sb.z, -1.f, 1.f));
-            // The time of year, 0 at the start of January and 1 at the end of December. The measured
-            // sea of the Earth is stored month by month, thus the model needs the date as well as
-            // the place of the sun: in July the north is warm and the monsoon has turned.
-            const double days = jd - 2451544.5; // noon of 31 December 1999 is day zero
-            const double year = days / 365.2422 - std::floor(days / 365.2422);
-            // The size of the model follows the quality level, from 64 cells across to 512, and the
-            // picture from one pixel for each cell to four. Level 4 shows single storms on a strong
-            // machine; level 0 keeps the belts and little else. A change throws the models away, thus
-            // they build again at the new size. Two levels can have the same cells and another picture,
-            // thus both numbers count.
-            const int want = std::clamp(engine.quality.level, 0, 4);
-            const int cells = Weather::kCells[want], fine = Weather::kFine[want];
-            if (weather.gridCells() != cells || weather.gridDetail() != fine) {
-                weather.setQuality(cells, fine);
-                weather.clear();
-            }
-            weather.apply(p, nm, air, cloudy, v.pixels(rad, dist), (jd - weatherJd) * k::day, engine.wall,
-                          sunLon, sunLat, year);
+    // The weather. It only runs for a body that is large on the screen, because a storm that is smaller
+    // than some pixels cannot be seen. The plate tectonics uses the same cloud layer, thus it comes first.
+    const float pixels = engine.onScreen(v, rad, dist);
+    if (showClouds && !(tect.on && tect.body == nm) && weather.wants(nm, pixels)) {
+        const BodyInfo *info = cb ? nullptr : b ? b : infoFor(nm);
+        // The body that goes round the star: a moon has the year of its planet.
+        int orbiter = cb ? 0 : bodyIndex(moon >= 0 ? moons[moon].parent : nm);
+        for (int i = known; cb && i < int(bodies.size()); ++i)
+            if (own(i) == cb) orbiter = i;
+        const int star = sky.first.index;
+        if ((cb || (info && info->airDensity > 0)) && orbiter > 0 && orbiter != star && sky.first.light > 0) {
+            // The gravity at the surface, g = GM / r^2. It sets the height of the air.
+            const double gm = moon >= 0 ? moons[moon].gm : gms[orbiter]; // km^3/s^2
+            const double radius = cb ? cb->radiusKm : info->radius, gravity = gm * 1e3 / (radius * radius);
+            float cloudy = 0; // stays 0 when this body has no weather
+            const AirSetup air =
+                cb ? airOf(p, radius, gravity, sky.first.light, cloudy) : airOf(nm, *info, gravity, cloudy);
+            // Where the star stands and how strong it is. This gives the climate, the season and the day.
+            const StarLight light = starLight(R[star] - R[orbiter], V[orbiter] - V[star],
+                                              gms[star] + gms[orbiter], dmat3(p.rot), sky.first.light, jd);
+            weather.setLevel(engine.quality.level);
+            weather.apply(p, nm, air, cloudy, pixels, (jd - weatherJd) * k::day, engine.wall, light);
         }
     }
     planet.draw(r, p);
@@ -926,11 +919,11 @@ void UniverseSpace::bodiesDraw(const View &v) {
     if (engine.ov.labels && clock != Geology) {
         if (host[0] < 0)
             tag(v, R[0], "Sun", ink(255, 225, 150, 240),
-                -std::max(0.f, v.pixels(695700, glm::distance(R[0], v.eye)) - 6));
+                -std::max(0.f, engine.onScreen(v, 695700, glm::distance(R[0], v.eye)) - 6));
         if (focus.kind == KBody && focus.index)
             tag(v, bodyPos(focus.index), bodies[focus.index].name, ink(220, 230, 245, 240),
-                std::min(-v.pixels(bodies[focus.index].radius * sizeBoost,
-                                   glm::distance(bodyPos(focus.index), v.eye)) -
+                std::min(-engine.onScreen(v, bodies[focus.index].radius * sizeBoost,
+                                          glm::distance(bodyPos(focus.index), v.eye)) -
                              6,
                          0.f));
     }
@@ -955,7 +948,7 @@ void UniverseSpace::bodiesDraw(const View &v) {
         if (o.i == 0 && !m) rad = 695700;
         rad *= sizeBoost;
         const BodyInfo *b = infoFor(nm);
-        float px = v.pixels(rad, o.d);
+        float px = engine.onScreen(v, rad, o.d);
         const CustomBody *cb = m ? nullptr : own(o.i);
         bool star = nm == "Sun" || (cb && cb->shines()), hole = cb && cb->hole();
         if (star) {
@@ -986,8 +979,8 @@ void UniverseSpace::bodiesDraw(const View &v) {
             }
         }
         if (clock == Geology) continue;
-        bool show = !m ? true : v.pixels(glm::length(moonPos[o.i]), o.d) > 40;
-        if (nm == "Moon") show = v.pixels(384400, o.d) > 30;
+        bool show = !m ? true : engine.onScreen(v, glm::length(moonPos[o.i]), o.d) > 40;
+        if (nm == "Moon") show = engine.onScreen(v, 384400, o.d) > 30;
         if (!m && o.i >= 11 && o.i < known) show = cam.dist < 8 * k::au_km;
         if (!m && o.i > 0 && o.i < 5 && cam.dist > 60 * k::au_km) show = false;
         if (show && px < 260 && (m || (o.i && o.i != (focus.kind == KBody ? focus.index : 0))))
@@ -1389,7 +1382,7 @@ void UniverseSpace::deepOverlays(const View &v, dvec3) {
 // Selects the object that is nearest to the mouse pointer.
 void UniverseSpace::click(const View &v, vec2 m) {
     if (deep) return;
-    float best = 16 / 1.f;
+    float best = 16 * engine.r.renderScale; // 16 pixels of the window, in pixels of the picture
     Focus f = focus;
     auto test = [&](Focus g) {
         vec2 s;
@@ -1403,7 +1396,7 @@ void UniverseSpace::click(const View &v, vec2 m) {
     };
     for (int i = 0; i < int(moons.size()); ++i)
         if (moonExists(i) &&
-            v.pixels(glm::length(moonPos[i]), glm::distance(position({KMoon, i}), v.eye)) > 30)
+            engine.onScreen(v, glm::length(moonPos[i]), glm::distance(position({KMoon, i}), v.eye)) > 30)
             test({KMoon, i});
     for (int i = 0; i < int(bodies.size()); ++i)
         if (host[i] < 0) test({KBody, i});

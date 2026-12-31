@@ -2,7 +2,7 @@ title: The game: the command line
 section: The game
 order: 6
 summary: Options for a scene, a camera, a time, a picture file and the robot that uses the menus.
-see: game-controls, engine-tests, editor-start
+see: game-controls, quality, engine-tests, editor-start
 tags: command line, options, arguments, shot, screenshot, robot, film
 
 The game takes options on the command line. They help a test, a picture for a document, or a start in the
@@ -29,6 +29,7 @@ QuantumCosmos.exe --scene universe --preset 3 --size 1600x900 --shot out.png
 | `--film` | Starts the tour. `--stop N` begins at stop N |
 | `--play FILE` | A robot uses the menus. See [[engine-tests]] |
 | `--saves FOLDER` | The folder for the systems of the player |
+| `--quality N` | Holds one quality level, from 0 (least work) to 4. See [[quality]] |
 
 The editor takes `--panel NAME`, `--shot FILE.png` and a world file in the same way.
 

@@ -83,6 +83,7 @@ public:
         dvec3 to{1, 0, 0};                          // from the body to the star, km
         double radius = 695700, temperature = 5772; // km, K
         double light = 0;                           // 1 = as the Earth gets from the Sun
+        int index = 0;                              // its number in the list `bodies`
     };
 
     // The two brightest stars in the sky of this place, and the light of all stars. Usually the Sun is the
@@ -170,6 +171,7 @@ public:
     double viewPeriod() const override;
 
     bool busy() const override;
+    bool growing() const override;
     dvec3 bodyPos(int i) const;
     int bodyIndex(const std::string &n) const;
     dvec3 position(Focus f) const;

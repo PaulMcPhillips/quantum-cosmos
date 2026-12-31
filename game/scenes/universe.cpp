@@ -251,35 +251,49 @@ public:
 
         // ---- The air of the planets
         //
-        // The model runs only for a body that fills enough of the screen, thus these controls say
-        // so when none runs. Every number starts at the real value of the real planet; moving one
-        // asks a question of the kind "what if the Earth turned twice as fast?"
+        // The weather exists only for a body that is large enough on the screen, thus the panel says so
+        // when none runs. Every number starts at the real value of the real planet; moving one asks a
+        // question of the kind "what if the Earth turned twice as fast?"
         ImGui::Dummy({0, 6 * u});
         ui::heading("Weather");
-        if (weather.running() == 0) {
-            ui::note("Go nearer to a planet to start its air. The model needs the planet to fill "
-                     "about a tenth of the window.");
-        } else {
-            ui::row("Models running", "%d", weather.running());
-            ui::row("Grid", "%d x %d cells", weather.gridCells(), weather.gridCells() / 2);
-            ui::row("Picture", "%d x %d pixels", weather.gridCells() * weather.gridDetail(),
-                    weather.gridCells() * weather.gridDetail() / 2);
-            ui::row("White cloud", "%.0f %%", weather.seenCloud() * 100);
-            ui::row("Water in the air", "%.1f g/kg", weather.seenWater() * 1000);
-            ui::row("Rain", "%.2f mm/day", weather.seenRain());
-            ui::row("Ground", "%.1f K", weather.seenGround());
+        const WeatherMaps::Shown now = weather.shown();
+        if (now.name.empty())
+            ui::note("Go nearer to a planet with air to see its weather. Far away the planet shows a still "
+                     "map of its cloud, which costs almost no work. Venus and Titan show only haze.");
+        else if (!now.ready)
+            ui::note("The model builds the first two weeks of weather. This takes about three seconds.");
+        else {
+            const WeatherReport &w = now.report;
+            // The program puts "own: " before the name of an object that the player made.
+            const std::string name = now.name.rfind("own: ", 0) == 0 ? now.name.substr(5) : now.name;
+            ui::row("Planet", "%s, %d x %d pixels", name.c_str(), now.width, now.height);
+            ui::row("Jet stream", "%.0f m/s", w.wind);
+            if (!now.banded) {
+                ui::row("White cloud", "%.0f %% of the planet", w.white * 100);
+                ui::row("Storms", "%d lows, %d hurricanes", w.lows, w.hurricanes);
+                ui::row("Rain", "%.1f mm in one day", w.rain);
+                ui::row("Lightning", "%.0f flashes in one minute", w.flashes);
+                ui::row("Water in the air", "%.0f kg on 1 m\u00b2", w.vapour);
+                ui::row("Ground", "%.1f K", w.ground);
+            }
         }
         auto &t = weather.tweak;
+        ui::slide("Sunlight (1 = real)", &t.light, .2, 3, "%.2f", true);
+        // The handle shows the real tilt of this planet until the user moves it.
+        if (double tilt = t.tilt < 0 ? std::min(now.tilt, 90.) : t.tilt;
+            ui::slide("Tilt of the axis", &tilt, 0, 90, "%.0f\u00b0"))
+            t.tilt = tilt;
         ui::slide("Warmer or colder (K)", &t.warmth, -40, 40, "%+.0f");
         ui::slide("Equator minus pole", &t.poleDrop, 0, 3, "%.2f");
-        ui::slide("Water on the ground", &t.water, 0, 1.6, "%.2f");
+        ui::slide("Water on the ground", &t.water, 0, 1.4, "%.2f");
         ui::slide("Thickness of the air", &t.thickness, .1, 6, "%.2f", true);
         ui::slide("Speed of rotation", &t.spin, 0, 8, "%.2f");
         ui::slide("Speed of the weather", &t.pace, 0, 40, "%.1f", true);
         if (weather.tweaked() && ImGui::Button("Back to the real planet")) weather.resetTweak();
-        ui::note("Warmth makes more cloud: warm air holds more water, and the rule of Clausius and "
-                 "Clapeyron says how much more. Rotation sets the width of the belts. Water on the "
-                 "ground is why an ocean is cloudier than a desert.");
+        ui::note("The light of the star and the tilt of the axis make the climate and the seasons. The "
+                 "difference between equator and pole drives the jet stream, and the storms grow out of it. "
+                 "After a change the model needs about three seconds for a new weather. The globe on the "
+                 "screen keeps its own axis and its own light.");
 
         // ---- How much work the pictures are worth
         ImGui::Dummy({0, 6 * u});

@@ -207,6 +207,11 @@ public:
 
     virtual bool busy() const { return false; } // it still calculates the state for the selected time
 
+    // True while something that belongs to the picture still grows in the background, for example the weather
+    // of a planet. The space works as normal in this time, thus the program tells nothing to the user. Only a
+    // test waits for it, because the picture of a test must be complete.
+    virtual bool growing() const { return false; }
+
     // ---- The picture
     virtual void draw(const View &v) = 0;
 

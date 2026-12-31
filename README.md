@@ -180,7 +180,7 @@ years) and the embryo of the worm (the measurement ends after 379 minutes; after
 
 ## The built-in wiki
 
-The key **F2** opens a wiki with 65 articles: how to use the game and the editor, what each scene shows,
+The key **F2** opens a wiki with 68 articles: how to use the game and the editor, what each scene shows,
 the equations behind it, and where the data come from. The editor holds the same wiki in its panel
 **Wiki**.
 
@@ -235,6 +235,24 @@ Open Universe, select the Earth and press "Start the geological clock".
   volcanoes and the earthquakes of the years 2004 to 2012.
 - **Other planets.** Venus, Mars, Mercury and the Moon have one solid shell, because the forces are too weak.
   Give Mars more heat and more water, and its shell breaks into plates.
+
+## The weather of the planets
+
+Open Universe and go near to the Earth. When it fills about half of the height of the window, its clouds start to
+move.
+
+- **A model, not a film.** The light of the star warms the ground. Warm air rises, takes water from the sea with it,
+  and makes cloud and rain. Two layers of air turn with the planet, and the difference between the equator and the
+  poles makes the jet streams and the storms.
+- **What you can see.** Fronts, lows, the rain belt near the equator, clear deserts, the monsoon, hurricanes over
+  warm seas, and lightning on the night side.
+- **Other planets.** Jupiter, Saturn, Uranus and Neptune have bands and jets, and Mars has thin cloud of ice. A planet
+  from the Forge has weather when it has seas and clear air. Venus and Titan show only their haze.
+- **What if?** The section "Weather" of the menu changes the light, the tilt of the axis, the water, the rotation and
+  the thickness of the air. After a change, the model needs about three seconds.
+
+The model runs on its own thread, thus the picture does not wait for it. The article "The model of the weather" in the
+wiki explains the equations.
 
 ## Sandbox
 
@@ -309,8 +327,8 @@ objects and its changes in the time, thus a file is small and a person can read 
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Test
 ```
 
-This starts 38 groups with 578 checks of the physics and of the game rules. They compare the results with
-measured values, published papers or exact solutions. Some of them:
+This starts 48 groups with more than 800 checks of the physics and of the game rules. They compare the results
+with measured values, published papers or exact solutions. Some of them:
 
 | Check | Result | Reference |
 |---|---|---|
@@ -336,6 +354,8 @@ measured values, published papers or exact solutions. Some of them:
 | Cells without arrows: neighbours of each cell | 11.3 | about 12 in a dense packing |
 | Cells with arrows: part of the cells on the surface | 0.96 | 1.0 (a hollow ball) |
 | Worm embryo: cells at the end of the measurement | 592 | 592 tracks |
+| Rain on the Earth, mean of the planet, January and July | 2.8 and 2.4 mm in one day | 2.7 mm |
+| Part of the Earth under cloud, as a satellite counts it | 0.63 and 0.62 | 0.67 |
 | Termination shock of the solar wind | 94.8 au | 94 au (Voyager 1, 2004) |
 | Heliopause, the border of the bubble | 121.4 au | 121.6 au (Voyager 1, 2012) |
 
@@ -365,6 +385,7 @@ The program is `QuantumCosmos.exe` in the build folder.
 | `--play FILE` | A robot does the steps in the file |
 | `--saves FOLDER` | Use a different folder for saved systems |
 | `--scale S` | Size of the menus, for example 1.5. Without this option, the program uses the display scale of Windows |
+| `--quality N` | Hold one quality level, from 0 (least work) to 4. Without this option, the program chooses |
 
 ## What is simplified
 
@@ -408,6 +429,9 @@ The program is `QuantumCosmos.exe` in the build folder.
   "Single rocks" uses a larger collision size, otherwise it needs too much time.
 - **Plates are rigid.** The future is one possible result, not a prediction. The strengths of the forces
   are fitted to the speeds of today. The climate, the ice and the sea level of the past are approximate.
+- **The weather is not a forecast.** The climate, the seasons and the kinds of storms agree with measurements, but a
+  storm of the model never existed at that date. One cell of the model is about 300 km wide. A noise pattern gives
+  the smaller shapes of the clouds.
 - **Collisions in the sandbox** use formulas that fit published simulations. Each piece of debris stands for
   many small ones. New moons get 0.5 to 0.8 of the published mass. Two white dwarfs hit each other directly,
   not after a long spiral. The time until the gas of a broken star falls into a black hole is an estimate. No

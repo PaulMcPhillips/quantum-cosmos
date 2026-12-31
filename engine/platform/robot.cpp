@@ -136,7 +136,7 @@ static const Seen *findItem(const std::string &name) {
 
 // Does one step. Many steps need some frames, because the program reads a press and a release in different
 // frames.
-bool Robot::act(Step &s, bool busy) {
+bool Robot::act(Step &s, bool busy, bool growing) {
     ImGuiIO &io = ImGui::GetIO();
     const int now = phase++;
     // Moves the mouse to an item. If the item is not visible, it turns the wheel above the menu.
@@ -272,10 +272,11 @@ bool Robot::act(Step &s, bool busy) {
         return now >= 4;
     }
     if (s.verb == "wait") return now >= int(s.x);
-    if (s.verb == "ready") {
-        if (busy) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    if (s.verb == "ready" || s.verb == "settle") {
+        const bool wait = busy || (growing && s.verb == "settle");
+        if (wait) std::this_thread::sleep_for(std::chrono::milliseconds(5));
         if (now > 6000) return fail(s, "the scene did not become ready"), true;
-        return !busy && now > 2;
+        return !wait && now > 2;
     }
     if (s.verb == "print") {
         printf("%s\n", status ? status().c_str() : "");
@@ -291,7 +292,7 @@ bool Robot::act(Step &s, bool busy) {
 }
 
 // Starts the next step when the present one is complete.
-bool Robot::update(bool busy) {
+bool Robot::update(bool busy, bool growing) {
     picture.clear();
     if (running && steps.empty()) {
         running = false;
@@ -309,7 +310,7 @@ bool Robot::update(bool busy) {
     for (auto &name : twins)
         if (bad.insert("two items: " + name).second)
             fail(steps.front(), ("two items of the menu have the same name \"" + name + "\"").c_str());
-    if (act(steps.front(), busy)) {
+    if (act(steps.front(), busy, growing)) {
         steps.pop_front();
         phase = 0;
     }

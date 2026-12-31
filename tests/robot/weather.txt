@@ -1,0 +1,108 @@
+# The weather of the planets: it lives in one range of the zoom, and every handle gives a new one.
+click Universe
+ready
+type ##Date = 2026-07-15
+click Go to date
+ready
+type ##Find = Earth
+wait 200
+wheel 4
+wait 60
+settle
+wait 30
+print
+expect Planet: Earth
+above Jet stream: 20
+below Jet stream: 110
+above White cloud: 7
+below White cloud: 30
+above Rain: 1.5
+below Rain: 4.5
+above Storms: 3
+above Ground: 284
+below Ground: 292
+shot weather_earth.png
+
+# Every level of the quality keeps the same weather. A new start would show the first note again. The lowest
+# level draws a quarter of the pixels, but the Earth must fill the same place of the window.
+click Choose for me
+click Lowest
+wait 120
+expect Planet: 256 x 128
+light 620 300 200 300: 0.15
+dark 330 640 150 120: 0.05
+shot weather_lowest.png
+click Highest
+wait 200
+expect Planet: 512 x 256
+click High
+wait 60
+
+# A world without water: no cloud, no rain. The ground becomes warmer or stays, but it must not freeze.
+set Water on the ground 0
+wait 100
+settle
+wait 60
+print
+below White cloud: 2
+below Rain: 0.2
+shot weather_dry.png
+
+# Back to the real planet, then a planet that lies on its side with half of the light.
+click Back to the real planet
+wait 100
+settle
+above White cloud: 7
+set Tilt of the axis 80
+set Sunlight (1 = real) 0.5
+wait 100
+settle
+print
+below Ground: 260
+click Back to the real planet
+
+# Leave the planet while the thread still builds, and come back.
+wait 20
+type ##Find = Mars
+wait 200
+type ##Find = Earth
+wait 200
+wheel 4
+wait 60
+settle
+expect Planet: Earth
+
+# Half a year later in one moment: the air follows.
+type ##Date = 2026-01-15
+click Go to date
+ready
+wait 100
+settle
+print
+above Jet stream: 20
+shot weather_january.png
+
+# The giants have bands and no rain. Venus shows only haze, thus no model runs there.
+type ##Find = Jupiter
+wait 200
+wheel 4
+wait 60
+settle
+expect Planet: Jupiter
+print
+shot weather_jupiter.png
+type ##Find = Venus
+wait 200
+wheel 4
+wait 60
+settle
+shot weather_venus.png
+type ##Find = Mars
+wait 200
+wheel 4
+wait 60
+settle
+print
+expect Planet: Mars
+below Rain: 0.2
+shot weather_mars.png

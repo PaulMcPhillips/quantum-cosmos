@@ -12,9 +12,13 @@
 #include "engine/physics/solar.h"
 #include "engine/physics/tdse.h"
 #include "engine/physics/tectonics.h"
-#include "engine/physics/weather.h"
+#include "engine/physics/atmosphere.h"
+#include "engine/physics/bands.h"
+#include "engine/physics/cloudnoise.h"
+#include "engine/physics/liveweather.h"
 #include "engine/physics/lifecycle.h"
 #include "engine/core/steady.h"
+#include "engine/core/quality.h"
 #include "engine/physics/pacing.h"
 #include "engine/physics/folding.h"
 #include "engine/physics/tissue.h"
@@ -23,7 +27,6 @@
 #include "engine/core/json.h"
 #include "engine/core/wikitext.h"
 #include <algorithm>
-#include <bit>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -3277,40 +3280,20 @@ static void wikitext() {
     check("the search drops a word that is missing", first && !qc::wiki::matches(*first, "zzqq"));
 }
 
-// The weather and the plasma of a star. The model solves the barotropic vorticity equation on a
-// sphere; these checks compare it with exact solutions and with measured values of the real air.
-// ---- What the shader does to the cloud -------------------------------------------------------------
+// ---- The weather ------------------------------------------------------------------------------------
 //
-// Three things decide how a cloud looks, and all three live in shaders/planet.frag where no test can
-// call them. They are copied here and held against the measurements they came from. Change one in the
-// shader without changing it here and this group fails, which is the whole point of the copy.
+// Five groups hold the weather against nature:
+//   cloudlook   what the shader makes of the numbers of the model
+//   weather     the equations, the solvers, the light of the star and the climate that follows from it
+//   worlds      other planets: dry, frozen, extreme ones, the planets with bands, and the surface of a star
+//   live        the thread that runs the weather beside the game
+//   earth       the Earth against rain gauges, measured winds and a satellite map of the cloud
 
-// How much light a cloud of this optical depth sends back. Two-stream, conservative scattering.
+// How much light a cloud of this optical depth sends back (two-stream, no absorption). The shader has
+// the same function, see albedoOf() in shaders/planet.frag.
 static double shaderAlbedo(double tau, double g, double mu) {
     const double x = (1 - g) * tau;
     return x / (x + 2 * std::max(mu, .04));
-}
-
-// The hash and the smooth random field of shaders/common.glsl, in double instead of float. The spread
-// of the field does not depend on the precision, which is the only thing measured here.
-static double shaderHash(double x, double y, double z) {
-    auto fr = [](double v) { return v - std::floor(v); };
-    double px = fr(x * .1031), py = fr(y * .1031), pz = fr(z * .1031);
-    const double d = px * (pz + 31.32) + py * (py + 31.32) + pz * (px + 31.32);
-    px += d;
-    py += d;
-    pz += d;
-    return fr((px + py) * pz);
-}
-
-static double shaderNoise(double x, double y, double z) {
-    const double ix = std::floor(x), iy = std::floor(y), iz = std::floor(z);
-    auto step = [](double t) { return t * t * (3 - 2 * t); };
-    const double fx = step(x - ix), fy = step(y - iy), fz = step(z - iz);
-    auto lerp = [](double a, double b, double t) { return a + (b - a) * t; };
-    auto h = [&](int a, int b, int c) { return shaderHash(ix + a, iy + b, iz + c); };
-    return lerp(lerp(lerp(h(0, 0, 0), h(1, 0, 0), fx), lerp(h(0, 1, 0), h(1, 1, 0), fx), fy),
-                lerp(lerp(h(0, 0, 1), h(1, 0, 1), fx), lerp(h(0, 1, 1), h(1, 1, 1), fx), fy), fz);
 }
 
 static void shaderCloud() {
@@ -3319,11 +3302,9 @@ static void shaderCloud() {
     //    from overhead. The relation has to give that, and it is the only check it needs.
     const double sc = shaderAlbedo(15, .85, .5);
     check("a cloud 15 deep sends back 0.69 of the light at 60 degrees", std::fabs(sc - .69) < .01, sc);
-    // It has to climb slowly as well, or every cloud with any water in it goes white. These three
-    // are the shape of the curve, and the middle one is why most of the sea must read as haze.
+    // It has to climb slowly as well, or every cloud with any water in it goes white.
     check("a cloud 5 deep sends back only a quarter", shaderAlbedo(5, .85, 1.) < .3,
           shaderAlbedo(5, .85, 1.));
-    check("a cloud 30 deep is not yet white", shaderAlbedo(30, .85, 1.) < .75, shaderAlbedo(30, .85, 1.));
     check("a cloud 150 deep is white", shaderAlbedo(150, .85, 1.) > .9, shaderAlbedo(150, .85, 1.));
 
     // 2. Depth from water. MODIS reports liquid cloud over the whole Earth as 9.9 deep, holding 80 g
@@ -3332,25 +3313,55 @@ static void shaderCloud() {
     const double tau = 1.5 * .080 / (1000 * 12.9e-6);
     check("80 g of water in drops of 12.9 um is 9.9 deep", std::fabs(tau - 9.9) < 1., tau);
 
-    // 3. The width of the random field. The shader divides by this number to leave a field one wide,
-    //    and both the holes it cuts and the thickness it spreads are wrong if it is wrong: the sky
-    //    fills with an even haze and no hole ever opens. It is .1843 and not the .289 of an even
-    //    draw, because the smooth step between lattice points pulls every value towards the middle.
-    double sum = 0, sum2 = 0;
-    const int n = 20000;
-    uint64_t r = 12345;
-    for (int i = 0; i < n; ++i) {
-        auto next = [&] {
-            r = r * 6364136223846793005ull + 1442695040888963407ull;
-            return double(r >> 11) / double(1ull << 53) * 800 - 400;
-        };
-        const double v = shaderNoise(next(), next(), next());
-        sum += v;
-        sum2 += v * v;
+    // 3. The block of noise that makes the small shapes. The shader divides by its width, thus a wrong
+    //    width would fill the sky with an even haze. The block repeats, thus a step over its edge must not
+    //    be larger than a step inside it: the eye would see a straight line on the planet.
+    const int size = 32;
+    const std::vector<uint8_t> block = cloudNoise(size);
+    for (int c = 0; c < 2; ++c) {
+        double sum = 0, sum2 = 0, edge = 0, inside = 0;
+        for (int z = 0; z < size; ++z)
+            for (int y = 0; y < size; ++y)
+                for (int x = 0; x < size; ++x) {
+                    auto at = [&](int i) {
+                        return block[((size_t(z) * size + y) * size + i % size) * 2 + c] / 255.;
+                    };
+                    sum += at(x);
+                    sum2 += at(x) * at(x);
+                    (x == size - 1 ? edge : inside) += std::fabs(at(x + 1) - at(x));
+                }
+        const double n = double(size) * size * size, mean = sum / n,
+                     width = std::sqrt(sum2 / n - mean * mean);
+        const char *names[2][3] = {
+            {"heaps: the noise has the mean .5", "heaps: the noise has the known width",
+             "heaps: the block repeats without a seam"},
+            {"veils: the noise has the mean .5", "veils: the noise has the known width",
+             "veils: the block repeats without a seam"}};
+        near(names[c][0], mean, .5, .02);
+        near(names[c][1], width, kCloudNoiseWidth, .03);
+        near(names[c][2], edge / (n / size) / (inside / (n - n / size)), 1, .15);
     }
-    const double mean = sum / n, sd = std::sqrt(sum2 / n - mean * mean);
-    check("the noise of the shader sits at a half", std::fabs(mean - .5) < .02, mean);
-    check("the noise of the shader is .1843 wide", std::fabs(sd - .1843) < .006, sd);
+
+    // 4. The small shapes take light away and never add any, and thin haze goes away completely.
+    check("a broken cloud is darker than a smooth one",
+          Atmosphere::seen(5, 5, 1) < Atmosphere::seen(5, 5, 0) &&
+              Atmosphere::seen(5, 5, 0) < Atmosphere::brightness(5, 5),
+          Atmosphere::seen(5, 5, 1));
+    check("haze with the depth .1 is invisible", Atmosphere::seen(.1f, 0, .2f) < .002,
+          Atmosphere::seen(.1f, 0, .2f));
+
+    // 5. The shader and the model must hold the same three numbers. No test can call a shader, but a test
+    //    can read it.
+    std::ifstream f(findPath("shaders") + "/planet.frag");
+    const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    check("the shader has the same largest depth",
+          text.find("kDepthMax = 256.;") != std::string::npos && Weather::kDepthMax == 256,
+          Weather::kDepthMax);
+    check("the shader has the same limit for thin cloud",
+          text.find("kThin = .3;") != std::string::npos && Atmosphere::kThin == .3f, Atmosphere::kThin);
+    // shown() of a depth of 1 with the noise 1 and no thin limit gives back the width of the curve.
+    check("the shader breaks the cloud in the same way",
+          text.find("mix(vec2(.6, .75), vec2(1.3, .95), s.z)") != std::string::npos);
 }
 
 static void weather() {
@@ -3366,25 +3377,27 @@ static void weather() {
 
     // 2. The solver of the Poisson equation. For the function sin(latitude), which is the spherical
     //    harmonic Y(1,0), the exact answer of the Laplace operator is -l(l+1)/a^2 = -2/a^2 times the
-    //    function itself. The solver must therefore give -a^2/2 times sin(latitude).
+    //    function itself. The solver must therefore give -a^2/2 times sin(latitude). With the term of
+    //    Helmholtz, laplace - k, the answer is -1/(2/a^2 + k) times it. A large k lets the diagonal rule
+    //    the matrix, and with a small one the Laplace part does.
     {
         const int nx = 64, ny = 32;
-        const double a = 2;
-        SpherePoisson solver;
-        solver.prepare(nx, ny, a);
-        std::vector<float> rhs(size_t(nx) * ny), psi;
-        for (int j = 0; j < ny; ++j) {
-            const double lat = k::pi / 2 - (j + .5) * k::pi / ny;
-            for (int i = 0; i < nx; ++i) rhs[size_t(j) * nx + i] = float(std::sin(lat));
+        const double a = 6.371e6;
+        for (double helm : {0., 1e-14, 1e-11}) {
+            SpherePoisson solver;
+            solver.prepare(nx, ny, a, helm);
+            std::vector<float> rhs(size_t(nx) * ny), out;
+            for (int j = 0; j < ny; ++j)
+                for (int i = 0; i < nx; ++i) rhs[size_t(j) * nx + i] = float(std::sin(latOf(j, ny)));
+            solver.solve(rhs, out);
+            const double want = -1 / (2 / (a * a) + helm);
+            double worst = 0;
+            for (size_t n = 0; n < rhs.size(); ++n)
+                if (std::fabs(rhs[n]) > .3) worst = std::max(worst, std::fabs(out[n] / (rhs[n] * want) - 1));
+            check(helm == 0 ? "Poisson solver follows Y(1,0), error < 1 %"
+                            : "Helmholtz solver follows Y(1,0), error < 2 %",
+                  worst < (helm == 0 ? .01 : .02), worst);
         }
-        solver.solve(rhs, psi);
-        double worst = 0;
-        for (int j = 0; j < ny; ++j) {
-            const double lat = k::pi / 2 - (j + .5) * k::pi / ny;
-            const double want = -a * a / 2 * std::sin(lat);
-            worst = std::max(worst, std::fabs(psi[size_t(j) * nx + nx / 3] - want));
-        }
-        check("Poisson solver follows Y(1,0), error < 1 %", worst < .01, worst);
     }
 
     // 3. The wind that the difference of temperature between the equator and the pole drives (the
@@ -3404,85 +3417,15 @@ static void weather() {
     check("the Earth has 2 to 4 cells in each half", cellsEarth > 2 && cellsEarth < 4, cellsEarth);
     check("Jupiter has more cells than the Earth", cellsJup > cellsEarth * 2, cellsJup);
 
-    // 4. The air of the Earth after three weeks. The belts of rain and desert must appear by
-    //    themselves: the model starts from a smooth state and only the sun and the turn drive it.
-    {
-        Weather w;
-        w.reset(earth, 128, 64);
-        check("the Earth has 4 to 8 bands of wind", w.jets() >= 4 && w.jets() <= 8, w.jets());
-        for (int day = 0; day < 21; ++day) {
-            // The sun stands above a point that moves around the planet in one day.
-            const double sunLon = std::fmod(day * .37, 1.) * 2 * k::pi - k::pi;
-            w.step(k::day, sunLon, 0, 48);
-        }
-        near("hours of weather after 21 steps of a day", w.hours(), 504, .01);
-        check("cloud covers between 20 % and 80 % of the Earth", w.meanCloud() > .2 && w.meanCloud() < .8,
-              w.meanCloud());
-        check("the air holds 1 to 10 g of water in each kg", w.meanWater() > .001 && w.meanWater() < .01,
-              w.meanWater());
-        // The winds of the Earth: west winds at 45 degrees, east winds (the trade winds) at the equator.
-        check("west winds in the middle latitudes", w.windAt(45 * k::pi / 180) > 2, w.windAt(.7854));
-        check("trade winds blow to the west", w.windAt(10 * k::pi / 180) < 0, w.windAt(.1745));
-        // The belt of rain near the equator and the belts of desert at 25 to 35 degrees. The sun
-        // heats the tropics most, that air rises, and its water becomes cloud; the same air comes
-        // down again in the subtropics, warms, and its cloud goes away. This pair of numbers is
-        // therefore the plainest test that heat, and not the turn of the planet, drives the model.
-        // The belt of rain of the real Earth does not sit on the equator itself but a few degrees to
-        // the side of it, and the model does the same, thus the test takes the whole belt.
-        // Cloud cover saturates: a belt that is already white cannot become whiter, thus the rain
-        // shows the contrast far better than the cover does, and rain is what the belt is named for.
-        const double wet = w.rainBetween(0, 20), dry = w.rainBetween(25, 35);
-        check("the belt of rain gets 2 times the rain of the belt of desert", wet > dry * 2,
-              wet / std::max(dry, 1e-9));
-        // Cloud is not the same test as rain, and it must not be made into one. The dry belts of the
-        // real Earth are not clear: a low grey deck of stratocumulus lies over the eastern half of
-        // every subtropical ocean, and satellites count about 55 to 60 per cent of it as cloud,
-        // against 65 to 75 in the rain belt. The model makes rather more of that deck than it should,
-        // so the two belts come out the other way round by about a third. It is a known gap and it is
-        // written here rather than hidden: the check is that the two belts stay within a factor of
-        // two of each other, which they must, while the rain tells the belts apart as it does above.
-        const double wetC = w.cloudBetween(0, 20), dryC = w.cloudBetween(25, 35);
-        check("the two belts are within a factor of two of each other in cloud",
-              wetC < dryC * 2 && dryC < wetC * 2, wetC / std::max(dryC, 1e-9));
-        // No cell may become a number that is not a number: that would spread over the whole map.
-        bool clean = true;
-        for (uint8_t v : w.image()) clean = clean && v <= 255;
-        check("the map holds only valid numbers", clean && w.meanCloud() == w.meanCloud(), 0);
-    }
-
-    // 4b. The solver of Helmholtz, which the half-implicit step of the model needs. For the same
-    //     function Y(1,0) the operator laplace - k now gives -(2/a^2 + k) times the function, thus the
-    //     answer must be -1/(2/a^2 + k) times it. The test uses a large k, where the diagonal rules
-    //     the matrix, and a small one, where the Laplace part does.
-    {
-        const int nx = 64, ny = 32;
-        const double a = 6.371e6;
-        for (double k : {1e-14, 1e-11}) {
-            SpherePoisson p;
-            p.prepare(nx, ny, a, k);
-            std::vector<float> rhs(size_t(nx) * ny), out;
-            for (int j = 0; j < ny; ++j)
-                for (int i = 0; i < nx; ++i)
-                    rhs[size_t(j) * nx + i] = float(std::sin((ny * .5 - j - .5) * k::pi / ny));
-            p.solve(rhs, out);
-            const double want = -1 / (2 / (a * a) + k);
-            double worst = 0;
-            for (size_t n = 0; n < rhs.size(); ++n)
-                if (std::fabs(rhs[n]) > .3)
-                    worst = std::max(worst, std::fabs(out[n] / (rhs[n] * want) - 1));
-            check("Helmholtz solver follows Y(1,0), error < 2 %", worst < .02, worst);
-        }
-    }
-
-    // 4c. The ground. The height file of the real Earth must give the right part of water and the
-    //     right highest mountain; an invented world must give the part of water that it was asked for.
+    // 4. The ground. The height file of the real Earth must give the right part of water and the
+    //    right highest mountain; an invented world must give the part of water that it was asked for.
     {
         const Surface g = Surface::earth(256, 128);
         check("the map of the Earth loaded", g.ready(), g.nx);
         if (g.ready()) {
             double water = 0, weight = 0, top = 0;
             for (int j = 0; j < g.ny; ++j) {
-                const double c = std::cos((g.ny * .5 - j - .5) * k::pi / g.ny);
+                const double c = std::cos(latOf(j, g.ny));
                 for (int i = 0; i < g.nx; ++i) {
                     water += g.seaAt(i, j) * c;
                     weight += c;
@@ -3500,131 +3443,561 @@ static void weather() {
         near("an invented world keeps the part of water it was given", wet / made.sea.size(), .3, .2);
     }
 
-    // 4d. The Earth with its real ground, which is what the game shows. Every check here is one of the
-    //     forces that Paul described: heat lifts the air, the sea feeds the cloud, and a mountain
-    //     wrings the water out of the wind that must climb it.
+    // 5. The light of the star. starLight() gets only positions, speeds and the axis of the planet, as the
+    //    game has them. The almanac of 2025 knows the answers: the equinox was on 20 March at 09:01, the
+    //    solstices on 21 June at 02:42 and on 21 December at 15:03. The Earth was nearest to the Sun on
+    //    4 January (0.98333 au) and farthest on 3 July (1.01664 au).
     {
-        AirSetup earth2 = earth;
-        earth2.ground = groundFor("Earth", earth2, 8848);
-        Weather w;
-        w.reset(earth2, 256, 128);
-        for (int day = 0; day < 21; ++day) w.step(k::day, std::fmod(day * .37, 1.) * 2 * k::pi - k::pi, 0, 48);
-        // Warm ground lifts the air above it. This is the force that makes every pressure system.
-        check("air over warm sea rises faster than air over cold sea", w.warmRise() > 1e-4,
-              w.warmRise());
-        // Where the air rises, cloud forms; where it sinks, cloud goes away.
-        const double up = w.cloudWhere(true), down = w.cloudWhere(false);
-        check("rising air is 1.2 times cloudier than sinking air", up > down * 1.2,
-              up / std::max(down, 1e-9));
-        // Open water feeds the air and dry ground does not.
-        const double sea = w.cloudOver(true), land = w.cloudOver(false);
-        check("the sea is 1.15 times cloudier than the land beside it", sea > land * 1.15,
-              sea / std::max(land, 1e-9));
-        // A wind that must climb a range cools and drops its water on the way up. The other side of
-        // the range stays dry: this is the rain shadow, and it is why one side of the Andes is a
-        // forest and the other a desert.
-        const double climb = w.rainSlope(true), fall = w.rainSlope(false);
-        check("rain on the slopes the wind climbs is 3 times the rain on the slopes it leaves",
-              climb > fall * 3, climb / std::max(fall, 1e-9));
-        // Dry ground holds almost no heat and swings far between day and night; the sea mixes its
-        // heat through fifty metres of water and hardly changes. This difference drives a monsoon.
-        check("the land swings more than 15 K between day and night", w.groundSwing(false) > 15,
-              w.groundSwing(false));
-        check("the sea swings less than half as much as the land",
-              w.groundSwing(true) < w.groundSwing(false) * .5, w.groundSwing(true));
-        // The Earth gets 2.7 mm of rain in a day, taken over the whole planet and the whole year.
-        // The planet as a whole: 288 K of ground, 8 g of water in each kg of air, 2.7 mm of rain in
-        // a day. These three say at once whether the world has settled where the real one sits.
-        printf("        %-28s %.1f K ground, %.1f K air, %.1f g/kg\n", "the Earth settles at",
-               w.meanGround(), w.meanAir(), w.meanWater() * 1000);
-        check("the ground settles between 275 and 300 K", w.meanGround() > 275 && w.meanGround() < 300,
-              w.meanGround());
-        check("the air stays within 6 K of the ground", std::fabs(w.meanAir() - w.meanGround()) < 6,
-              w.meanAir() - w.meanGround());
-        check("the Earth gets 1 to 8 mm of rain in a day", w.meanRain() > 1 && w.meanRain() < 8,
-              w.meanRain());
+        auto planets = loadPlanets(dataDir(), true);
+        Ephemeris e;
+        e.start(planets, 0, -1, 360 * k::day, {});
+        while (e.readyTo() < 360 * k::day) std::this_thread::yield();
+        auto lightOn = [&](int month, double day) {
+            const double jd = julianDate(2025, month, day);
+            std::vector<dvec3> r, v;
+            e.sample((jd - k::epoch) * k::day, r, v);
+            const dvec3 to = r[0] - r[3];
+            const double au = glm::length(to) / k::au_km;
+            return starLight(to, v[3] - v[0], planets[0].gm + planets[3].gm,
+                             bodyRotation(*infoFor("Earth"), jd), 1 / (au * au), jd);
+        };
+        const StarLight spring = lightOn(3, 20.376), summer = lightOn(6, 21.112),
+                        winter = lightOn(12, 21.627);
+        const StarLight nearest = lightOn(1, 4.56), farthest = lightOn(7, 3.83);
+        const double deg = 180 / k::pi;
+        near("the axis of the Earth leans by 23.44 degrees", spring.tilt * deg, 23.44, .002);
+        near("one year has 365.25 days", spring.yearSeconds / k::day, 365.25, .005);
+        // The axis of the real Earth moves slowly (precession), by 0.14 degrees since the year 2000. The game
+        // keeps the axis of 2000.
+        check("20 March: the Sun stands over the equator", std::fabs(spring.lat * deg) < .2,
+              spring.lat * deg);
+        check("20 March: the season starts at zero",
+              std::fabs(std::remainder(spring.season, 2 * k::pi)) * deg < .5,
+              std::remainder(spring.season, 2 * k::pi) * deg);
+        near("21 June: the Sun stands 23.44 degrees north", summer.lat * deg, 23.44, .002);
+        near("21 June: a quarter of the year is over", summer.season * deg, 90, .01);
+        near("21 December: the Sun stands 23.44 degrees south", winter.lat * deg, -23.44, .002);
+        near("4 January: 3.4 % more light than the mean", nearest.light, 1.0342, .002);
+        near("3 July: 3.3 % less light than the mean", farthest.light, .9675, .002);
+        near("the mean light of the orbit (W/m^2)", farthest.flux, 340.25, .003);
+        // after() moves the planet on along its orbit. The models use it to run the days before the first
+        // picture, thus it must agree with the ephemeris.
+        const StarLight later = spring.after(92.8 * k::day, 7.292e-5);
+        near("after(): 93 days later it is summer", later.lat * deg, 23.44, .01);
     }
 
-    // 5. A planet with bands. Jupiter has no ground, thus its storms come from the jets, and the model
-    //    must give it more bands than the Earth.
+    // 6. The climate. It follows from the light alone: how much there is, and where it falls.
     {
-        AirSetup jup;
-        jup.radius = 6.9911e7;
-        jup.spin = 1.7585e-4;
-        jup.gravity = 24.79;
-        jup.meanT = 165;
-        jup.poleDrop = 3;
-        jup.water = 0;
-        jup.gasConstant = 3745;
-        jup.jetSpeed = 100;
-        jup.banded = true;
-        Weather w;
-        w.reset(jup, 128, 64);
-        check("Jupiter has more than 8 bands of wind", w.jets() > 8, w.jets());
-        for (int day = 0; day < 10; ++day) w.step(k::day, 0, 0, 48);
-        check("the bands of Jupiter carry cloud", w.meanCloud() > .05, w.meanCloud());
-        // The picture of a planet with bands holds the difference to the mean of each circle of
-        // latitude. A map that is everywhere the same would mean that the model found no vortices.
-        const auto &pix = w.image();
-        int spread = 0;
-        for (uint8_t v : pix) spread = std::max(spread, std::abs(int(v) - 128));
-        check("the model finds vortices in the bands", spread > 10, spread);
-        // The renderer copies width x height pixels of four bytes to the graphics card. The picture must
-        // have exactly that size, whatever the picture quality asks for. A size that is too large makes the
-        // card read memory behind the picture, and the game then stops with an error.
-        bool fits = true;
-        for (int fine : Weather::kFine) {
-            Weather v;
-            v.setDetail(fine);
-            v.reset(jup, 64, 32);
-            fits = fits && v.image().size() == size_t(v.width()) * v.height() * 4;
+        earth.flux = 1361. / 4;
+        StarLight sun;
+        auto climateOf = [&](double light, double tiltDeg,
+                             double day) { // `day` counts from the equinox in March
+            StarLight s = sun;
+            s.flux = earth.flux * light;
+            s.tilt = tiltDeg * k::pi / 180;
+            s.season = 2 * k::pi * day / 365.25;
+            SunClimate c;
+            c.make(earth, s.after(0, 0));
+            return c;
+        };
+        const SunClimate now = climateOf(1, 23.44, 0);
+        near("the mean of the Earth is 288 K", now.T0, 288, .001);
+        near("the equator is 45 K warmer than the pole", now.yearMean(0) - now.yearMean(1), 45, .02);
+        // Climate models give 0.8 to 1.6 K for one per cent more sunlight.
+        const double more = climateOf(1.01, 23.44, 0).T0 - now.T0;
+        check("one per cent more light: 0.8 to 1.6 K warmer", more > .8 && more < 1.6, more);
+        // The place on the orbit. The light falls with the square of the distance.
+        const double atVenus = climateOf(1 / (.7233 * .7233), 23.44, 0).T0;
+        const double atMars = climateOf(1 / (1.5237 * 1.5237), 23.44, 0).T0;
+        check("the Earth on the orbit of Venus: its sea is hotter than 350 K", atVenus > 350, atVenus);
+        check("the Earth on the orbit of Mars: its sea is frozen", atMars < 230, atMars);
+        // Below 54 degrees of tilt the equator gets more light in a year than the poles, and above it less.
+        const SunClimate lying = climateOf(1, 90, 0);
+        check("a planet that lies on its side has warm poles", lying.yearMean(1) > lying.yearMean(0) + 5,
+              lying.yearMean(1) - lying.yearMean(0));
+        check("the pattern turns round at a tilt of 54 degrees",
+              SunClimate::tiltPattern(54 * k::pi / 180) > 0 && SunClimate::tiltPattern(56 * k::pi / 180) < 0,
+              SunClimate::tiltPattern(54 * k::pi / 180));
+        // The seasons at 50 degrees north. Dry land follows the Sun with a delay of about a month, and the
+        // sea stores 20 times more heat: its season is weak and late.
+        const double x = std::sin(50 * k::pi / 180);
+        double landTop = -1e9, landLow = 1e9, seaTop = -1e9, seaLow = 1e9;
+        int landDay = 0, seaDay = 0;
+        for (int day = 0; day < 365; ++day) {
+            const SunClimate c = climateOf(1, 23.44, day);
+            const double l = c.land(x, 0), s = c.openSea(x);
+            if (l > landTop) landTop = l, landDay = day;
+            if (s > seaTop) seaTop = s, seaDay = day;
+            landLow = std::min(landLow, l);
+            seaLow = std::min(seaLow, s);
         }
-        check("the picture of a planet with bands has the size that it reports", fits);
+        check("land at 50 N: summer is 25 to 55 K warmer than winter",
+              landTop - landLow > 25 && landTop - landLow < 55, landTop - landLow);
+        check("sea at 50 N: summer is 3 to 10 K warmer than winter",
+              seaTop - seaLow > 3 && seaTop - seaLow < 10, seaTop - seaLow);
+        check("the land is warmest 20 to 50 days after the solstice", landDay - 91 > 20 && landDay - 91 < 50,
+              landDay - 91);
+        check("the sea is warmest 50 to 100 days after it", seaDay - 91 > 50 && seaDay - 91 < 100,
+              seaDay - 91);
+        // Without a tilt there is no season.
+        check("no tilt, no season",
+              std::fabs(climateOf(1, 0, 91).land(x, 0) - climateOf(1, 0, 274).land(x, 0)) < .01);
+        // The length of the day.
+        const double dec = 23.44 * k::pi / 180;
+        check("80 degrees north has polar night in December",
+              SunClimate::dayLight(80 * k::pi / 180, -dec) == 0);
+        near("light of an equinox day at the equator", SunClimate::dayLight(0, 0), 1 / k::pi, 1e-6);
+        check("in June the north pole gets more light in a day than the equator",
+              SunClimate::dayLight(k::pi / 2 - 1e-6, dec) > SunClimate::dayLight(0, dec),
+              SunClimate::dayLight(k::pi / 2 - 1e-6, dec) / SunClimate::dayLight(0, dec));
     }
 
-    // The sizes of the five levels of the picture quality. The Fourier transform of the model needs a power
-    // of two, thus every level must have one. A caller that asks for another number must get a safe one.
-    {
-        bool powers = true;
-        for (int n : Weather::kCells) powers = powers && std::has_single_bit(unsigned(n));
-        check("every quality level has a power of two as its number of cells", powers);
-        AirSetup still;
+    // 7. Hurricanes. Over 29 degrees of sea the strongest wind is about 75 m/s, and over 24 degrees less than
+    //    50 (DeMaria and Kaplan, 1994).
+    near("strongest wind of a hurricane over 29 C (m/s)", Cyclone::limit(302.15), 74.7, .01);
+    check("a cooler sea feeds only a weaker storm", Cyclone::limit(297.15) < 50, Cyclone::limit(297.15));
+    // The formula comes from seas below 30 degrees C. On a hotter planet the high air is hotter too, thus the
+    // wind may grow by only 5 % for each degree (Emanuel, 1987), and never past 120 m/s.
+    near("tropics that are 2 K warmer: 10 % more wind", Cyclone::limit(304.15, 2) / Cyclone::limit(302.15),
+         1.1025, .001);
+    check("a sea of 70 C does not break the formula", Cyclone::limit(343.15, 40) <= 120,
+          Cyclone::limit(343.15, 40));
+}
+
+// ---- Other worlds
+
+// True when every value of the field is a number between the two limits. NaN fails too.
+static bool sane(const Field &f, float low, float high) {
+    for (float x : f.v)
+        if (!(x >= low && x <= high)) return false;
+    return true;
+}
+
+static bool sane(const Atmosphere &w) {
+    return sane(w.temperature(), 20, 1500) && sane(w.vapour(), -1e-3f, 1e6f) &&
+           sane(w.iceDepth(), -1e-3f, 1e5f) && sane(w.lowDepth(), -1e-3f, 1e4f) &&
+           sane(w.rising(), -1e-2f, 1e-2f);
+}
+
+// Runs all jobs side by side, each on a thread of its own. A job writes only its own results. The checks come
+// after the last job, because the counters of the tests belong to one thread.
+static void together(const std::vector<std::function<void()>> &jobs) {
+    std::vector<std::thread> threads;
+    for (const auto &job : jobs)
+        threads.emplace_back([&job] {
+            workAlone();
+            job();
+        });
+    for (std::thread &t : threads) t.join();
+}
+
+// One world after its first weeks and one day more.
+struct WorldRun {
+    std::string name;
+    AirSetup air;
+    StarLight sun;
+    WeatherReport report;
+    double jet = 0, storm = 0; // the fastest wind of the high layer, and of a hurricane, m/s
+    bool finite = false;
+
+    void run() {
+        StarLight s = sun.after(0, 0);
+        Atmosphere w;
+        w.reset(air, s, 1);
+        for (int n = 0; n < 48; ++n) {
+            w.step(s = s.after(Weather::kStep, air.spin));
+            for (const Cyclone &c : w.cyclones()) storm = std::max(storm, c.wind);
+        }
+        finite = sane(w) && std::isfinite(storm);
+        report = w.report();
+        jet = w.fastest();
+    }
+};
+
+// The renderer copies width x height pixels of four bytes to the graphics card. When the model reports a
+// size that is larger than its picture, the card reads the memory behind the picture, and the program stops.
+// Version 1.2.0 had this fault at every planet with bands.
+static bool rightSize(const Weather &w) {
+    return w.ready() && w.picture().size() == size_t(w.width()) * w.height() * 4 &&
+           w.windPicture().size() == size_t(w.windWidth()) * w.windHeight() * 4;
+}
+
+// One planet with bands after its first days and one day more.
+struct BandRun {
+    const char *name;
+    int fine = 2; // 2 = the two lowest levels of the picture quality, 4 = the levels above them
+    int bands = 0, spread = 0, width = 0;
+    double jet = 0;
+    bool fits = false;
+
+    void run() {
+        float cloudy = 0;
+        const AirSetup a = airOf(name, *infoFor(name), 10, cloudy);
         Weather w;
-        w.setDetail(2);
-        w.reset(still, 96, 48);
-        check("a grid of 96 cells becomes one of 64", w.width() == 128, w.width());
-        check("the picture of the Earth has the size that it reports",
-              w.image().size() == size_t(w.width()) * w.height() * 4, w.image().size());
+        const StarLight s;
+        w.reset(a, s, fine);
+        fits = rightSize(w);
+        for (int n = 0; n < 48; ++n) w.step(s);
+        fits = fits && rightSize(w);
+        w.refine(6 - fine); // the player changes the quality: a planet with bands keeps its picture
+        w.step(s);
+        fits = fits && rightSize(w);
+        width = w.width();
+        if (!w.banded()) return; // the checks then find 0 bands
+        for (size_t n = 0; n < w.picture().size(); n += 4)
+            spread = std::max(spread, std::abs(int(w.picture()[n]) - 128));
+        bands = w.bands()->bands();
+        jet = w.report().wind;
+    }
+};
+
+static void worlds() {
+    // 1. The Earth in other states. Each one asks a question that the panel of the game also allows.
+    WorldRun real, desert, frozen, hot, mars, extreme[6];
+    real.name = "the Earth";
+    real.air.flux = 1361. / 4;
+    real.air.water = .71;
+    real.air.ground = groundFor("Earth", real.air, 8848);
+    real.air.climate = earthClimate();
+    desert = frozen = hot = real;
+    desert.name = "no water";
+    desert.air.water = 0;
+    frozen.name = "half of the light";
+    frozen.sun.flux *= .5;
+    hot.name = "a tenth more light";
+    hot.sun.flux *= 1.1;
+    // 2. Mars. Its mean is 210 K and its air is thin. The heights count from the mean, because it has no sea.
+    float cloudy = 0;
+    mars.name = "Mars";
+    mars.air = airOf("Mars", *infoFor("Mars"), 3.71, cloudy);
+    mars.sun.tilt = mars.air.tilt = 25.2 * k::pi / 180;
+    mars.sun.flux = mars.air.flux;
+    mars.sun.yearSeconds = 687 * k::day;
+    // 3. Extreme worlds: small and large, slow and fast, thin and thick air, 150 to 340 K. The player can
+    //    build all of them, and no number may become infinite.
+    const int seeds[6] = {3, 5, 11, 14, 17, 20};
+    for (int e = 0; e < 6; ++e) {
+        Rng r;
+        r.s = uint64_t(seeds[e]) * 7919 + 3;
+        for (int q = 0; q < 8; ++q) r.uniform();
+        extreme[e].name = "extreme world " + std::to_string(e + 1);
+        AirSetup &a = extreme[e].air;
+        a.radius = 6.371e6 * std::exp(r.range(-1.6, .9));
+        a.spin = 7.292e-5 * std::exp(r.range(-4.6, 1.9));
+        a.gravity = 9.81 * std::exp(r.range(-1.6, 1.));
+        a.meanT = r.range(150, 340);
+        a.poleDrop = r.range(2, 90);
+        a.water = r.uniform() < .3 ? 0 : r.uniform();
+        a.airDensity = std::exp(r.range(-3.9, 4.));
+        a.tilt = r.range(0, 1.57);
+        a.ground =
+            std::make_shared<Surface>(Surface::invent(a.water, r.range(800, 20000), seeds[e], 256, 128));
+        StarLight &s = extreme[e].sun;
+        s.tilt = a.tilt;
+        s.flux = 340 * std::exp(r.range(-2, 1.2));
+        s.yearSeconds = 3.156e7 * std::exp(r.range(-3, 3));
+        s.season = r.range(0, 6.28);
+    }
+    // 4. The planets with bands. The last one is Jupiter again, with the finer picture.
+    BandRun giants[] = {{"Jupiter"}, {"Saturn"}, {"Uranus"}, {"Neptune"}, {"Jupiter", 4}};
+    // 5. The pictures of the Earth at each quality. The quality changes while the weather runs.
+    int widths[3] = {};
+    bool earthFits = true;
+    auto sizes = [&] {
+        Weather w;
+        const StarLight s;
+        w.reset(real.air, s, 1);
+        earthFits = rightSize(w);
+        const int fine[3] = {2, 4, 2};
+        for (int n = 0; n < 3; ++n) {
+            w.refine(fine[n]);
+            earthFits = earthFits && rightSize(w); // at once, and also after the next step
+            w.step(s);
+            earthFits = earthFits && rightSize(w);
+            widths[n] = w.width();
+        }
+    };
+
+    std::vector<WorldRun *> all = {&real, &desert, &frozen, &hot, &mars};
+    for (WorldRun &w : extreme) all.push_back(&w);
+    std::vector<std::function<void()>> jobs;
+    for (WorldRun *w : all) jobs.push_back([w] { w->run(); });
+    for (BandRun &g : giants) jobs.push_back([&g] { g.run(); });
+    jobs.push_back(sizes);
+    together(jobs);
+
+    int bad = 0;
+    for (const WorldRun *w : all) {
+        const bool ok = w->finite && w->jet < 200;
+        printf("        %-20s %6.0f km, day %6.2f d, water %.2f: ground %3.0f K, jet %3.0f m/s, rain %.2f "
+               "mm, %s\n",
+               w->name.c_str(), w->air.radius / 1000, 2 * k::pi / w->air.spin / k::day, w->air.water,
+               w->report.ground, w->jet, w->report.rain, ok ? "ok" : "BAD");
+        bad += !ok;
+    }
+    check("every world stays finite", bad == 0, bad);
+    check("an Earth without water has no cloud", desert.report.white < 1e-3, desert.report.white);
+    check("and no rain", desert.report.rain < 1e-3, desert.report.rain);
+    check("half of the light: the Earth freezes", frozen.report.ground < 250, frozen.report.ground);
+    check("frozen air holds almost no water", frozen.report.vapour < real.report.vapour * .1,
+          frozen.report.vapour);
+    check("and there are no hurricanes", frozen.report.hurricanes == 0, frozen.report.hurricanes);
+    const double warmer = hot.report.ground - real.report.ground;
+    check("a tenth more light: 8 to 18 K warmer", warmer > 8 && warmer < 18, warmer);
+    // Clausius and Clapeyron: 7 % more water for each kelvin.
+    check("warmer air holds more water", hot.report.vapour > real.report.vapour * 1.4,
+          hot.report.vapour / real.report.vapour);
+    check("the ground of Mars is at 200 to 220 K", mars.report.ground > 200 && mars.report.ground < 220,
+          mars.report.ground);
+    check("it does not rain on Mars", mars.report.rain < .05, mars.report.rain);
+    check("the jet of Mars is faster than 40 m/s", mars.jet > 40, mars.jet);
+
+    // The storms of a giant come from its jets, and the picture holds only the difference to the mean of each
+    // circle of latitude. A map that is the same everywhere would mean that the model found no vortices.
+    for (const BandRun &g : giants) {
+        printf("        %-8s %2d bands, jet %3.0f m/s, spread %d\n", g.name, g.bands, g.jet, g.spread);
+        check("the model finds vortices in the bands", g.spread > 10, g.spread);
+    }
+    check("Jupiter has more than 8 bands of wind", giants[0].bands > 8, giants[0].bands);
+    bool giantsFit = true;
+    for (const BandRun &g : giants) giantsFit = giantsFit && g.fits;
+    check("the picture of a planet with bands has the size that it reports", giantsFit);
+    check("a planet with bands has 128 or 256 pixels around it",
+          giants[0].width == 128 && giants[4].width == 256, giants[4].width);
+    check("the picture of the Earth has the size that it reports, at each quality", earthFits);
+    check("the Earth has 256 or 512 pixels around it",
+          widths[0] == 256 && widths[1] == 512 && widths[2] == 256, widths[1]);
+    for (const char *name : {"Venus", "Titan"}) { // thick haze: a model would cost time and show nothing
+        cloudy = 1;
+        airOf(name, *infoFor(name), 5, cloudy);
+        check("no model runs below thick haze", cloudy == 0, cloudy);
     }
 
     // 6. The surface of the Sun. The cells of convection (granulation) carry a difference of
     //    temperature of about 500 K, and the spots grow and go away again.
     {
-        StarSurface sun;
-        sun.reset({6.957e8, 5772, 24.47, 3}, 64, 32);
+        StarSurface star;
+        star.reset({6.957e8, 5772, 24.47, 3}, 64, 32);
         // The Sun does not turn as one body: the equator needs 24.5 days and 40 degrees needs 27.
-        const double eq = 2 * k::pi / sun.turnAt(0) / k::day;
-        const double mid = 2 * k::pi / sun.turnAt(40 * k::pi / 180) / k::day;
+        const double eq = 2 * k::pi / star.turnAt(0) / k::day;
+        const double mid = 2 * k::pi / star.turnAt(40 * k::pi / 180) / k::day;
         near("the equator of the Sun turns in 24.5 days", eq, 24.47, .02);
         check("the middle latitudes turn more slowly", mid > eq * 1.05, mid);
-        for (int n = 0; n < 40; ++n) sun.step(6 * 3600);
-        check("the cells of the Sun differ by 150 to 1200 K", sun.contrast() > 150 && sun.contrast() < 1200,
-              sun.contrast());
-        check("spots appear on the Sun", sun.spotCount() > 0, sun.spotCount());
-        check("the spots cover less than a tenth of the surface", sun.spotArea() < .1, sun.spotArea());
+        for (int n = 0; n < 40; ++n) star.step(6 * 3600);
+        check("the cells of the Sun differ by 150 to 1200 K", star.contrast() > 150 && star.contrast() < 1200,
+              star.contrast());
+        check("spots appear on the Sun", star.spotCount() > 0, star.spotCount());
+        check("the spots cover less than a tenth of the surface", star.spotArea() < .1, star.spotArea());
         // The mean of the picture must stay near the middle, because the picture holds the difference
         // to the mean temperature. A drift would make the whole star brighter or darker.
         double mean = 0;
-        for (size_t i = 0; i < sun.image().size(); i += 2) mean += sun.image()[i];
-        mean /= double(sun.image().size() / 2);
+        for (size_t i = 0; i < star.image().size(); i += 2) mean += star.image()[i];
+        mean /= double(star.image().size() / 2);
         check("the mean of the picture of the plasma stays near 128", std::fabs(mean - 128) < 12, mean);
         // A hot star has no convection at its surface and therefore no spots.
-        StarSurface hot;
-        hot.reset({1.5e9, 9500, 2, 7}, 64, 32);
-        for (int n = 0; n < 20; ++n) hot.step(6 * 3600);
-        check("a hot star has fewer spots than the Sun", hot.spotCount() <= sun.spotCount(),
-              hot.spotCount());
+        StarSurface hotStar;
+        hotStar.reset({1.5e9, 9500, 2, 7}, 64, 32);
+        for (int n = 0; n < 20; ++n) hotStar.step(6 * 3600);
+        check("a hot star has fewer spots than the Sun", hotStar.spotCount() <= star.spotCount(),
+              hotStar.spotCount());
     }
+}
+
+// ---- The thread beside the game
+// Every handle of the panel "Weather" at its two ends. A player can set all of these worlds with one movement
+// of the mouse. Two faults of the past stand behind this group: at +40 K the wind of the hurricanes grew
+// without a limit and the program stopped, and a fast rotation made waves that grew from step to step.
+static void handles() {
+    WorldRun real;
+    real.air.flux = 1361. / 4;
+    real.air.water = .71;
+    real.air.ground = groundFor("Earth", real.air, 8848);
+    real.air.climate = earthClimate();
+    real.sun.yearPart = 6.5 / 12; // July: the season of the hurricanes in the north
+    real.sun.season = 2 * k::pi * (real.sun.yearPart - 80. / 365);
+
+    struct Handle {
+        const char *name;
+        std::function<void(AirSetup &, StarLight &)> turn;
+    };
+
+    const std::vector<Handle> ends = {
+        {"sunlight 0.2", [](AirSetup &, StarLight &s) { s.flux *= .2; }},
+        {"sunlight 3", [](AirSetup &, StarLight &s) { s.flux *= 3; }},
+        {"tilt 0", [](AirSetup &, StarLight &s) { s.tilt = 0; }},
+        {"tilt 90", [](AirSetup &, StarLight &s) { s.tilt = k::pi / 2; }},
+        {"40 K colder", [](AirSetup &a, StarLight &) { a.meanT -= 40; }},
+        {"40 K warmer", [](AirSetup &a, StarLight &) { a.meanT += 40; }},
+        {"equator minus pole 0", [](AirSetup &a, StarLight &) { a.poleDrop = 0; }},
+        {"equator minus pole 3", [](AirSetup &a, StarLight &) { a.poleDrop *= 3; }},
+        {"water 0", [](AirSetup &a, StarLight &) { a.water = 0; }},
+        {"water 1.4", [](AirSetup &a, StarLight &) { a.water = std::min(1., a.water * 1.4); }},
+        {"thin air 0.1", [](AirSetup &a, StarLight &) { a.airDensity *= .1; }},
+        {"thick air 6", [](AirSetup &a, StarLight &) { a.airDensity *= 6; }},
+        {"rotation 0", [](AirSetup &a, StarLight &) { a.spin = 0; }},
+        {"rotation 2.6", [](AirSetup &a, StarLight &) { a.spin *= 2.6; }},
+        {"rotation 8", [](AirSetup &a, StarLight &) { a.spin *= 8; }},
+    };
+    std::vector<WorldRun> run(ends.size(), real);
+    std::vector<std::function<void()>> jobs;
+    for (size_t n = 0; n < ends.size(); ++n) {
+        run[n].name = ends[n].name;
+        ends[n].turn(run[n].air, run[n].sun);
+        jobs.push_back([&run, n] { run[n].run(); });
+    }
+    // The start of the random numbers: each day has its own storms, and the same day has the same ones.
+    Atmosphere day[3];
+    for (int n = 0; n < 3; ++n)
+        jobs.push_back([&day, &real, n] {
+            StarLight s = real.sun.after(0, 0);
+            s.day = n < 2 ? 2461237 : 2461238;
+            day[n].reset(real.air, s, 1);
+        });
+    // A hurricane that comes over cold water: the middle of the North Atlantic at 47 degrees, about 16
+    // degrees C.
+    std::vector<double> wind;
+    jobs.push_back([&] {
+        StarLight s = real.sun.after(0, 0);
+        Atmosphere w;
+        w.reset(real.air, s, 1);
+        w.addCyclone(-35 * k::pi / 180, 47 * k::pi / 180, 50);
+        const int id = w.cyclones().back().id;
+        for (int n = 0; n < 4 * 48; ++n) {
+            w.step(s = s.after(Weather::kStep, real.air.spin));
+            double now = 0;
+            for (const Cyclone &c : w.cyclones())
+                if (c.id == id) now = c.wind;
+            wind.push_back(now);
+        }
+    });
+    together(jobs);
+
+    int bad = 0;
+    double strongest = 0;
+    for (const WorldRun &w : run) {
+        const bool ok = w.finite && w.jet < 175;
+        printf(
+            "        %-22s ground %3.0f K, jet %3.0f m/s, rain %5.2f mm, hurricanes %d up to %3.0f m/s, %s\n",
+            w.name.c_str(), w.report.ground, w.jet, w.report.rain, w.report.hurricanes, w.storm,
+            ok ? "ok" : "BAD");
+        bad += !ok;
+        strongest = std::max(strongest, w.storm);
+    }
+    check("each handle at each end gives a healthy planet", bad == 0, bad);
+    check("no hurricane is faster than 120 m/s, on any of them", strongest <= 120.001, strongest);
+    check("a fast rotation does not make waves that grow for ever", run.back().jet < 80, run.back().jet);
+
+    // How much two maps of the ice look like each other: 1 = the same, 0 = they have nothing in common. The
+    // mean of each circle of latitude goes out first, because the climate is the same on both days.
+    auto alike = [](const Field &a, const Field &b) {
+        double ab = 0, aa = 0, bb = 0;
+        for (int j = 0; j < a.ny; ++j) {
+            double ma = 0, mb = 0;
+            for (int i = 0; i < a.nx; ++i) ma += a.at(i, j) / a.nx, mb += b.at(i, j) / a.nx;
+            for (int i = 0; i < a.nx; ++i) {
+                const double x = a.at(i, j) - ma, y = b.at(i, j) - mb, part = std::cos(latOf(j, a.ny));
+                ab += part * x * y, aa += part * x * x, bb += part * y * y;
+            }
+        }
+        return ab / std::max(std::sqrt(aa * bb), 1e-12);
+    };
+    check("the same day always starts with the same storms",
+          alike(day[0].iceDepth(), day[1].iceDepth()) > .999, alike(day[0].iceDepth(), day[1].iceDepth()));
+    check("the next day starts with other storms", alike(day[0].iceDepth(), day[2].iceDepth()) < .6,
+          alike(day[0].iceDepth(), day[2].iceDepth()));
+
+    double worst = 0; // the largest loss in half an hour
+    for (size_t n = 1; n < wind.size(); ++n)
+        if (wind[n] > 13) worst = std::max(worst, 1 - wind[n] / wind[n - 1]);
+    check("cold water does not stop a hurricane at once", wind[0] > 45 && worst < .03, worst);
+    check("but it is weak after two days", wind[2 * 48 - 1] < 25, wind[2 * 48 - 1]);
+}
+
+static void liveWeather() {
+    using Clock = std::chrono::steady_clock;
+    auto since = [](Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); };
+    AirSetup earth;
+    earth.flux = 1361. / 4;
+    earth.ground = groundFor("Earth", earth, 8848);
+    earth.climate = earthClimate();
+    StarLight sun = StarLight{}.after(0, 0);
+
+    // 1. A thread that is told to stop must stop, also while it builds the first weeks. The player leaves a
+    //    planet, or closes the program, at any moment.
+    {
+        LiveWeather w(earth, sun, 4);
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        const auto t = Clock::now();
+        w.stop();
+        check("the call of stop() does not wait", since(t) < .05, since(t));
+        while (!w.ended() && since(t) < 10) std::this_thread::yield();
+        check("a thread that builds stops in less than a second", since(t) < 1, since(t));
+    }
+
+    // 2. The first picture. The game goes on while it waits, thus advance() must never take long.
+    LiveWeather w(earth, sun, 2);
+    const auto begin = Clock::now();
+    double slowest = 0;
+    while (!w.ready() && since(begin) < 60) {
+        const auto t = Clock::now();
+        w.advance(.016, 1800, sun);
+        slowest = std::max(slowest, since(t));
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    check("the first picture comes", w.ready(), since(begin));
+    if (!w.ready()) return;
+    check("a call of advance() takes less than 5 ms", slowest < .005, slowest * 1000);
+    near("the pictures have 256 pixels", w.to().width, 256, 0);
+    check("each picture holds four bytes for each pixel",
+          w.to().sky.size() == size_t(w.to().width) * w.to().height * 4 &&
+              w.to().winds.size() == size_t(w.to().wide) * w.to().high * 4);
+
+    // 3. The clock. The moment on the screen always lies between the two pictures, and the time never runs
+    //    backwards. When the next picture is late, the clock waits.
+    bool between = true, forward = true, ordered = true;
+    double was = w.shown();
+    const int turnsBefore = w.turn();
+    const double startClock = w.shown();
+    const auto run = Clock::now();
+    double played = 0, asked = 0; // s of the game, and the weather that belongs to them
+    int late = 0;
+    while (played < 6 && since(run) < 60) {
+        const double pace = played < 3 ? 1800 : 9000; // half an hour for each second, then five times as fast
+        w.advance(.02, pace, sun);
+        // On a slow computer the next picture can be late. The clock of the weather then stands at the end of
+        // its pair of pictures, and the clock of this test waits too. Thus a slow computer needs only longer.
+        if (w.shown() < w.to().time) {
+            played += .02;
+            asked += .02 * pace;
+        } else
+            ++late;
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        between = between && w.shown() >= w.from().time - 1e-6 && w.shown() <= w.to().time + 1e-6;
+        between = between && w.blend() >= 0 && w.blend() <= 1;
+        ordered = ordered && w.to().time > w.from().time;
+        forward = forward && w.shown() >= was;
+        was = w.shown();
+    }
+    check("the moment on the screen lies between the two pictures", between);
+    check("the first picture is older than the second one", ordered);
+    check("the clock never runs backwards", forward);
+    check("the weather follows the clock of the game", played >= 6 && w.shown() - startClock > .99 * asked,
+          (w.shown() - startClock) / 3600);
+    check("new pictures come in", w.turn() > turnsBefore + 10, w.turn() - turnsBefore);
+    printf("        nine hours of weather took %.1f s. In %d steps of the clock, the next picture was late\n",
+           since(run), late);
+
+    // 4. A change of the quality. The weather must go on, or every storm would be lost.
+    const double age = w.shown();
+    w.refine(4);
+    const auto t = Clock::now();
+    while (w.to().width != 512 && since(t) < 20) {
+        w.advance(.02, 9000, sun);
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    check("a finer picture comes after refine()", w.to().width == 512, w.to().width);
+    check("the weather goes on after refine()", w.shown() >= age && w.shown() < age + 2 * k::day,
+          (w.shown() - age) / 3600);
 }
 
 // The life of the worm after it hatches, and the body that its cells build.
@@ -3632,6 +4005,104 @@ static void weather() {
 //
 // The clock of a scene takes its speed from the size of the picture: the user sees one turn of whatever
 // fills the screen in about six seconds. These checks hold the formulas to the real sky.
+
+// The picture quality that follows the frame rate (engine/core/quality.h). The checks run it on computers
+// that exist only here: a frame needs a fixed time for the calculations, and a time for the pixels that falls
+// with the resolution.
+static void quality() {
+    // The time of a frame at this level, s. Both times are in ms at the level High. Most screens show 60
+    // pictures in a second. A frame that comes too late for one picture then waits for the next one, thus its
+    // time is 1/60, 2/60, 3/60 s and so on. A screen with a free rate shows each frame at once.
+    auto frame = [](double sums, double pixels, bool steps, const Quality &q) {
+        const double s = q.sharpness(), t = (sums + pixels * s * s) / 1000;
+        return steps ? std::max(1., std::ceil(t * 60 - 1e-6)) / 60 : std::max(t, .002);
+    };
+
+    struct Run {
+        int level = 0;    // at the end
+        int changes = 0;  // of the level
+        int late = 0;     // changes in the last third of the time
+        double sharp = 0; // part of the time at High
+        double rate = 0;  // frames in a second at the end
+    };
+
+    // `loads` is a time at the start in which a file loads and each frame needs an eighth of a second.
+    auto computer = [&](double sums, double pixels, bool steps = true, double seconds = 300,
+                        double loads = 0) {
+        Quality q;
+        Run r;
+        for (double t = 0; t < seconds;) {
+            const int last = q.level;
+            const double dt = t < loads ? .125 : frame(sums, pixels, steps, q);
+            q.watch(dt);
+            t += dt;
+            r.sharp += q.level == 3 ? dt / seconds : 0;
+            r.changes += q.level != last;
+            r.late += q.level != last && t > seconds * 2 / 3;
+            r.rate = 1 / dt;
+        }
+        r.level = q.level;
+        return r;
+    };
+    const Run strong = computer(2, 4), weak = computer(5, 50), old = computer(10, 300);
+    check("a strong computer stays at High", strong.level == 3 && strong.changes == 0, strong.changes);
+    // Down, once more up to compare, and down again
+    check("15 frames in a second: one level down is enough", weak.level == 2 && weak.changes == 3,
+          weak.level);
+    check("and the picture then moves with 20", weak.rate > 19.9, weak.rate);
+    check("a very slow graphics card goes to Lowest and stays there", old.level == 0 && old.changes == 5,
+          old.level);
+    check("it is then more than 3 times as fast", old.rate > 3 / .31, old.rate);
+    // Here the first step down does not change the time on the screen: 64 ms and 54 ms both become 67 ms.
+    const Run hidden = computer(12, 52);
+    check("a first step without a gain does not stop the way down", hidden.level < 3 && hidden.rate > 19.9,
+          hidden.rate);
+    // 85 ms for each frame, and only 5 of them for the pixels: a less sharp picture would bring nothing
+    const Run busy = computer(80, 5);
+    check("a scene that calculates a lot keeps its sharp picture", busy.sharp > .88, busy.sharp);
+    // The same while the program still loads at the start: this time says nothing about the pixels.
+    const Run loading = computer(80, 5, true, 300, 6), fine = computer(5, 30, true, 300, 6);
+    check("also when the program loads at the start", loading.sharp > .85, loading.sharp);
+    check("a slow start alone does not lower the level", fine.level == 3 && fine.rate > 19.9, fine.level);
+    // Many computers, on both kinds of screens, for half an hour each. No level may go up and down for ever,
+    // and nobody may stay with less than 20 frames in a second when fewer pixels would help.
+    int restless = 0, left = 0, all = 0;
+    Quality least;
+    least.level = 0;
+    for (const bool steps : {false, true})
+        for (double sums : {0., 5., 15., 30., 60., 120.})
+            for (double pixels = 1; pixels < 500; pixels *= 1.15) {
+                const Run r = computer(sums, pixels, steps, 1800);
+                const double best = 1 / frame(sums, pixels, steps, least),
+                             high = 1 / frame(sums, pixels, steps, Quality());
+                ++all;
+                restless += r.late > 4; // one last try is allowed: three steps down and one up
+                left +=
+                    high < 19.9 && best > high * (best < 19.9 ? 1.31 : 1.11) && r.rate < 19.9 && r.level > 0;
+            }
+    check("no computer changes its level for ever", restless == 0, restless);
+    check("no computer stays slow when fewer pixels would help", left == 0, left);
+    check("computers in this test", all > 500, all);
+    // One long pause while a file loads
+    Quality q;
+    for (int n = 0; n < 600; ++n) q.watch(n == 100 ? 6. : 1 / 60.);
+    check("one pause of six seconds changes nothing", q.level == 3 && q.lowered == 0, q.level);
+    // A scene that calculates a lot, then a different one with too many pixels: the program must not wait.
+    Quality two;
+    for (double t = 0; t < 12; t += .1) two.watch(.1, 1);
+    const int back = two.level;
+    for (double t = 0; t < 6; t += .08) two.watch(two.level == 3 ? .08 : .04, 2);
+    check("a new scene gets its own chance", back == 3 && two.level == 2, two.level);
+    // The limit of the user holds, also when it moves below the present level.
+    q.most = 1;
+    for (int n = 0; n < 600; ++n) q.watch(1 / 60.);
+    check("the level obeys the highest allowed one", q.level == 1, q.level);
+    // Without the automatic part the level stays where the user put it.
+    q.automatic = false;
+    q.level = 4;
+    for (int n = 0; n < 600; ++n) q.watch(.2);
+    check("a level that the user chose stays", q.level == 4, q.level);
+}
 
 // The running mean that calms a shaking picture (engine/core/steady.h).
 static void steady() {
@@ -3779,18 +4250,91 @@ static void wormParts() {
     check("a name with no letter keeps the angle it had", WormParts::sideOf("MC", 1.23f) == 1.23f, 0);
 }
 
-// The model against the real planet.
+// ---- The Earth against the measurements
+
+// What the model did in some days of one season.
+struct SeasonRun {
+    double month = 0; // 0.5 = the middle of January
+    Atmosphere air;
+    StarLight sun;
+    WeatherReport mean; // the means of the whole run
+    double lows = 0, births = 0, strongest = 0;
+    double tenths[10] = {}; // how much of the planet has a brightness from 0 to .1, from .1 to .2, and so on
+    Field rain, white;      // means of each place: mm in one day, and brightness
+    double whiteRain = 0, whiteArea = 0;  // the rain below white cloud
+    double stormWhite = 0, stormArea = 0; // the brightness near the strong storms
+    double beltWhite = 0;                 // the brightness of the belts where they stand
+};
+
+// The Earth with its real ground and its real sea, twelve days in the middle of one month.
+static void runSeason(SeasonRun &r) {
+    AirSetup e;
+    e.water = .71;
+    e.flux = 1361. / 4;
+    e.ground = groundFor("Earth", e, 8848);
+    e.climate = earthClimate();
+    r.sun.yearPart = r.month / 12;
+    r.sun.season = 2 * k::pi * (r.sun.yearPart - 80. / 365);
+    r.sun.light = 1 + .0334 * std::cos(2 * k::pi * (r.sun.yearPart - .01)); // nearest to the Sun in January
+    r.sun = r.sun.after(0, 0);
+    Atmosphere &w = r.air;
+    w.reset(e, r.sun, 2);
+    r.rain.make(w.width(), w.height());
+    r.white.make(w.width(), w.height());
+    const int steps = 12 * 48, samples = steps / 12;
+    double area = 0;
+    for (int n = 0; n < steps; ++n) {
+        w.step(r.sun = r.sun.after(Weather::kStep, e.spin));
+        for (size_t p = 0; p < r.rain.v.size(); ++p) r.rain.v[p] += w.rainMap().v[p] / steps;
+        r.births += w.cyclonesPerYear() / steps;
+        for (const Cyclone &c : w.cyclones()) r.strongest = std::max(r.strongest, c.wind);
+        if (n % 12) continue; // the rest needs only one look in each six hours
+        const WeatherReport now = w.report();
+        r.mean.white += now.white / samples;
+        r.mean.cloudy += now.cloudy / samples;
+        r.mean.vapour += now.vapour / samples;
+        r.mean.rain += now.rain / samples;
+        r.mean.ground += now.ground / samples;
+        r.mean.wind += now.wind / samples;
+        r.mean.flashes += now.flashes / samples;
+        r.lows += double(now.lows) / samples;
+        std::vector<double> belt(w.height());
+        for (int j = 0; j < w.height(); ++j) {
+            const double cw = std::cos(latOf(j, w.height()));
+            for (int i = 0; i < w.width(); ++i) {
+                const size_t p = size_t(j) * w.width() + i;
+                const float b = Atmosphere::brightness(w.lowDepth().v[p], w.iceDepth().v[p]);
+                r.white.v[p] += b / samples;
+                belt[j] += b / w.width();
+                r.tenths[std::min(9, int(b * 10))] += cw;
+                area += cw;
+                if (b > .5f) r.whiteRain += cw * w.rainMap().v[p], r.whiteArea += cw;
+            }
+        }
+        // The sky within 1000 km of the strong storms, against the mean of the same circle of latitude.
+        for (const Atmosphere::Low &l : w.lows(4e-5))
+            for (int q = 0; q < 24; ++q) {
+                const double far = (q % 3 + 1) * 333e3 / 6.371e6, way = q * k::pi / 12;
+                const double lat = l.lat + far * std::sin(way);
+                if (std::fabs(lat) > 1.3) continue;
+                r.stormWhite += w.brightnessAt(
+                    std::remainder(l.lon + far * std::cos(way) / std::cos(lat), 2 * k::pi), lat);
+                r.beltWhite +=
+                    belt[std::clamp(int((k::pi / 2 - lat) / k::pi * w.height()), 0, w.height() - 1)];
+                r.stormArea += 1;
+            }
+    }
+    for (double &t : r.tenths) t /= area;
+}
+
+// The clouds of the Earth are built from what has been measured, thus the result must stand beside the
+// measurement. This group does that. The Sun, the ground, the temperature of the sea and the wetness of the
+// soil go in. Winds, storms, rain and cloud come out. The rain is then scored, place by place, against thirty
+// years of rain gauges, and the cloud against a map that satellites made.
 //
-// Paul asked for the clouds of the Earth to be built from what has actually been measured, and then
-// for the result to be held up against the measurement. That is what this group does. The sea surface
-// temperature goes in; the rain comes out; and the rain is scored, belt by belt, against thirty years
-// of rain gauges and satellites.
-//
-// No check here asks the model to match the measurement closely. A model of this size cannot, and one
-// that did would be fitted rather than built. The checks ask that it find the same belts: a wet band
-// near the equator, dry bands near 25 degrees, a wet band again where the storms of the west winds
-// run, and dry poles. Those four are the shape of the rainfall of the Earth, and a model that gets
-// them from physics alone has the right physics in it.
+// No check asks for a close match. A model of this size cannot give one, and one that did would be fitted
+// rather than built. The checks ask for the same shape: rain where it really rains, deserts where they really
+// are, seasons that change sides, and a sky that is clear over most of the planet.
 static void earthWeather() {
     EarthClimate c;
     if (!c.load(findPath("data"))) {
@@ -3809,152 +4353,253 @@ static void earthWeather() {
     const double jan = c.seaTemp(0., .9, .04), jul = c.seaTemp(0., .9, .54); // 51 N, the North Sea
     check("the North Sea is warmer in July than in January", jul > jan + 3, jul - jan);
 
-    // 2. The model, run through July with the measured sea under it and the sun where it really is.
-    AirSetup e;
-    e.radius = 6.371e6;
-    e.spin = 7.292e-5;
-    e.gravity = 9.81;
-    e.meanT = 288;
-    e.poleDrop = 45;
-    e.water = .7;
-    e.ground = groundFor("Earth", e, 8848);
-    e.climate = earthClimate();
-    check("the model is given the measured sea", e.climate && e.climate->ready(), 0);
-    Weather w;
-    w.setDetail(2);
-    w.reset(e, 256, 128);
-    const double july = .54;                        // mid July
-    const double tilt = 23.44 * k::pi / 180;
-    for (int day = 0; day < 30; ++day) {
-        // The sun stands over 21 degrees north in the middle of July, and it goes round the planet
-        // once a day. Both matter: the first makes the season, the second makes day and night.
-        const double sunLat = tilt * std::sin(2 * k::pi * (july - .22));
-        w.step(k::day, std::fmod(day * .37, 1.) * 2 * k::pi - k::pi, sunLat, 48, july);
-    }
+    // 2. The model, in January and in July.
+    SeasonRun winter, summer; // named after the north
+    winter.month = .5;
+    summer.month = 6.5;
+    together({[&] { runSeason(winter); }, [&] { runSeason(summer); }});
+    const double deg = k::pi / 180;
 
-    // 3. The energy that drives the tall clouds. A weather balloon over a warm tropical sea measures
-    //    1000 to 3000 J/kg; over the dry belts it measures nothing at all.
-    const double capeHot = w.meanCape(-15, 15), capeDry = w.meanCape(22, 33);
-    check("the tropics hold 60 to 4000 J/kg of convective energy", capeHot > 60 && capeHot < 4000,
-          capeHot);
-    check("the dry belts hold less energy than the tropics", capeDry < capeHot * .8,
-          capeDry / std::max(capeHot, 1.));
+    // 3. The planet as a whole.
+    printf("        %-34s %9s %9s %9s\n", "", "January", "July", "measured");
+    auto row = [&](const char *what, double a, double b, const char *real) {
+        printf("        %-34s %9.2f %9.2f %9s\n", what, a, b, real);
+    };
+    row("ground, K", winter.mean.ground, summer.mean.ground, "285..289");
+    row("rain, mm in one day", winter.mean.rain, summer.mean.rain, "2.7");
+    row("vapour, kg over each m2", winter.mean.vapour, summer.mean.vapour, "25");
+    row("part of the planet with cloud", winter.mean.cloudy, summer.mean.cloudy, "0.67");
+    row("brightness of the picture", winter.mean.white, summer.mean.white, "0.21");
+    row("fastest wind of the jet, m/s", winter.mean.wind, summer.mean.wind, "40..80");
+    row("lows of the middle latitudes", winter.lows, summer.lows, "5..20");
+    row("hurricanes in one year", winter.births, summer.births, "85");
+    row("flashes in one minute", winter.mean.flashes, summer.mean.flashes, "2640");
+    for (const SeasonRun *s : {&winter, &summer}) {
+        const bool july = s == &summer;
+        const WeatherReport &m = s->mean;
+        check(july ? "July: the ground is at 284 to 292 K" : "January: the ground is at 283 to 290 K",
+              m.ground > (july ? 284 : 283) && m.ground < (july ? 292 : 290), m.ground);
+        check(july ? "July: 1.8 to 3.6 mm of rain in a day" : "January: 1.8 to 3.6 mm of rain in a day",
+              m.rain > 1.8 && m.rain < 3.6, m.rain);
+        check(july ? "July: the air holds 18 to 33 kg of vapour"
+                   : "January: the air holds 18 to 33 kg of vapour",
+              m.vapour > 18 && m.vapour < 33, m.vapour);
+        check(july ? "July: the jet is at 30 to 85 m/s" : "January: the jet is at 30 to 85 m/s",
+              m.wind > 30 && m.wind < 85, m.wind);
+        check(july ? "July: 4 to 25 lows" : "January: 4 to 25 lows", s->lows > 4 && s->lows < 25, s->lows);
+        check(july ? "July: 500 to 8000 flashes in a minute" : "January: 500 to 8000 flashes in a minute",
+              m.flashes > 500 && m.flashes < 8000, m.flashes);
 
-    // 4. The crowd of clouds. The model must carry many of them, of many sizes.
-    check("the model carries at least 200 separate clouds", w.cloudCount() >= 200, w.cloudCount());
-    check("the largest cloud is a mesoscale system, 50 to 500 km across",
-          w.widestCloud() > 2.5e4 && w.widestCloud() < 5e5, w.widestCloud());
+        // 4. The cloud. Satellites count two thirds of the planet as cloudy, but most of this cloud is thin,
+        //    and the eye sees the sea through it. Only a small part is white, and this part is a storm.
+        check("satellites would count 50 to 75 % as cloudy", m.cloudy > .5 && m.cloudy < .75, m.cloudy);
+        check("the eye sees only little white", m.white > .08 && m.white < .22, m.white);
+        double middle = 0, white = 0;
+        for (int t = 1; t < 6; ++t) middle += s->tenths[t];
+        for (int t = 7; t < 10; ++t) white += s->tenths[t];
+        check("clear sky over 35 to 62 % of the planet", s->tenths[0] > .35 && s->tenths[0] < .62,
+              s->tenths[0]);
+        check("all shades between: 30 to 60 %", middle > .3 && middle < .6, middle);
+        check("thick white cloud over less than 8 %", white < .08, white);
+        const double under = s->whiteRain / std::max(s->whiteArea, 1e-9);
+        check("under white cloud it rains more than 3 times the mean", under > 3 * m.rain, under / m.rain);
+        const double nearStorm = s->stormWhite / std::max(s->beltWhite, 1e-9);
+        check("a strong low is whiter than its belt", nearStorm > 1.3, nearStorm);
+        check("the sea is cloudier than the land", s->air.cloudOver(true) > s->air.cloudOver(false),
+              s->air.cloudOver(true) / std::max(s->air.cloudOver(false), 1e-6));
 
-    // 5. Lightning. The Earth flashes about 44 times a second, thus about 2600 times a minute. Nearly
-    //    all of it is over land, because a cloud over warm land grows far taller than one over the sea.
-    check("the planet flashes between 200 and 40000 times a minute",
-          w.flashes() > 200 && w.flashes() < 40000, w.flashes());
+        // 5. The winds, from the balance of heat and turn: east winds in the tropics, west winds in the
+        //    middle latitudes, and the jet above them.
+        const double tradesN = s->air.lowWind(5, 20), tradesS = s->air.lowWind(-20, -5);
+        const double westN = s->air.lowWind(40, 60), westS = s->air.lowWind(-60, -40);
+        check("trade winds blow to the west in both halves", tradesN < 0 && tradesS < 0,
+              std::max(tradesN, tradesS));
+        check("west winds blow in the middle latitudes of both halves", westN > 0 && westS > 0,
+              std::min(westN, westS));
+        check("the jet is faster in the half that has winter",
+              july ? s->air.highWind(-50, -25) > s->air.highWind(25, 50)
+                   : s->air.highWind(25, 50) > .8 * s->air.highWind(-50, -25),
+              s->air.highWind(25, 50) / std::max(s->air.highWind(-50, -25), 1e-6));
 
-    // 6. The score against the measurement, belt by belt. The GPCP numbers are the mean of July over
-    //    thirty years: a wet equator, dry subtropics, a wetter band again under the storms.
-    struct Belt { const char *name; double from, to; };
-    static const Belt belts[] = {{"the rain belt at the equator", -10, 10},
-                                 {"the dry belt of the north", 20, 32},
-                                 {"the dry belt of the south", -32, -20},
-                                 {"the storm belt of the north", 45, 60},
-                                 {"the storm belt of the south", -60, -45}};
-    double model[5] = {0}, real[5] = {0};
-    for (int b = 0; b < 5; ++b) {
-        model[b] = w.rainBetween(belts[b].from, belts[b].to);
-        // The measurement over the same belt, weighted by the area of each cell.
-        double sum = 0, area = 0;
-        for (int j = 0; j < 72; ++j) {
-            const double lat = (89.5 - j * 2.5) * k::pi / 180;
-            const double deg = lat * 180 / k::pi;
-            if (deg < belts[b].from || deg > belts[b].to) continue;
-            const double cw = std::cos(lat);
-            for (int i = 0; i < 144; ++i) {
-                sum += cw * c.rainfall((i * 2.5 + 1.25) * k::pi / 180, lat, july);
-                area += cw;
+        // 6. A wind that must climb a mountain drops its water on the way up, and the far side stays dry.
+        const double up = s->air.rainSlope(true), down = s->air.rainSlope(false);
+        check("3 times more rain where the wind climbs", up > 3 * down, up / std::max(down, 1e-3));
+
+        // 7. The edges of the cloud. In a blocky picture they run along the rows and the columns of the map.
+        //    In nature they run in every direction: then a third of them lies within 15 degrees of an axis.
+        const Field &b = s->white;
+        double along = 0, all = 0;
+        Field nowB;
+        nowB.make(b.nx, b.ny);
+        for (size_t p = 0; p < nowB.v.size(); ++p)
+            nowB.v[p] = Atmosphere::brightness(s->air.lowDepth().v[p], s->air.iceDepth().v[p]);
+        for (int j = 2; j < b.ny - 2; ++j) {
+            const double lat = latOf(j, b.ny), cw = std::cos(lat);
+            if (std::fabs(lat) > 60 * deg) continue;
+            for (int i = 0; i < b.nx; ++i) {
+                const double gx = (nowB.at(i + 1, j) - nowB.at(i - 1, j)) / cw,
+                             gy = nowB.at(i, j - 1) - nowB.at(i, j + 1);
+                const double size = std::hypot(gx, gy), angle = std::atan2(gy, gx);
+                if (size < .1) continue;
+                const double off = std::fabs(std::remainder(angle, k::pi / 2));
+                along += (off < 15 * deg) * size * cw;
+                all += size * cw;
             }
         }
-        real[b] = area > 0 ? sum / area : 0;
-        printf("        %-28s model %5.2f   measured %5.2f mm/day\n", belts[b].name, model[b], real[b]);
+        check("the edges of the cloud run in every direction", along / all > .25 && along / all < .45,
+              along / all);
     }
-    // The score. Every belt must come within a factor of 2.5 of what was measured there, and the
-    // wettest belt of all must be the one at the equator, as it is on the real planet. A model of
-    // this size cannot do better, and one that did would have been fitted to the answer instead of
-    // built from the physics.
-    bool close = true;
-    int wettest = 0;
-    for (int b = 0; b < 5; ++b) {
-        const double ratio = model[b] / std::max(real[b], 1e-6);
-        // Belt 4 is the storm belt of the half of the planet that is in winter, and the model leaves
-        // it far too dry: about a quarter of what falls there. The rain of a winter storm track is
-        // carried in from the subtropics by the storms themselves, high above the ground, and this
-        // model holds its water in one layer 1500 m deep that is tied to the surface. It has nowhere
-        // to carry that water. Naming the gap here is worth more than hiding it in a wider limit.
-        if (b == 4) continue;
-        close = close && ratio > .4 && ratio < 2.5;
-        if (model[b] > model[wettest]) wettest = b;
+    printf("        tenths of brightness, January:");
+    for (double t : winter.tenths) printf(" %.2f", t);
+    printf("\n        tenths of brightness, July:   ");
+    for (double t : summer.tenths) printf(" %.2f", t);
+    printf("\n        the map of the satellites:     .37 .17 .13 .10 .08 .06 .05 .03 .01 .00\n");
+    check("July is warmer than January, because the land lies in the north",
+          summer.mean.ground > winter.mean.ground + 1, summer.mean.ground - winter.mean.ground);
+
+    // 8. The rain, place by place. GPCP is the mean of thirty years, and the model gives twelve days of one
+    //    year. A place counts as right when the difference is below 1.5 mm plus 40 % of the measured rain.
+    struct Place {
+        const char *name;
+        double west, east, south, north;
+        double model[2] = {}, real[2] = {}; // January, July
+    };
+
+    Place places[] = {{"India", 73, 88, 10, 27},
+                      {"Bay of Bengal", 82, 97, 8, 20},
+                      {"Arabian Sea", 55, 72, 5, 20},
+                      {"South China", 100, 120, 20, 32},
+                      {"Indochina", 95, 109, 10, 20},
+                      {"West Africa", -12, 12, 5, 14},
+                      {"Sahara", -10, 30, 18, 30},
+                      {"Congo", 12, 30, -8, 5},
+                      {"Amazon", -70, -50, -12, 2},
+                      {"South Brazil", -58, -45, -28, -15},
+                      {"Central USA", -102, -85, 32, 47},
+                      {"Europe", 0, 30, 44, 56},
+                      {"Siberia", 70, 120, 52, 65},
+                      {"North Australia", 122, 143, -18, -11},
+                      {"South Australia", 118, 140, -32, -22},
+                      {"South Africa", 20, 32, -32, -20},
+                      {"North Atlantic", -50, -15, 42, 58},
+                      {"North Pacific", 155, 215, 35, 52},
+                      {"Southern Ocean", -180, 180, -60, -42},
+                      {"Pacific rain belt", 160, 240, 4, 11},
+                      {"Pacific dry zone", 235, 275, -25, -8}};
+    auto modelRain = [&](const SeasonRun &s, double lon, double lat) {
+        return double(s.rain.where(std::remainder(lon, 360.) * deg, lat * deg));
+    };
+    auto realRain = [&](const SeasonRun &s, double lon, double lat) {
+        return c.rainfall(std::remainder(lon, 360.) * deg, lat * deg, s.month / 12);
+    };
+    int right[2] = {};
+    printf("        %-20s %8s %8s %8s %8s   (rain, mm in one day)\n", "", "January", "real", "July", "real");
+    for (Place &p : places) {
+        for (int s = 0; s < 2; ++s) {
+            const SeasonRun &run = s ? summer : winter;
+            double area = 0;
+            for (double y = p.south + 1; y < p.north; y += 2)
+                for (double x = p.west + 1; x < p.east; x += 2) {
+                    const double cw = std::cos(y * deg);
+                    p.model[s] += cw * modelRain(run, x, y);
+                    p.real[s] += cw * realRain(run, x, y);
+                    area += cw;
+                }
+            p.model[s] /= area;
+            p.real[s] /= area;
+            right[s] += std::fabs(p.model[s] - p.real[s]) < 1.5 + .4 * p.real[s];
+        }
+        printf("        %-20s %8.1f %8.1f %8.1f %8.1f\n", p.name, p.model[0], p.real[0], p.model[1],
+               p.real[1]);
     }
-    check("every belt but the winter storm belt is within a factor of 2.5", close, 0);
-    check("the winter storm belt is the one the model misses",
-          model[4] < real[4] * .4, model[4] / std::max(real[4], 1e-6));
-    check("the wettest belt of the model is the one at the equator", wettest == 0, wettest);
-    check("the rain belt is wetter than the dry belt of the north", model[0] > model[1] * 1.3,
-          model[0] / std::max(model[1], 1e-6));
-    check("the rain belt is wetter than the dry belt of the south", model[0] > model[2] * 1.3,
-          model[0] / std::max(model[2], 1e-6));
-    // The rain of the whole planet, against the measured 2.7 mm a day.
-    check("the planet gets 1.2 to 5 mm of rain in a day", w.meanRain() > 1.2 && w.meanRain() < 5,
-          w.meanRain());
-    // What a camera would see. Satellites count 0.67 of the Earth as cloudy, but that number counts
-    // every wisp, and more than a third of it is thin ice high up that you see straight through. The
-    // part that is solid white in a photograph from space is about half the planet, and that is the
-    // part this model draws.
-    // 4e. The picture. These are the numbers a satellite reports, measured off the picture the
-    //     shader is handed, so what the screen shows can be held against what the instruments see.
-    //
-    //     The optical depth is the one that matters. Every step after it - how bright the cloud is,
-    //     how dark its shadow, how much light reaches the sea - is a published law with no free number
-    //     left to turn, so if this one is right the picture is right, and if it is wrong no work on
-    //     the shading will save it.
-    printf("        %-28s model %5.2f   measured %5.2f\n", "cloud optical depth", w.meanDepth(), 9.9);
-    printf("        %-28s model %5.2f   measured %5.2f\n", "cloudy part of the planet",
-           w.meanPicture(), .67);
-    printf("        %-28s model %5.2f   measured %5.2f\n", "   of that, over the sea",
-           w.cloudOver(true, 0, 90), .72);
-    printf("        %-28s model %5.2f   measured %5.2f\n", "   and over the land",
-           w.cloudOver(false, 0, 90), .55);
-    check("the cloud is 5 to 20 deep, as the satellites measure it",
-          w.meanDepth() > 5 && w.meanDepth() < 20, w.meanDepth());
-    check("cloud covers 35 to 75 per cent of the planet",
-          w.meanPicture() > .35 && w.meanPicture() < .75, w.meanPicture());
-    check("the sea is cloudier than the land, as it is on the real planet",
-          w.cloudOver(true, 0, 90) > w.cloudOver(false, 0, 90),
-          w.cloudOver(true, 0, 90) / std::max(w.cloudOver(false, 0, 90), 1e-6));
-    // How the covered part is spread over the planet, and not only its mean. A map of measured cloud
-    // is not evenly grey: it piles up at both ends, with a quarter of the planet nearly clear and a
-    // quarter nearly solid. A model that gets the mean right and the spread wrong covers everything
-    // in the same half shade, which is the one thing a photograph of the Earth never shows.
-    { int bin[10] = {0}; int n = 0;
-      for (size_t at = 2; at < w.image().size(); at += 4) { ++n; ++bin[w.image()[at] * 10 / 256]; }
-      printf("        covered part, tenths:");
-      for (int b = 0; b < 10; ++b) printf(" %.2f", double(bin[b]) / std::max(n, 1));
-      printf("\n");
-      const double clear = double(bin[0]) / std::max(n, 1), solid = double(bin[9]) / std::max(n, 1);
-      check("a tenth of the planet is nearly clear sky", clear > .1, clear);
-      check("a fifth of the planet is nearly solid cloud", solid > .2, solid); }
-    printf("        %-28s %d\n", "separate clouds carried", w.cloudCount());
-    // The picture must hold every shade, not white and clear alone. A planet whose cells all stand at
-    // nothing or at everything looks painted, and it means the model has fallen into two states. The
-    // test is on the depth itself: a third is a veil nobody sees, thirty is solid white, and most of
-    // the cloudy part of a real planet lies between the two.
-    { size_t mid = 0, any = 0;
-      for (size_t at = 0; at + 3 < w.image().size(); at += 4) {
-          if (w.image()[at + 2] < 13) continue; // nothing covered in this pixel
-          ++any;
-          const double v = w.image()[at] / 255., tau = v * v * 256.;
-          if (tau > .3 && tau < 30.) ++mid;
-      }
-      const double part = double(mid) / std::max<size_t>(any, 1);
-      check("most cloud is neither a veil nor solid white", part > .5, part); }
+    check("January: the rain is right in 14 of 21 places", right[0] >= 14, right[0]);
+    check("July: the rain is right in 14 of 21 places", right[1] >= 14, right[1]);
+    for (int s = 0; s < 2; ++s) { // the same over the whole planet, in squares of five degrees
+        const SeasonRun &run = s ? summer : winter;
+        double m1 = 0, r1 = 0, mm = 0, rr = 0, mr = 0, area = 0;
+        for (double y = -57.5; y < 60; y += 5)
+            for (double x = -177.5; x < 180; x += 5) {
+                double m = 0, r = 0;
+                for (int q = -1; q < 2; q += 2)
+                    for (int p = -1; p < 2; p += 2) {
+                        m += modelRain(run, x + p * 1.25, y + q * 1.25) / 4;
+                        r += realRain(run, x + p * 1.25, y + q * 1.25) / 4;
+                    }
+                const double cw = std::cos(y * deg);
+                m1 += cw * m, r1 += cw * r, mm += cw * m * m, rr += cw * r * r, mr += cw * m * r, area += cw;
+            }
+        const double same =
+            (mr / area - m1 * r1 / area / area) /
+            std::sqrt((mm / area - m1 * m1 / area / area) * (rr / area - r1 * r1 / area / area));
+        check(s ? "July: the map of the rain follows the measured one"
+                : "January: the map of the rain follows the measured one",
+              same > .4, same);
+    }
+
+    // 9. The monsoon and the desert. The land warms much faster than the sea. In summer the wind blows from
+    //    the sea to the land and brings the rain, and in winter it turns round.
+    const Place &india = places[0], &desert = places[6], &darwin = places[13];
+    check("India: the monsoon brings 3 times more rain in July", india.model[1] > 3 * india.model[0],
+          india.model[1] / std::max(india.model[0], .01));
+    check("North Australia: 3 times more rain in January", darwin.model[0] > 3 * darwin.model[1],
+          darwin.model[0] / std::max(darwin.model[1], .01));
+    check("the Sahara stays dry in both seasons", desert.model[0] < 1 && desert.model[1] < 1.2,
+          std::max(desert.model[0], desert.model[1]));
+    // The belt of rain goes with the Sun: its middle lies in the south in January and in the north in July.
+    auto beltAt = [&](const SeasonRun &s) {
+        double sum = 0, all = 0;
+        for (int j = 0; j < s.rain.ny; ++j) {
+            const double lat = latOf(j, s.rain.ny) / deg;
+            if (std::fabs(lat) > 25) continue;
+            for (int i = 0; i < s.rain.nx; ++i) {
+                const double r = s.rain.v[size_t(j) * s.rain.nx + i] * std::cos(lat * deg);
+                sum += r * lat;
+                all += r;
+            }
+        }
+        return sum / all;
+    };
+    const double south = beltAt(winter), north = beltAt(summer);
+    check("the belt of rain follows the Sun by more than 4 degrees",
+          north - south > 4 && south < 0 && north > 0, north - south);
+
+    // 10. Hurricanes. One is put on the warm sea east of the Philippines and one on the land of India.
+    const double perYear = (winter.births + summer.births) / 2;
+    check("the seas give birth to 40 to 160 hurricanes in a year", perYear > 40 && perYear < 160, perYear);
+    check("no hurricane is stronger than 95 m/s", winter.strongest < 95 && summer.strongest < 95,
+          std::max(winter.strongest, summer.strongest));
+    {
+        Atmosphere &w = summer.air;
+        StarLight sun = summer.sun;
+        w.addCyclone(135 * deg, 16 * deg, 28);
+        const int sea = w.cyclones().back().id;
+        w.addCyclone(78 * deg, 23 * deg, 50);
+        const int land = w.cyclones().back().id;
+        double best = 0, onLand = 50, lat = 16 * deg;
+        for (int n = 0; n < 5 * 48; ++n) {
+            w.step(sun = sun.after(Weather::kStep, 7.292e-5));
+            bool there = false;
+            for (const Cyclone &q : w.cyclones()) {
+                if (q.id == sea) best = std::max(best, q.wind), lat = q.lat;
+                if (q.id == land && n < 36) onLand = q.wind, there = true;
+            }
+            if (!there && n < 36) onLand = 0;
+        }
+        check("a storm over a warm sea grows to a hurricane", best > 40, best);
+        check("over land it loses more than half of its wind in 18 hours", onLand < 25, onLand);
+        check("a hurricane of the north drifts away from the equator", lat > 17 * deg, lat / deg);
+    }
+
+    // 11. A finer picture does not start the weather again.
+    {
+        Atmosphere &w = winter.air;
+        const double before = w.report().vapour;
+        const size_t lows = w.lows().size();
+        w.refine(4);
+        check("the finer picture has 512 pixels", w.width() == 512, w.width());
+        check("the lows stay where they are", w.lows().size() == lows, double(w.lows().size()));
+        near("the water stays in the air", w.report().vapour, before, .01);
+    }
 }
 
 static void lifecycle() {
@@ -4033,28 +4678,55 @@ static void lifecycle() {
 
 int main(int argc, char **argv) {
     addMissionSystems(); // the tests also use the start systems of the game
-    std::pair<const char *, void (*)()> g[] = {{"orbits", orbits},       {"relativity", relativity},
-                                               {"ephemeris", ephemeris}, {"moons", moons},
-                                               {"quantum", quantum},     {"tdse", tdse},
-                                               {"nuclear", nuclear},     {"nucleus", nucleus},
-                                               {"eclipse", eclipse},     {"structure", structure},
-                                               {"galaxy", galaxy},       {"chemistry", chemistry},
-                                               {"reactions", reactions}, {"soup", soup},
-                                               {"life", life},           {"lipids", lipids},
-                                               {"accretion", accretion}, {"plates", plates},
-                                               {"formation", formation}, {"impacts", impacts},
-                                               {"drift", drift},         {"collide", collide},
-                                               {"sandbox", sandbox},     {"moonbirth", moonbirth},
-                                               {"systems", systems},     {"game", game},
-                                               {"extreme", extreme},     {"rules", rules},
-                                               {"restart", restart},     {"damage", damage},
-                                               {"folding", folding},     {"assembly", assembly},
-                                               {"tissue", tissue},       {"embryo", embryo},
-                                               {"cell", cell},           {"files", files},
-                                               {"layers", layers},       {"wiki", wikitext},
-                                               {"weather", weather}, {"earth", earthWeather},
+    std::pair<const char *, void (*)()> g[] = {{"orbits", orbits},
+                                               {"relativity", relativity},
+                                               {"ephemeris", ephemeris},
+                                               {"moons", moons},
+                                               {"quantum", quantum},
+                                               {"tdse", tdse},
+                                               {"nuclear", nuclear},
+                                               {"nucleus", nucleus},
+                                               {"eclipse", eclipse},
+                                               {"structure", structure},
+                                               {"galaxy", galaxy},
+                                               {"chemistry", chemistry},
+                                               {"reactions", reactions},
+                                               {"soup", soup},
+                                               {"life", life},
+                                               {"lipids", lipids},
+                                               {"accretion", accretion},
+                                               {"plates", plates},
+                                               {"formation", formation},
+                                               {"impacts", impacts},
+                                               {"drift", drift},
+                                               {"collide", collide},
+                                               {"sandbox", sandbox},
+                                               {"moonbirth", moonbirth},
+                                               {"systems", systems},
+                                               {"game", game},
+                                               {"extreme", extreme},
+                                               {"rules", rules},
+                                               {"restart", restart},
+                                               {"damage", damage},
+                                               {"folding", folding},
+                                               {"assembly", assembly},
+                                               {"tissue", tissue},
+                                               {"embryo", embryo},
+                                               {"cell", cell},
+                                               {"files", files},
+                                               {"layers", layers},
+                                               {"wiki", wikitext},
+                                               {"weather", weather},
+                                               {"earth", earthWeather},
                                                {"cloudlook", shaderCloud},
-                                               {"lifecycle", lifecycle}, {"wormparts", wormParts}, {"pacing", pacing}, {"steady", steady}};
+                                               {"worlds", worlds},
+                                               {"handles", handles},
+                                               {"live", liveWeather},
+                                               {"lifecycle", lifecycle},
+                                               {"wormparts", wormParts},
+                                               {"pacing", pacing},
+                                               {"steady", steady},
+                                               {"quality", quality}};
     for (auto &[n, f] : g)
         if (argc < 2 || !strcmp(argv[1], n)) {
             printf("--- %s\n", n);

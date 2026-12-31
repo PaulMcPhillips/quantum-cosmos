@@ -39,7 +39,9 @@ public:
 
     int w = 0, h = 0;              // size of the picture in pixels
     float scale = 1;               // size of the menus
-    double dt = 1 / 60., fps = 60; // seconds since the last frame
+    // Seconds since the last frame. `dt` is .1 at most, thus a pause does not make a simulation jump. `took`
+    // is the true time. `fps` is the frame rate, smoothed.
+    double dt = 1 / 60., took = 1 / 60., fps = 60;
     GLuint target = 0;             // the frame buffer for the finished picture
     int errors = 0;                // errors that OpenGL reported
     bool hidden = false;

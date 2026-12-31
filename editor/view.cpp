@@ -28,7 +28,9 @@ void Editor::viewport() {
         ImGui::End();
         return;
     }
-    const float dpi = win.hidden ? 1.f : 1.f;
+    // The pixels of the picture for each pixel of the panel. A low level of the quality draws fewer pixels,
+    // and Dear ImGui then makes the picture as large as the panel.
+    const float dpi = engine.r.renderScale = float(engine.quality.sharpness());
     resizeTarget(viewTex, viewFbo, viewW, viewH, int(size.x * dpi), int(size.y * dpi));
     // ---- draw the space into the texture
     Renderer &r = engine.r;
@@ -125,7 +127,7 @@ void Editor::drawHandles(const View &v) {
     // Which handle is under the mouse? The nearest line to the mouse ray wins.
     int over = -1;
     if (viewHovered && dragAxis < 0) {
-        float best = 14;
+        float best = 14 * r.renderScale; // pixels of the picture
         for (int i = 0; i < 4; ++i) {
             const dvec3 end = i < 3 ? spot.place + axes[i] * size
                                     : spot.place + glm::normalize(spot.speed + dvec3(1e-12)) * size * 1.5;
@@ -157,7 +159,8 @@ void Editor::drawHandles(const View &v) {
             if (v.project(spot.place, a) && v.project(spot.place + axes[i] * size, b)) {
                 const vec2 d = b - a;
                 const float len2 = std::max(1e-6f, glm::dot(d, d));
-                const double move = glm::dot(vec2(io.MouseDelta.x, io.MouseDelta.y), d) / len2 * size;
+                const double move =
+                    glm::dot(vec2(io.MouseDelta.x, io.MouseDelta.y) * r.renderScale, d) / len2 * size;
                 if (dragAxis < 3) {
                     o->point("place", dvec3(0)) += axes[i] * move;
                     record("place", o->point("place", dvec3(0)), object);

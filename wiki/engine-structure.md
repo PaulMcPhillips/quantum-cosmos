@@ -17,7 +17,7 @@ The code is in three layers. Each layer may use the layer under it and never the
 
 `qc_physics` knows nothing about a window, a shader or a mouse. This has three results:
 
-1. The tests run the physics with **no graphics card** and no window. 38 groups of tests in a few seconds.
+1. The tests run the physics with **no graphics card** and no window. 48 groups of tests need about a minute.
    See [[engine-tests]].
 2. The same physics runs in the game and in the editor, with no copy.
 3. A bug in the picture can never be a bug in the physics, and the other way round.

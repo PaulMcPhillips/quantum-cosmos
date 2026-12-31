@@ -6,6 +6,7 @@
 #pragma once
 #include <algorithm>
 #include "../core/constants.h"
+#include "../core/quality.h"
 #include "../physics/atom.h"
 #include "../render/render.h"
 
@@ -37,56 +38,6 @@ struct Label {
     float dy; // more distance downward, in pixels of the screen
 };
 
-// ---- How much work the picture is worth -----------------------------------------------------------
-//
-// The simulations of this program have no upper limit: a finer grid of air, more cells of life, more
-// rocks in a cloud of dust all give a truer answer and all cost time. A fast machine should spend
-// that time; a slow one must not, or the picture stops moving and the controls stop answering.
-//
-// So the program keeps a number, `level`, from 0 (least work) to 4 (most), and watches the frame
-// rate. Below `floorFps` it takes a level away, above `easeFps` it puts one back, and it waits
-// `kSettle` seconds between changes so that the two cannot fight each other. Everything that costs
-// real time asks `level` what size to be. A person who would rather choose can turn `automatic` off
-// and set the level by hand, or set it above what the machine can hold to see how far it bends.
-struct Quality {
-    bool automatic = true;  // lower the level when the frames come too slowly
-    int level = 3;          // 0 least work, 4 most. 3 is what a machine of 2026 holds
-    // The highest level that the automatic part may choose. Not 4: that level stops the picture for about
-    // 12 seconds while it starts, and then it is too slow for many machines. The automatic part would go up
-    // and down for ever. The user can still choose 4 by hand, or move this limit in the panel.
-    int most = 3;
-    double floorFps = 20;   // below this the level falls
-    double easeFps = 48;    // above this it may rise again
-    double seen = 60;       // the frame rate as the test sees it, smoothed
-    double changed = 0;     // when the level last moved, in real seconds
-    int lowered = 0;        // how many times it has fallen since the program started
-
-    static constexpr double kSettle = 2.5; // seconds to wait between changes
-
-    // Scales a count or a size by the level. `at3` is the value at level 3, the usual one.
-    // Each step down takes away about a third, thus level 0 costs about an eighth of level 3.
-    double part() const {
-        static const double k[5] = {.22, .38, .64, 1., 1.6};
-        return k[std::clamp(level, 0, 4)];
-    }
-    int count(int at3) const { return std::max(1, int(at3 * part() + .5)); }
-
-    // Reads the frame rate and moves the level. Call it once in each frame.
-    void watch(double fps, double wall) {
-        // A mean over about a second. One slow frame, from a file that loads, must not lower it.
-        seen += (std::clamp(fps, 1., 1000.) - seen) * .08;
-        if (!automatic || wall - changed < kSettle) return;
-        if (seen < floorFps && level > 0) {
-            --level;
-            ++lowered;
-            changed = wall;
-        } else if (seen > easeFps && level < std::clamp(most, 0, 4)) {
-            ++level;
-            changed = wall;
-        }
-    }
-};
-
 struct Engine {
     Renderer &r;
     AtomData &atoms;
@@ -97,6 +48,13 @@ struct Engine {
     std::vector<Label> labels; // the names of this picture
 
     Engine(Renderer &r_, AtomData &a) : r(r_), atoms(a) {}
+
+    // The radius of an object in pixels of the window. View::pixels() counts the pixels of the picture, and
+    // a low level of the quality has fewer of them. Use this one for all that a person sees: the size from
+    // which something appears, or the place of a name. Then the level changes only the sharpness.
+    float onScreen(const View &v, double radius, double distance) const {
+        return v.pixels(radius, distance) / r.renderScale;
+    }
 
     // Puts a name next to a 3D position.
     void label(const View &v, dvec3 p, const std::string &t, Ink colour, float dy = 0) {

@@ -269,15 +269,32 @@ void PlanetPainter::draw(Renderer &r, const PlanetLook &p) {
     s.set("uOuter", outer);
     // The cloud of the weather model. Kind 2 is a planet with bands: there the model gives only the
     // difference to the mean of each circle of latitude, and the shader reads it in another way.
-    s.set("uSim", p.cloudSim && p.cloudMix > 0 ? (p.simBands ? 2 : 1) : 0);
+    const bool sim = p.cloudSim && p.cloudMix > 0;
+    s.set("uSim", sim ? (p.simBands ? 2 : 1) : 0);
     s.set("uSimMix", p.cloudMix);
-    s.set("uCloudAge", p.cloudAge);
-    s.set("uPerMetre", p.cloudPerMetre);
-    const GLuint tex[8] = {p.day,          p.night,
-                           p.cloudMap,     p.ringMap,
-                           p.heightMap,    moving ? p.plateId : 0,
-                           moving ? p.plateData : 0, p.cloudSim};
-    glBindTextures(0, 8, tex);
+    s.set("uStorms", sim ? p.cyclones : 0);
+    if (sim) {
+        s.set("uSimTime", p.cloudTime);
+        s.set("uFlow", p.cloudFlow);
+        s.set("uFlowShift", p.cloudShift2);
+        s.set("uPerMetre", p.cloudPerMetre);
+        s.set("uWork", p.cloudWork);
+        if (p.cyclones) {
+            s.set("uStorm", p.cyclone, p.cyclones);
+            s.set("uStormNow", p.cycloneNow, p.cyclones);
+        }
+    }
+    const GLuint tex[10] = {p.day,
+                            p.night,
+                            p.cloudMap,
+                            p.ringMap,
+                            p.heightMap,
+                            moving ? p.plateId : 0,
+                            moving ? p.plateData : 0,
+                            p.cloudSim,
+                            p.cloudWind,
+                            p.cloudGrain};
+    glBindTextures(0, 10, tex);
     if (!vao) glCreateVertexArrays(1, &vao);
     r.blend(1);
     glBindVertexArray(vao);

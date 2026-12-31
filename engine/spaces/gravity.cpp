@@ -126,7 +126,7 @@ void GravitySpace::draw(const View &v) {
 void GravitySpace::click(const View &v, vec2 m) { selected = pick(v, m); }
 
 uint32_t GravitySpace::pick(const View &v, vec2 m) const {
-    const int i = view.pick(v, m, 26);
+    const int i = view.pick(v, m, 26 * engine.r.renderScale); // 26 pixels of the window
     return i >= 0 && i < int(view.bodies.size()) ? view.bodies[i].t->id : 0;
 }
 

@@ -1,0 +1,50 @@
+# The weather of planets that the player makes. The distance from the star decides the climate.
+
+# At 1 au: a world with seas, rain and storms.
+click Forge
+ready
+click Earth
+type Name = Home
+set Distance from the Sun (au) 1
+click Put it in orbit
+ready
+wait 200
+wheel 4
+wait 60
+settle
+wait 60
+print
+expect Planet: Home
+above Ground: 265
+below Ground: 300
+above White cloud: 4
+below White cloud: 30
+above Rain: 0.5
+above Storms: 1
+shot weather_home.png
+
+# The switch for the cloud also works for a planet of the player. Without cloud, no model runs.
+click Clouds and haze
+wait 30
+shot weather_home_clear.png
+click Clouds and haze
+
+# At 1.6 au the same planet freezes. Cold air holds almost no water, thus the sky becomes clear.
+click Forge
+ready
+click Earth
+type Name = Frost
+set Distance from the Sun (au) 1.6
+click Put it in orbit
+ready
+wait 200
+wheel 4
+wait 60
+settle
+wait 60
+print
+expect Planet: Frost
+below Ground: 245
+below White cloud: 4
+below Rain: 0.4
+shot weather_frost.png

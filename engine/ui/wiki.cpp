@@ -171,13 +171,15 @@ void body(const Article &a, float wrap) {
     std::vector<std::string> hold; // the lines of a table or of a formula
     int mode = 0;                  // 0 normal, 1 inside a formula, 2 inside a table
     std::string text;              // the paragraph or the list item that is not drawn yet
-    int kind = 0;                  // 0 a paragraph, 1 a point of a list, 2 a numbered point
+    int kind = 0;                  // 0 a paragraph, 1 a point of a list, 2 a numbered point, 3 a box
     std::string number;            // "1." for a numbered point
     // Draws the text that was collected, with its bullet or its number.
     auto para = [&] {
         if (text.empty()) return;
         if (kind == 0)
             rich(text, wrap);
+        else if (kind == 3)
+            callout(text, wrap);
         else if (kind == 1) {
             const ImVec2 at = ImGui::GetCursorScreenPos();
             ImGui::GetWindowDrawList()->AddCircleFilled(
@@ -250,9 +252,16 @@ void body(const Article &a, float wrap) {
             ImGui::Dummy({0, 2 * u});
             continue;
         }
-        if (t.rfind("> ", 0) == 0) { // an important sentence, in a box
+        // An important sentence, in a box. It may go on in the next lines of the file, with or without the
+        // sign at their start.
+        if (t.rfind("> ", 0) == 0) {
+            if (kind == 3 && !text.empty()) {
+                text += " " + t.substr(2);
+                continue;
+            }
             para();
-            callout(t.substr(2), wrap);
+            kind = 3;
+            text = t.substr(2);
             continue;
         }
         if (t.rfind("- ", 0) == 0) { // a point of a list
@@ -268,7 +277,7 @@ void body(const Article &a, float wrap) {
             text = trim(t.substr(2));
             continue;
         }
-        if (kind != 0) para(); // a normal line after a point ends the list
+        if (kind == 1 || kind == 2) para(); // a normal line after a point ends the list
         text += text.empty() ? t : " " + t;
     }
     flush();

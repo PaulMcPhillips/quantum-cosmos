@@ -158,8 +158,8 @@ void MoleculeSpace::click(const View &v, vec2 m) {
         dvec3 w = inBox(sim.s.r[i]);
         if (!v.project(w, p)) continue;
         double d = glm::distance(v.eye, w);
-        // The click area is the screen size of a 0.6 angstrom radius, but at least 6 pixels.
-        if (glm::distance(p, m) < std::max(6.f, v.pixels(.6, d)) && d < best) {
+        // The click area is the screen size of a 0.6 angstrom radius, but at least 6 pixels of the window.
+        if (glm::distance(p, m) < std::max(6 * engine.r.renderScale, v.pixels(.6, d)) && d < best) {
             best = d;
             pick = int(i);
         }

@@ -147,6 +147,16 @@ void parallelFor(int n, const std::function<void(int, int)> &job, int minPart) {
 #endif
 }
 
+void workAlone() {
+#ifndef __EMSCRIPTEN__
+    insideJob = true; // each thread has its own copy of this mark
+#endif
+#ifdef _WIN32
+    // When every core is busy, Windows then runs the thread of the picture first.
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+#endif
+}
+
 // Turns two uniform numbers into one normal number. u is never 0, thus log(u) is safe.
 double Rng::normal() { // Box-Muller method
     double u = 1.0 - uniform(), v = uniform();

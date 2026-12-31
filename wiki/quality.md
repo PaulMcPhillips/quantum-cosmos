@@ -1,54 +1,51 @@
 title: Picture quality
 section: The game
 order: 9
-summary: How the program spends its time, how it lowers the quality by itself, and how to stop it.
+summary: How the program lowers its quality by itself on a slow computer, and how to choose the quality yourself.
 see: maths-weather, start, scene-universe
-tags: quality, performance, fps, settings, stress test
+tags: quality, performance, fps, settings, resolution, slow
 
-Every simulation in this program can be made finer, and every finer step costs time. A model of the
-air on 512 cells is more than four times the work of one on 256. A cloud of dust with a million rocks is a
-hundred times the work of one with ten thousand.
+The program keeps one number, the **level**, from Lowest to Highest. Two things ask for it:
 
-So the program keeps one number, the **level**, from Lowest to Highest, and everything that costs real
-time asks it how large to be.
+- **The picture.** Below High, the program draws it with fewer pixels, and the graphics card makes it larger
+  again. This helps in nearly every scene, because the graphics card spends its time on pixels. The menus
+  always stay sharp.
+- **The weather of the planets.** The lower levels have a less fine map of the cloud and fewer small shapes.
 
-## What it does by itself
-
-The program watches the frame rate, smoothed over about a second so that one slow frame does not count.
-
-- Below **20 frames a second** it takes a level away.
-- Above **48** it puts one back.
-- It waits two and a half seconds between changes, so the two cannot fight each other.
-
-Both numbers can be moved. You can also set the highest level that the automatic part is allowed to
-choose. At the start this limit is High. Highest needs about 12 seconds to start, and the picture stands
-still for that time, thus the program never goes there by itself.
-
-## Choosing it yourself
-
-Turn off **Choose for me** and set the level by hand. Nothing then lowers it. Highest costs about four
-times as much work as High.
-
-If you have a strong machine, set it to Highest and leave it there. The models have no built-in ceiling
-beyond that level: the weather resolves single storms, the dust clouds resolve single rocks. Stress
-testing the program this way is worth doing and the numbers it shows are real.
-
-## Where to find it
-
-- **Game**: the panel on the right, in the Universe scene, under Picture quality.
-- **Editor**: View, then Picture quality.
-
-## What the level changes
-
-| Level | Air of a planet | Picture of the air |
+| Level | Pixels along each side | Weather of a planet |
 |---|---|---|
-| Lowest | 64 x 32 cells | 64 x 32 pixels |
-| Low | 128 x 64 | 128 x 64 |
-| Medium | 128 x 64 | 256 x 128 |
-| High | 256 x 128 | 512 x 256 |
-| Highest | 512 x 256 | 2048 x 1024 |
+| Lowest | 50 % | 256 x 128 cells, soft small shapes |
+| Low | 70 % | also relief and shadow of the small shapes, and lightning |
+| Medium | 85 % | 512 x 256 cells |
+| High | 100 % | also shapes that are seven times smaller, when the camera is near |
+| Highest | 100 % | the same as High |
 
-Planets with bands, for example Jupiter, always have one pixel for each cell.
+On the computer of the author, the Earth on a very large picture (5120 x 2880) needs 22 ms at High, 17 ms at
+Medium, 12 ms at Low and 7 ms at Lowest.
 
-A change throws the models of the air away, so they build again at the new size. The picture stands still
-for that time: less than one second at Low, about three seconds at High, and about 12 at Highest.
+A change of the level does not stop the weather. The storms stay where they are.
+
+## What the program does by itself
+
+The program measures the mean frame rate of the last two and a half seconds.
+
+- Below **20 frames in a second** it goes one level down.
+- Above **48** it goes one level up, but not above High.
+- It stops on the way down when the frame rate is good again, or at the lowest level. Then it shows the old
+  level once more, for the same time, and compares the two. When the lower level is not clearly faster, the
+  pixels are not the reason, and the program keeps the sharp picture. Two colliding galaxies are such a case:
+  there the time goes into the forces between the stars. The next try comes after 30 seconds, then after 60,
+  and so on. A different scene gets a new try at once.
+
+You can change both numbers, and also the highest level that the program may choose.
+
+## How to choose it yourself
+
+1. Open **Picture quality**. In the game, it stands in the panel on the right of the scene Universe. In the
+   editor, open the menu View.
+2. Turn off **Choose for me**.
+3. Select a level. The program does not change it any more.
+
+The game has a second control for all scenes: **Resolution scale**, in the section Image. Above 1 it draws
+more pixels than the window has. Edges become smoother, and the picture costs more time. The program
+multiplies this number with the part from the table.

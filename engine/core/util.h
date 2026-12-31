@@ -18,6 +18,11 @@ using glm::vec4;
 // when all parts are complete. Small jobs run on the calling thread.
 void parallelFor(int n, const std::function<void(int begin, int end)> &job, int minPart = 64);
 
+// After this call, parallelFor does all its work on the thread that calls it, and the thread gives way to
+// others. A thread that runs beside the game uses it: thus it never takes the workers or the processor away
+// from the picture that the player waits for.
+void workAlone();
+
 // Counter-based random numbers. The result depends only on the inputs, thus the result
 // is the same for each run and does not change with the thread order.
 // How strongly a crowd of small bodies must melt together, from the radius of one body on the screen in

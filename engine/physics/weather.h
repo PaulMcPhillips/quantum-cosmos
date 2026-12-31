@@ -1,79 +1,24 @@
 // Weather on a planet and hot plasma on a star. Both run on a map of longitude and latitude and hold no
 // graphics code: each gives a small picture of bytes that the renderer sends to the GPU as a texture.
 //
-// The planet model is a moist shallow-water model on the sphere, driven by heat. The sun warms the
-// ground, the ground warms the air, warm air expands and its surface pressure falls, air flows into the
-// low and must rise, the rising air cools, its water becomes cloud and rain, and the latent heat of that
-// water warms the air again. The turn of the planet bends every one of these flows, but it starts none
-// of them: heat does. The equations are those of Matsuno (1966) and Gill (1980) for a heated shallow
-// layer, written for vorticity and divergence, with water vapour, cloud and rain on top.
+// This file holds what all of them share: the numbers that describe a planet and its star, the ground,
+// the measured climate of the Earth, and `Weather`, the one class that the renderer uses. Behind it
+// stand two models, because there are two kinds of air:
 //
-// The star model is a short form of Rayleigh-Benard convection: hot plasma rises, spreads out at the
-// surface, cools and sinks again in dark lanes.
+//   atmosphere.h  a world with a ground: the Earth, Mars, the worlds that the player makes
+//   bands.h       a world of bands: the giant planets
 //
-// Both models need the same two tools, thus they share them: a field on the sphere, and a solver for the
-// equation of Poisson on the sphere.
+// The model of the star is a short form of Rayleigh-Benard convection: hot plasma rises, spreads out at
+// the surface, cools and sinks again in dark lanes.
 #pragma once
 #include "solar.h" // BodyInfo: the measured values of a real body
-#include "../core/util.h"
-#include <cstdint>
+#include "sphere.h"
+#include <atomic>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace qc {
-
-// ---- The map -------------------------------------------------------------------------------------
-
-// One number for each cell of the map. Column 0 starts at longitude -180 degrees, row 0 is the row next
-// to the north pole. The helpers go around the planet in longitude and step over the pole in latitude,
-// thus the air can flow over the pole and nothing piles up there.
-struct Field {
-    int nx = 0, ny = 0, mask = 0; // mask = nx - 1, see index()
-    std::vector<float> v;
-
-    void make(int w, int h, float value = 0);
-
-    // Cell number for any pair of indices. A step over the pole also moves half way around the planet.
-    // nx is a power of two, thus one AND does the step around the planet, also for a negative number.
-    // A remainder would need a division, and this function runs millions of times in each second.
-    int index(int i, int j) const {
-        if (j < 0) {
-            j = -1 - j;
-            i += nx / 2;
-        } else if (j >= ny) {
-            j = 2 * ny - 1 - j;
-            i += nx / 2;
-        }
-        return j * nx + (i & mask);
-    }
-
-    float at(int i, int j) const { return v[index(i, j)]; }
-
-    float &ref(int i, int j) { return v[index(i, j)]; }
-
-    // The value between the cells. x and y count cells from the centre of cell (0, 0).
-    float sample(float x, float y) const;
-};
-
-// Solves laplace(out) - helm * out = rhs on a sphere of the given radius. With helm = 0 this is the
-// equation of Poisson; with helm > 0 it is the equation of Helmholtz, which the weather model needs for
-// its half-implicit step (see Weather::onestep).
-//
-// The solver is exact and needs no repeats. A Fourier transform in longitude splits the map into waves
-// that go around the planet. Each wave then gives one simple system of equations along the latitudes,
-// and the algorithm of Thomas solves it in one pass. nx must be a power of two.
-class SpherePoisson {
-public:
-    void prepare(int nx, int ny, double radius, double helm = 0);
-    void solve(const std::vector<float> &rhs, std::vector<float> &out) const;
-
-private:
-    int nx = 0, ny = 0;
-    double radius = 1, helm = 0;
-    std::vector<float> sub;              // the coefficient below the diagonal, one for each latitude
-    std::vector<float> sup, inv;         // the factors of Thomas, one for each wave and latitude
-    mutable std::vector<double> re, im;  // work space for the transform
-};
 
 // ---- The ground under the air --------------------------------------------------------------------
 
@@ -113,8 +58,9 @@ struct Surface {
 // The sea surface temperature is what the model uses: it is the lower edge of the whole atmosphere,
 // and it is the reason the rain belt of the Earth sits north of the equator, the reason the west of
 // South America is a desert, and the reason a hurricane can only grow where the water is above about
-// 26 degrees. The rainfall is the measurement that the model is tested against, nothing more: the
-// model must find the same belts of rain by itself.
+// 26 degrees. The rainfall has two uses. It says how wet the soil is (Atmosphere::readSoil), because a
+// desert gives no vapour to the air. And the tests compare the rain of the model with it. Thus the rain
+// over the sea and the place of the belts are honest tests, but the rain over land is only half of one.
 //
 // tools/fetch-climate.ps1 downloads both files again and builds data/earth_climate.bin.
 class EarthClimate {
@@ -139,32 +85,10 @@ private:
     int sstNx = 0, sstNy = 0, rainNx = 0, rainNy = 0;
 };
 
-// ---- One convective cloud --------------------------------------------------------------------------
-//
-// A cumulus cloud is not a patch of a smooth field. It is one column of air that rises, carries water
-// up, makes drops, rains, and dies. A field of them is a crowd of such columns, each born at its own
-// moment and each of its own size. That is why the sky looks the way it does: lumps of white that
-// drift, meet, join and fade, and not an even grey sheet.
-//
-// The model keeps each of them. Craig and Cohen (2006) measured what such a crowd does: the columns
-// stand at random places, their number in an area follows the law of Poisson, and the strength of one
-// column follows an exponential law, thus most are small and a few are very large. Plant and Craig
-// (2008) built a weather model on exactly that, and this is the same idea.
-struct Puff {
-    float lon = 0, lat = 0; // where its middle is now, radians
-    float r = 0;            // radius, metres. It grows while it is fed and shrinks while it rains
-    float rMax = 0;         // the largest radius it will reach
-    float water = 0;        // the water of the air it drinks, kg in each kg of air
-    float age = 0, life = 1; // seconds
-    float top = 0;          // how high its top stands, metres. Tall clouds make lightning
-    float rain = 0;         // what it is dropping now, mm a day
-    float spin = 0;         // 0 for a shower; above 0 for a cloud that turns inside a storm
-};
-
 // ---- Weather on a planet -------------------------------------------------------------------------
 
 // What the air of one planet is like. The model needs only these numbers, thus the same code serves the
-// Earth, Venus, a gas giant and a world that the player made.
+// Earth, Mars, a gas giant and a world that the player made.
 struct AirSetup {
     double radius = 6.371e6;  // m
     double spin = 7.292e-5;   // rotation of the planet, radians per second
@@ -176,6 +100,9 @@ struct AirSetup {
     double gasConstant = 287; // J/(kg K): 287 for air, 3745 for the hydrogen of a giant planet
     double jetSpeed = 0;      // m/s, 0 = calculate it from the temperature difference (see below)
     bool banded = false;      // a giant planet: no ground, deep clouds, many bands
+    double tilt = .4091;      // the real tilt of the axis against the orbit, radians
+    double flux = 0;          // the light for which meanT and poleDrop are true, W/m^2 on the whole globe,
+                              // mean over the orbit. 0 = the light that the planet gets now
     float seed = 0;
     // The ground. An empty pointer means a world that is the same everywhere, which is what a giant
     // planet is: it has no ground at all. The pointer is shared, because one map serves every frame.
@@ -185,175 +112,124 @@ struct AirSetup {
     std::shared_ptr<const EarthClimate> climate;
 };
 
-// The air of one planet. Call reset once, then step for each frame.
+// Where the star of a planet stands, and how strong it is. Everything that makes a climate and a season
+// comes in through these numbers: the distance gives the strength of the light, the tilt of the axis and
+// the place on the orbit say where on the planet that light falls.
+struct StarLight {
+    double lon = 0, lat = 0;      // the point of the ground below the star, radians
+    double season = 0;            // the angle along the orbit from the spring equinox of the north, radians
+    double tilt = .4091;          // tilt of the axis against the orbit, radians
+    double flux = 340.25;         // light on the whole globe, mean over the orbit, W/m^2 (a quarter of the
+                                  // light on a flat plate, because a globe has four times that surface)
+    double light = 1;             // the light now, over the mean of the orbit: (a / r)^2
+    double yearSeconds = 3.156e7; // length of the year of the planet
+    double yearPart = 0;          // the date on the Earth, 0 = 1 January, 1 = 31 December. It chooses the
+                                  // month of the measured sea
+    double day = 0;               // the number of the day (Julian date). It is a part of the start of the
+                                  // random numbers: each day has its own storms, and the same day always
+                                  // has the same ones
+    double swing = 1;             // how much of the change from day to night the ground feels, 0 to 1. The
+                                  // weather on the screen can run much faster than the date. The star then
+                                  // stands still for days of weather, and only the mean of the day counts
+
+    // The star over the planet `seconds` later (or earlier): the planet turns with `spin` and moves on
+    // along its orbit. The models use it to run the days before the first picture.
+    StarLight after(double seconds, double spin) const;
+};
+
+// Works out the light of a star from the motion of the planet. Nothing here is a table: the tilt comes from
+// the axis and the plane of the orbit, the season from the direction of the star, the length of the year
+// from the third law of Kepler.
+//   toStar    from the planet to its star, km
+//   velocity  of the planet against the star, km/s
+//   mu        gravity of the star and the planet together, km^3/s^2
+//   axes      from the axes of the body (z = north pole) to the axes of the scene
+//   sunlight  the light that reaches the planet now. 1 = what the Earth gets at a distance of 1 au
+//   jd        the Julian date
+StarLight starLight(dvec3 toStar, dvec3 velocity, double mu, const dmat3 &axes, double sunlight, double jd);
+
+// What the weather is like now, for the panel and for the tests.
+struct WeatherReport {
+    double cloudy = 0;  // part of the planet that a satellite would count as cloudy, 0 to 1
+    double white = 0;   // the mean brightness of the cloud in the picture: 0 = no cloud, 1 = all white
+    double vapour = 0;  // water vapour over each square metre, kg
+    double rain = 0;    // mean rain, mm in one day
+    double ground = 0;  // mean temperature of the ground and the sea, K
+    double wind = 0;    // the fastest wind of the jet stream, m/s
+    int lows = 0;       // storms of the middle latitudes
+    int hurricanes = 0; // storms of the warm seas with a wind of more than 33 m/s
+    double flashes = 0; // lightning, flashes in one minute
+};
+
+class Atmosphere;
+class BandedAir;
+
+// The air of one planet, whatever kind of planet it is. Call reset once, then step again and again. Both
+// calls take time, thus the game makes them on a thread of their own (see render/weathermap.h).
 class Weather {
 public:
-    // The size of the model at the five levels of the picture quality, from Lowest to Highest: the cells
-    // around the planet, and the pixels of the picture for each cell in each direction.
-    //
-    // The number of cells must be a power of two. The model solves the equation of Poisson with a fast
-    // Fourier transform, and that transform halves the row again and again until one cell is left. With
-    // 96 or 192 cells the halves do not fit, and the transform writes behind the end of its row.
-    static constexpr int kCells[5] = {64, 128, 128, 256, 512};
-    static constexpr int kFine[5] = {1, 1, 2, 2, 4};
+    static constexpr double kStep = 1800; // each step moves the air on by half an hour
 
-    // Builds the map. nx should be a power of two; any other number falls to the next smaller one. The
-    // model needs about 1 ms for each simulated hour at 256 x 128 cells, thus the caller runs it only for
-    // a planet that is large on the screen.
-    void reset(const AirSetup &s, int nx = 256, int ny = 128);
+    Weather();
+    ~Weather();
 
-    // Moves the air forward by `seconds` of planet time. The star stands above the point
-    // (sunLon, sunLat), in radians, in the axes of the planet. `year` is the time of year, 0 at the
-    // start of January and 1 at the end of December; it chooses the month of the measured sea. The
-    // call takes several short steps of its own and never more than `maxSteps`, thus a very fast
-    // clock does not stop the picture.
-    void step(double seconds, double sunLon, double sunLat, int maxSteps = 6, double year = 0);
+    // Builds the air and lets it run for some weeks, until the storms are there. `fine` says how many
+    // pixels of the picture fall on one cell of air in each direction: 4 = 512 x 256 pixels, 2 = 256 x
+    // 128. When another thread sets `stop`, the function returns early and the air is not ready.
+    void reset(const AirSetup &s, const StarLight &sun, int fine = 4,
+               const std::atomic<bool> *stop = nullptr);
 
-    // How fine the picture is, as a multiple of the grid of the physics. 1 is one pixel for each cell
-    // of the model; 4 gives sixteen times as many pixels and shows single showers. Call before reset.
-    void setDetail(int times) { detail = std::clamp(times, 1, 8); }
+    // Moves the air on by kStep seconds.
+    void step(const StarLight &sun);
 
-    bool ready() const { return air.nx > 0; }
+    // Changes how fine the picture is. The air runs on: no storm is lost.
+    void refine(int fine);
 
-    // The size of the picture. A planet with bands always has one pixel for each cell, see makeCoarse().
-    // The renderer copies width() x height() pixels to the graphics card, thus these numbers must be true:
-    // a size that is too large makes the card read memory that does not belong to the picture.
-    int width() const { return cloud.nx * (set.banded ? 1 : detail); }
+    bool ready() const { return done; }
 
-    int height() const { return cloud.ny * (set.banded ? 1 : detail); }
+    // True for a planet with bands: its picture holds only the vortices (see bands.h).
+    bool banded() const { return gas != nullptr; }
 
-    // One byte for each cell: the cloud that the camera sees, 0 = clear sky.
-    const std::vector<uint8_t> &image() const { return pixels; }
+    int width() const { return w; }
 
-    // Numbers for the tests and for the menu.
-    int jets() const { return cells * 2; } // bands of wind, both halves of the planet together
+    int height() const { return h; }
 
-    double meanCloud() const;   // part of the planet under the flat sheet of cloud, 0 to 1
-    double meanPicture() const; // part that the picture shows as cloud: sheet and single clouds
+    // Four bytes for each pixel. For a world with a ground: the square root of the optical depth of the
+    // low cloud, the same for the ice cloud, how broken the cloud is, and the thunder.
+    const std::vector<uint8_t> &picture() const { return pixels; }
 
-    // The mean optical depth of the water cloud over the part of the planet it covers. This is the
-    // number a satellite reports as the cloud optical thickness, and MODIS gives 9.9 for liquid
-    // cloud over the whole Earth. It is the one number that decides whether the picture comes out
-    // the right brightness: get it right and the shading cannot go far wrong, because every step
-    // after it is a published law with no free number left in it.
-    double meanDepth() const;
-    double meanWater() const;  // mean water vapour, kg/kg
-    double meanGround() const; // mean temperature of the ground and sea, K
-    double meanAir() const;    // mean temperature of the air next to it, K
-    double meanRain() const;  // mean rain, mm in one day
-    double windAt(double lat) const;    // the mean wind along a circle of latitude, m/s, east is positive
-    double hours() const { return clock / 3600; } // simulated time since reset
+    // The wind on the cells of air, four bytes for each: the low wind to the east and to the north, and
+    // the high wind to the east and to the north. 128 = no wind, one step = kWindUnit. Empty for bands.
+    const std::vector<uint8_t> &windPicture() const { return winds; }
 
-    // ---- Numbers that show what drives the weather. The tests use them.
-    //
-    // The mean cloud over open water and over land, between the two latitudes in degrees. A planet with
-    // a sea must give more cloud over the water than over the land beside it.
-    double cloudOver(bool overSea, double latFrom = 0, double latTo = 40) const;
+    int windWidth() const { return wide; }
 
-    // The mean cloud between two latitudes in degrees, ground or sea alike. The belt of rain near the
-    // equator must be cloudier than the belt of desert at 25 to 35 degrees.
-    double cloudBetween(double latFrom, double latTo) const;
+    int windHeight() const { return high; }
 
-    // The mean rain between two latitudes in degrees, mm a day. The tropics must get several times
-    // the rain of the subtropics: that is the belt of rain and the belts of desert.
-    double rainBetween(double latFrom, double latTo) const;
+    static constexpr double kWindUnit = .75; // m/s for one step of a byte, thus 95 m/s fits
 
-    // The mean cloud of the tenth of the planet whose air rises fastest, or of the tenth whose air
-    // sinks fastest. Warm air that rises makes cloud and sinking air takes it away, thus the first
-    // number must be clearly the larger one.
-    double cloudWhere(bool rising) const;
+    // The largest optical depth that the picture can hold. A byte holds the square root of the depth
+    // over this number, which spends most of its steps on thin cloud, where the eye can tell one from
+    // the next. The shader holds the same number; change the two together.
+    static constexpr double kDepthMax = 256;
 
-    // Mean rain in mm a day on the slopes that the wind climbs, and on the slopes that it runs down.
-    // Air that must climb cools and loses its water, thus the first number must be the larger one.
-    // This is the rain of a mountain range, and it is the reason why one side of a range is green and
-    // the other side is a desert.
-    double rainSlope(bool climbing) const;
+    double age() const { return clock; } // seconds of weather since reset
 
-    // The mean temperature of the ground over water and over land, K, and the difference between the
-    // warmest and the coldest point of each. Land has little heat to store, thus its day is hot and
-    // its night is cold, while a sea hardly changes at all.
-    double groundSwing(bool overSea) const;
+    WeatherReport report() const;
 
-    // ---- What the convection is doing.
+    const Atmosphere *ground() const { return land.get(); } // empty for a planet with bands
 
-    // Mean energy that a rising parcel of air can use, J/kg. Over a warm sea in the afternoon a real
-    // sounding gives 1000 to 2500; before a severe storm over land, 3000 to 5000; in stable air, 0.
-    double meanCape(double latFrom = -90, double latTo = 90) const;
-
-    // How many clouds the model is carrying now, and the radius of the largest, in metres.
-    int cloudCount() const { return int(puff.size()); }
-    double widestCloud() const;
-
-    // Flashes of lightning over the whole planet in one minute. A tall cloud makes very many more than
-    // a short one: the rate goes with the fifth power of the height of the top (Price and Rind, 1992).
-    double flashes() const;
-
-    // The strongest wind in a storm now, m/s, and how many storms have a closed eye.
-    double strongestStorm() const;
-    int storms() const;
-
-    // Simulated seconds since reset. The shader needs it to carry the fine detail of the cloud
-    // along with the wind: see the flow map in shaders/planet.frag.
-    double age() const { return clock; }
-
-    // The clouds themselves, for a caller that wants to draw them as objects.
-    const std::vector<Puff> &clouds() const { return puff; }
-
-    // The measured rain of the Earth at this place and time of year, mm a day, or -1 when the model
-    // has no measurements. The tests use it to score the model against the real planet.
-    double measuredRain(double lon, double lat) const;
-
-    // The mean speed upwards over the warmest tenth of the ground, less the same over the coldest
-    // tenth, in m/s. Warm air rises and cold air sinks, thus this number must be above zero. It is the
-    // plainest measure of what drives the model.
-    double warmRise() const;
+    const BandedAir *bands() const { return gas.get(); } // empty for a world with a ground
 
 private:
-    std::vector<float> cosLon, sinLon; // the cosine and the sine of the longitude of each column
-    void onestep(double dt, double sunLon, double sunLat);
-    void makeImage();
-    void makeCoarse();        // one pixel for each cell of the model
-    void paintFine(int nx, int ny); // the sheet and the crowd of clouds, finer than the model
-    double columnMass() const;      // mass of the air column that carries the water, kg/m2
+    void paint();
 
-    AirSetup set{};
-    int cells = 1;        // number of cells of wind in each half of the planet (Hadley, Ferrel, polar)
-    double jet = 10;      // speed of the wind in the bands, m/s
-    double clock = 0;     // simulated seconds since reset
-    SpherePoisson solver;    // for the stream function and the velocity potential
-    SpherePoisson helmer;    // for the half-implicit step of the divergence
-    double helmDt = 0;       // the time step for which `helmer` is ready
-    double wave = 50;        // speed of a gravity wave in the layer, m/s
-    double scaleH = 8000;    // height of the layer, m
-    Field vort, divg, psi, chi;  // spin, spreading, stream function, velocity potential
-    Field geo;                   // geopotential of the layer, m^2/s^2. Low = a low, high = a high
-    Field tAir, tGround;         // temperature of the air and of the ground, K
-    Field tMid;                  // temperature of the middle of the air, K: the second layer
-    Field cape;                  // energy that a rising parcel can use, J/kg
-    Field convRain;              // rain from the tall columns alone, mm a day
-    Field cover;                 // part of each cell that flat cloud hides, 0 to 1
-    Field seaT;                  // measured sea surface temperature, K, or 0 where there is no sea
-    Field air, cloud, rain;      // water vapour, cloud water, kg/kg, and rain, mm a day
-    Field u, w, rise;            // wind east and north, m/s, and the speed upwards, m/s
-    Field seaMap, highMap;       // the ground, on the grid of the model
-    Field tmp, tmp2, tmp3;       // work space
-    std::vector<float> rhs;
-    std::vector<float> moved[6]; // the six fields after the wind has carried them
-    double tSwingSea = 0, tSwingLand = 0; // the day and night swing of the ground, K
-    // The crowd of single clouds, and the numbers that come out of it.
-    std::vector<Puff> puff;
-    void convect(double dt);   // makes new clouds, moves them, rains them out and kills them
-    void readSea(double year); // fills seaT from the measurements, when the planet has any
-    double seaYear = -1;       // the time of year that seaT already holds
-    double flashRate = 0;      // lightning over the whole planet, flashes a minute
-    double year = 0;           // time of year, 0 to 1
-    int detail = 2;            // pixels of the picture for each cell of the model, in each direction
-    double zLow = 1500, zMid = 5500, zTop = 11000; // the three heights of the sounding, m
-    double lapseDry = .0098, lapseWet = .0055;     // how fast a dry and a wet parcel cool, K/m
-    uint64_t rng = 88172645463325252ull;           // for the random draw of the clouds
-    std::vector<uint8_t> pixels; // four bytes for each pixel: see paintFine()
-    std::vector<float> work;     // the same four numbers before they are packed into bytes
-    uint64_t tick = 0;
+    std::unique_ptr<Atmosphere> land;
+    std::unique_ptr<BandedAir> gas;
+    std::vector<uint8_t> pixels, winds;
+    int w = 0, h = 0, wide = 0, high = 0;
+    double clock = 0;
+    bool done = false;
 };
 
 // ---- Plasma on a star ------------------------------------------------------------------------------

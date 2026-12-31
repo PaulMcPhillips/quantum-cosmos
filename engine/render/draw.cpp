@@ -32,8 +32,8 @@ void drawStar(Engine &a, Shader &s, const View &v, dvec3 centre, double radius, 
     // The gas of a star turns over in about ten minutes. The model runs 150 times faster than the real
     // time, thus a person sees the cells grow and go while the clock of the game stands still or runs
     // over thousands of years: the boiling of a star belongs to the eye, not to the date.
-    const GLuint plas = plasma->map(T, 24.47, v.pixels(radius, glm::length(centre - v.eye)), step * 150,
-                                    strength);
+    const float wide = a.onScreen(v, radius, glm::length(centre - v.eye));
+    const GLuint plas = plasma->map(T, 24.47, wide, step * 150, strength);
     s.set("uPlasma", strength);
     glBindTextureUnit(1, plas);
 

@@ -271,7 +271,7 @@ void DiscSpace::watch(double dt) {
 }
 
 void DiscSpace::click(const View &v, vec2 m) {
-    double best = 18;
+    double best = 18 * engine.r.renderScale; // 18 pixels of the window, in pixels of the picture
     uint32_t found = 0;
     for (auto &[id, q] : shown) {
         vec2 s;

@@ -173,6 +173,8 @@ public:
     float contrast = 1, saturation = 1;
     bool fxaa = true;
     TextureCache textures;
+    // The pixels of the picture for each pixel of the window. The program sets it before each picture. A low
+    // level of the quality draws fewer pixels, see core/quality.h.
     float renderScale = 1;
     int w = 0, h = 0;
     GLuint sceneTex = 0, depthTex = 0;

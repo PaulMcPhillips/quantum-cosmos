@@ -1,7 +1,7 @@
 title: The tests
 section: Inside the engine
 order: 5
-summary: 38 groups compare the physics with published measurements, and 20 robots use the menus like a player.
+summary: 48 groups compare the physics with published measurements, and 23 robots use the menus like a player.
 see: engine-structure, maths-random, editor-charts
 tags: tests, ctest, robot, measurements, checks, quality
 
@@ -9,7 +9,7 @@ The program has two kinds of test, and both run from one command: `ctest --test-
 
 ## The physics tests
 
-`qc_tests` runs 38 groups with no window. Each check compares a result of the model with a **published
+`qc_tests` runs 48 groups with no window. Each check compares a result of the model with a **published
 measurement**, not with an earlier run of the program:
 
 | Group | What it compares |
@@ -20,6 +20,7 @@ measurement**, not with an earlier run of the program:
 | `nuclear` | Binding energies against AME2020 |
 | `chemistry` | Bond energies and angles |
 | `embryo` | The cells of the worm against the microscope data |
+| `earth` | The rain, the wind and the cloud of the Earth against measurements, in January and in July |
 
 A test that compares a program with itself only says that nothing changed. A test that compares it with a
 measurement says that it is right.
@@ -42,7 +43,7 @@ The robot knows where each button is, because Dear ImGui tells it. `dark` and `l
 the picture really became darker or brighter. Thus a robot test can find a broken shader, a menu that does
 not answer, and a picture that stays black.
 
-20 robot scripts cover every scene, the tour, the sandbox and the heliosphere.
+23 robot scripts cover every scene, the tour, the sandbox, the heliosphere and the weather.
 
 ## The wiki
 

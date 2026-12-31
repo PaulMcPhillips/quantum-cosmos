@@ -1,47 +1,53 @@
-// The bridge between the weather model (engine/physics/weather.h) and the GPU. It runs the model only
-// for a body that is large on the screen, and it keeps the result in a texture that the shaders read.
+// The bridge between the weather model (engine/physics/weather.h) and the GPU.
+//
+// The weather exists only in one range of zoom. Far away the planet shows its cloud map, which costs almost
+// nothing. When the planet becomes large on the screen, a thread starts to build its weather (see
+// physics/liveweather.h), and when the weather is ready, it fades in. When the planet becomes small again,
+// the weather fades out and the thread ends. The picture never waits for the weather.
 #pragma once
-#include "../physics/weather.h"
+#include "../physics/liveweather.h"
 #include "planet.h"
 
 namespace qc {
 
-// The air of a world that the player made, from the numbers that the planet shader already has.
-AirSetup airOf(const PlanetLook &p, double radiusKm, double spin);
+// The air of a world that the player made, from the numbers that the planet shader already has. `light` is
+// the light of its star, 1 = as the Earth gets from the Sun, and `gravity` is in m/s^2. `cloudy` stays 0 when
+// this world has no weather: it has no seas, no air, or a haze that hides everything.
+AirSetup airOf(const PlanetLook &p, double radiusKm, double gravity, double light, float &cloudy);
 
-// Runs the weather of the bodies that are near and keeps one texture for each of them. A scene holds
-// one of these. Bodies that leave the screen lose their place again after a short time.
+// The land of such a world, the same as the shader draws it.
+std::shared_ptr<const Surface> groundOf(const PlanetLook &p);
+
+// Runs the weather of the bodies that are near and keeps the textures for each of them. A scene holds one
+// of these.
 class WeatherMaps {
 public:
+    WeatherMaps();
     ~WeatherMaps();
 
-    // Runs the air of this body and fills p.cloudSim and p.cloudMix. `pixels` is the size of the body
-    // on the screen, `seconds` the simulated time since the last frame, `wall` the real time in
-    // seconds. (sunLon, sunLat) is the point above which the star stands, in the axes of the body.
+    // True when apply() has something to do for this body: it is near, or its weather still fades out. It
+    // saves the work of collecting the numbers for the many bodies that are far away.
+    bool wants(const std::string &name, float pixels);
+
+    // Runs the air of this body and fills in the cloud of `p`. `pixels` is the radius of the body on the
+    // screen, `seconds` the time of the simulation since the last frame, `wall` the real time in seconds,
+    // and `star` the star as this body sees it now.
     void apply(PlanetLook &p, const std::string &name, const AirSetup &air, float cloudy, float pixels,
-               double seconds, double wall, double sunLon, double sunLat, double year = 0);
+               double seconds, double wall, const StarLight &star);
 
-    // How fine the model and its picture are. `cells` is the width of the grid of the physics, which
-    // must be a power of two, and `times` the pixels of the picture for each cell in each direction.
-    // A stronger machine can take 512 and 4, which shows single storms; a weak one 128 and 1. The
-    // change takes effect for the next body, thus the caller clears the maps after it.
-    void setQuality(int cells, int times) {
-        grid = std::clamp(cells, 64, 1024);
-        detail = std::clamp(times, 1, 8);
-    }
-
-    int gridCells() const { return grid; }
-    int gridDetail() const { return detail; }
+    // How much work the weather is worth, 0 to 4 (see core/quality.h). It changes how fine the
+    // picture is and how much the shader does. The weather runs on: no storm is lost.
+    void setLevel(int level);
 
     // ---- What the user may change -----------------------------------------------------------
     //
-    // The model takes every one of its numbers from the real planet, thus a model that nobody
-    // touches gives the real weather of that planet. These are the handles on those numbers: each
-    // one scales or shifts what the planet brought, so the question "what if the Earth turned twice
-    // as fast?" can be asked and answered without changing the planet itself. Setting them all back
-    // to their start gives the real planet again.
+    // The model takes every one of its numbers from the real planet and from its star, thus a model that
+    // nobody touches gives the real weather of that planet. These are the handles on those numbers. With
+    // them the question "what if the Earth turned twice as fast?" gets an answer.
     struct Tweak {
-        double warmth = 0;    // kelvin added to the mean temperature of the ground
+        double light = 1;     // scales the light of the star: 1.1 = as if the planet stood 5 % nearer
+        double tilt = -1;     // tilt of the axis in degrees, below 0 = the real one
+        double warmth = 0;    // kelvin added to the mean temperature of the ground (more greenhouse gas)
         double poleDrop = 1;  // scales equator minus pole, which drives the jet and the storms
         double water = 1;     // scales the part of the ground that can give water to the air
         double thickness = 1; // scales how thick the air is
@@ -56,37 +62,42 @@ public:
 
     void resetTweak() { tweak = Tweak{}; }
 
-    // Forgets every body. A scene calls this when it changes the system or jumps in time.
+    // Forgets every body. A scene calls this when it changes the system.
     void clear();
 
-    int running() const { return int(slots.size()); } // how many models run now
+    // True while a weather that belongs to the screen is not on the screen yet. A window that nobody sees
+    // waits for it before it takes a picture.
+    bool building() const;
 
-    // What the first model's picture says: the part of the planet the eye sees as white, the part of
-    // the air that is water, and the rain in a day. These are the model's own numbers, measured the
-    // same way the tests measure them, so what the panel says can be held against the picture.
-    double seenCloud() const { return slots.empty() ? 0 : (*slots.begin())->model.meanPicture(); }
-    double seenWater() const { return slots.empty() ? 0 : (*slots.begin())->model.meanWater(); }
-    double seenRain() const { return slots.empty() ? 0 : (*slots.begin())->model.meanRain(); }
-    double seenGround() const { return slots.empty() ? 0 : (*slots.begin())->model.meanGround(); }
-
-private:
-    Tweak was;        // the handles as they stood when the models were built
-    double settle = 0; // real time at which to build again, 0 = nothing waiting
-    int grid = 256;   // cells across the model
-    int detail = 2;   // pixels of the picture for each cell, in each direction
-    struct Slot {
-        std::string name;
-        Weather model;
-        GLuint tex = 0;
-        double seen = 0;    // the last real time at which the body was near
-        double step = 0;    // the last real time at which the model ran
-        double wallWas = 0; // real time at the last call, to give the air a clock of its own
-        double pending = 0; // simulated seconds that the model has not used yet
-        float mix = 0;   // 0 = only the map of the body, 1 = only the model
+    // What the panel shows: the weather of the body that is largest on the screen.
+    struct Shown {
+        std::string name;          // empty = no weather runs
+        bool ready = false;        // false = the thread still builds the first days
+        bool banded = false;       // a giant planet: it has no ground and no rain
+        int width = 0, height = 0; // of the picture
+        double tilt = 0;           // the real tilt of the axis, degrees
+        WeatherReport report;
     };
 
-    Slot *find(const std::string &name, const AirSetup &air, double wall);
+    Shown shown() const;
+
+private:
+    struct Slot;
+
+    Slot *find(const std::string &name);
+    std::unique_ptr<LiveWeather> make(Slot &s, const AirSetup &air, const StarLight &star) const;
+    void retire(std::unique_ptr<LiveWeather> w); // ends a thread without waiting for it
+    void drop(size_t index);
+    void send(Slot &s, PlanetLook &p); // brings the two pictures to the GPU
+
     std::vector<std::unique_ptr<Slot>> slots;
+    std::vector<std::unique_ptr<LiveWeather>> ending; // threads that were told to end
+    Tweak was;                                        // the handles as they stood at the last frame
+    double settle = 0;                                // real time at which to build again, 0 = nothing waits
+    double clock =
+        0; // the real time of the last call. A body that nobody drew since then is not on the screen
+    int version = 1; // counts the changes of the handles
+    int level = 3;
 };
 
 // The surface of the star that the camera looks at. One is enough: the scenes show one star from near

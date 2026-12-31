@@ -43,11 +43,23 @@ struct PlanetLook {
     // The weather model (see render/weathermap.h). cloudMix goes from 0 (only the cloud map of the
     // body) to 1 (only the model), thus the cloud does not jump when the camera comes near. A planet
     // with bands keeps the bands of its map and the model adds only the vortices that move.
-    GLuint cloudSim = 0;
+    GLuint cloudSim = 0;   // two pictures of the weather, one before the present moment and one after it
+    GLuint cloudWind = 0;  // the wind at the same two moments
+    GLuint cloudGrain = 0; // a block of noise for the small shapes
     float cloudMix = 0;
-    float cloudAge = 0;      // simulated seconds the air has run, to carry the fine cloud on the wind
+    vec4 cloudTime{0};       // x = how far the moment is between the two pictures, 0 to 1. y = seconds since
+                             // the first one, z = seconds until the second one, w = layer of the first one
+    vec4 cloudFlow{0};       // the small shapes travel with the wind: two times in seconds, their weight,
+                             // and how often the noise fits on one radius of the planet
+    vec2 cloudShift2{0};     // moves the noise after each round, thus no shape comes back
     float cloudPerMetre = 0; // radians of arc for each metre along the ground, = 1 / radius
     bool simBands = false;
+    int cloudWork = 2; // 0 = least work, 2 = with the smallest shapes, relief and shadow
+    // Hurricanes: direction in the axes of the body and radius in radians. For each one: its strength
+    // (0 to 1), how fast it turns (radians per second, above zero = against the clock), how tightly its
+    // arms wind, and the radius of its eye in radians
+    vec4 cyclone[6], cycloneNow[6];
+    int cyclones = 0;
     float relief = 0; // planet radii for each metre of height
     bool earth = false;
 

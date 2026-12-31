@@ -27,6 +27,8 @@ behind them the stars of our neighbourhood and the whole Milky Way.
   [[maths-heliosphere]].
 - **Light and shadow**: a planet has a day side and a night side, and a moon can fall into the shadow of
   its planet.
+- **The weather**: zoom to the Earth until it fills about half of the height of the window, and the clouds start
+  to move. The same works for Mars and for the giant planets with their bands. See [[maths-weather]].
 - **Comets** grow a tail near the Sun, and the tail always points away from the Sun, not backwards.
 - Pull the time line far into the future and the orbits still hold together. The errors of the integrator
   stay small because it keeps the energy. See [[maths-integrators]].

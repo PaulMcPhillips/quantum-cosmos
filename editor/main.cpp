@@ -376,7 +376,7 @@ int main(int argc, char **argv) {
         const double dt = win.dt;
         engine.wall += dt;
         // Watches the frame rate and lowers the quality when the picture cannot keep up.
-        if (!win.hidden) engine.quality.watch(win.fps, engine.wall);
+        if (!win.hidden) engine.quality.watch(win.took, ed.world.active);
         win.beginMenus();
         // The test opens each kind of space, runs it and uses the panels.
         if (!tour.empty()) {
@@ -637,8 +637,11 @@ int main(int argc, char **argv) {
         ui::drawToasts(float(win.w), float(win.h), dt);
         win.endFrame();
         ++frame;
-        if (frames && frame >= frames) break;
-        if (!shot.empty() && frame >= 90) {
+        // With --shot the option --frames gives the frame for the picture, as in the game. The weather of a
+        // planet needs some seconds, thus the picture waits for it.
+        if (shot.empty()) {
+            if (frames && frame >= frames) break;
+        } else if (frame >= (frames ? frames : 90) && !(ed.space() && ed.space()->growing())) {
             win.save(shot);
             printf("Editor: %.1f ms per frame, shader errors %d, OpenGL errors %d\n", 1000 / win.fps,
                    Shader::errorCount(), win.errors);
