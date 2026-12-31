@@ -7,6 +7,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 
 namespace fs = std::filesystem;
 
@@ -24,6 +25,9 @@ void Editor::hierarchyPanel() {
     ImGui::Begin("World");
     ui::search("##find", search, "Search a space or an object");
     ImGui::Dummy({0, 4 * ui::unit()});
+    // What a click in a context menu asks for. Copy and Remove change the lists that the two loops below
+    // read, thus the work must wait until the loops have ended.
+    std::function<void()> later;
     for (auto &sp : world.spaces) {
         Space &s = *sp;
         if (s.plan.parent) continue; // the tree shows a space inside its parent
@@ -44,12 +48,12 @@ void Editor::hierarchyPanel() {
         if (ImGui::BeginPopupContextItem("menu")) {
             if (ImGui::MenuItem("Start again")) {
                 world.active = s.plan.id;
-                restart();
+                later = [this] { restart(); };
             }
             if (ImGui::MenuItem("Remove", nullptr, false, world.spaces.size() > 1)) {
                 world.active = s.plan.id;
                 object = 0;
-                deleteSelected();
+                later = [this] { deleteSelected(); };
             }
             ImGui::EndPopup();
         }
@@ -68,8 +72,8 @@ void Editor::hierarchyPanel() {
                     world.active = s.plan.id;
                     object = o.id;
                     if (ImGui::MenuItem("Show it in the view", "F")) focusOnSelection();
-                    if (ImGui::MenuItem("Copy", "Ctrl+D")) duplicateObject();
-                    if (ImGui::MenuItem("Remove", "Del")) deleteSelected();
+                    if (ImGui::MenuItem("Copy", "Ctrl+D")) later = [this] { duplicateObject(); };
+                    if (ImGui::MenuItem("Remove", "Del")) later = [this] { deleteSelected(); };
                     ImGui::EndPopup();
                 }
                 ImGui::PopID();
@@ -79,6 +83,7 @@ void Editor::hierarchyPanel() {
         }
         ImGui::PopID();
     }
+    if (later) later();
     ImGui::Dummy({0, 6 * ui::unit()});
     if (ImGui::Button(ICON_ADD "  Add a space", {-1, 0})) ImGui::OpenPopup("addspace");
     if (ImGui::BeginPopup("addspace")) {

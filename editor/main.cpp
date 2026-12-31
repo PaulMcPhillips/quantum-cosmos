@@ -510,15 +510,16 @@ int main(int argc, char **argv) {
                 if (ImGui::MenuItem("Back to the start", "Ctrl+R")) ed.restart();
                 ImGui::MenuItem("Start again at the end", nullptr, &ed.loop);
                 ImGui::Separator();
-                if (s) {
-                    double r = s->rate;
+                if (Space *q = ed.space()) { // "Back to the start" and the menus above can have changed it
+                    double r = q->rate;
                     ImGui::SetNextItemWidth(220 * ui::unit());
-                    if (ui::slider("Speed of the clock##rate", &r, s->rateMin(), s->rateMax(), "%.4g", true)) {
-                        s->rate = r;
-                        s->followZoom = false;
+                    if (ui::slider("Speed of the clock##rate", &r, q->rateMin(), q->rateMax(), "%.4g",
+                                   true)) {
+                        q->rate = r;
+                        q->followZoom = false;
                     }
-                    if (s->viewPeriod() > 0)
-                        ImGui::MenuItem("The zoom sets the speed", nullptr, &s->followZoom);
+                    if (q->viewPeriod() > 0)
+                        ImGui::MenuItem("The zoom sets the speed", nullptr, &q->followZoom);
                 }
                 ImGui::EndMenu();
             }
@@ -589,7 +590,10 @@ int main(int argc, char **argv) {
                          ImGuiWindowFlags_NoSavedSettings);
         ImGui::TextDisabled("%s", ed.status.c_str());
         char right[160];
-        snprintf(right, sizeof right, "%s   %d spaces   %.0f FPS", s ? s->name() : "-",
+        // Ask for the space again: a menu above (Undo, New world, Remove) can have replaced it in this frame,
+        // and then `s` points to memory that is free.
+        Space *now = ed.space();
+        snprintf(right, sizeof right, "%s   %d spaces   %.0f FPS", now ? now->name() : "-",
                  int(ed.world.spaces.size()), win.fps);
         ImGui::SameLine(ImGui::GetWindowWidth() - ImGui::CalcTextSize(right).x - 14 * ui::unit());
         ImGui::TextDisabled("%s", right);
