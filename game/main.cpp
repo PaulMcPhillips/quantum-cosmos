@@ -499,7 +499,8 @@ int main(int argc, char **argv) {
                 ImGui::TextDisabled("Speed");
                 ImGui::SameLine();
                 ImGui::SetNextItemWidth(190 * sx);
-                ImGui::BeginDisabled(s.followZoom);
+                // A scene without a viewPeriod() has no such switch, thus its slider must always work.
+                ImGui::BeginDisabled(canFollow && s.followZoom);
                 // "AlwaysClamp" keeps a value that the user types (Ctrl + click) inside of the limits
                 if (ImGui::SliderScalar("##rate", ImGuiDataType_Double, &lr, &l0, &l1, "",
                                         ImGuiSliderFlags_AlwaysClamp))

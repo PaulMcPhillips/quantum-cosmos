@@ -186,7 +186,10 @@ public:
                     if (ImGui::Selectable(e.n)) {
                         jd = julianDate(e.y, e.m, e.d);
                         playing = e.run;
-                        if (e.run) rate = .015;
+                        if (e.run) { // this event has its own slow clock, thus the zoom must not set the speed
+                            rate = .015;
+                            followZoom = false;
+                        }
                         focusByName(e.f);
                         cam.wantDist = e.dist;
                         dvec3 s = R[0] - position(focus);

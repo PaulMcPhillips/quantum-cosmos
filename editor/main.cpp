@@ -263,8 +263,15 @@ static void toolbar(Editor &ed, float height) {
         ImGui::SetNextItemWidth(160 * ui::unit());
         double r = s->rate, lo = s->rateMin(), hi = s->rateMax();
         if (ImGui::SliderScalar("##rate", ImGuiDataType_Double, &r, &lo, &hi, "",
-                                ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp))
+                                ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp)) {
             s->rate = r;
+            s->followZoom = false; // a command of the user: from now on the zoom does not set the speed
+        }
+        if (s->viewPeriod() > 0) { // only some spaces know the speed that fits to the zoom
+            ImGui::SameLine(0, 4 * ui::unit());
+            if (ui::iconButton(ICON_ZOOM, "The zoom sets the speed", s->followZoom))
+                s->followZoom = !s->followZoom;
+        }
         ImGui::SameLine(0, 8 * ui::unit());
         ImGui::TextDisabled("%s", s->rateText().c_str());
     }
@@ -434,9 +441,10 @@ int main(int argc, char **argv) {
                 s->update(1 / 60.);
                 s->playing = false;
                 ed.step = false;
-            } else
+            } else {
                 s->paceByZoom(); // the speed of the clock follows the zoom, when the user asked for it
                 s->update(ed.playing ? dt * ed.speed : 0);
+            }
             if (ed.loop && ed.playing && s->now() >= s->tMax() * .999) s->seek(s->tMin());
             ed.collect(dt);
         }
@@ -505,8 +513,12 @@ int main(int argc, char **argv) {
                 if (s) {
                     double r = s->rate;
                     ImGui::SetNextItemWidth(220 * ui::unit());
-                    if (ui::slider("Speed of the clock##rate", &r, s->rateMin(), s->rateMax(), "%.4g", true))
+                    if (ui::slider("Speed of the clock##rate", &r, s->rateMin(), s->rateMax(), "%.4g", true)) {
                         s->rate = r;
+                        s->followZoom = false;
+                    }
+                    if (s->viewPeriod() > 0)
+                        ImGui::MenuItem("The zoom sets the speed", nullptr, &s->followZoom);
                 }
                 ImGui::EndMenu();
             }

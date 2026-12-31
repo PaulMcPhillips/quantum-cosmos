@@ -2,6 +2,9 @@
 click Universe
 ready
 
+# The clock must stay slow. When the zoom sets the speed, Mars leaves its place before the click.
+click Zoom sets the speed
+
 # A click on a planet in the picture selects it. On 1 January 2025 Mars is at this place.
 click Inner planets
 wait 200

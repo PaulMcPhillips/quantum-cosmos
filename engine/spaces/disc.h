@@ -1,6 +1,5 @@
 // The growth of planets in a disc of rocks, ice and gas: millions of years in some seconds (PlanetaryDisc).
 #pragma once
-#include "../physics/pacing.h"
 #include "../core/recorder.h"
 #include "../physics/formation.h"
 #include "../render/draw.h"
@@ -120,13 +119,9 @@ public:
 
     double rateMax() const override { return 1e8; }
 
-    // One orbit at the radius that fills the picture. In a system with one star, a circle of a au around
-    // a star of M suns takes sqrt(a^3 / M) years. The planets that the player watches are building
-    // themselves from the rocks on exactly these orbits.
-    double viewPeriod() const override {
-        const double a = std::max(cam.dist, .02), m = std::max(sim.starMass, .01);
-        return std::sqrt(a * a * a / m) * k::year;
-    }
+    // This space has no viewPeriod(), thus the zoom does not set its speed. An orbit takes some years, but
+    // the planets need millions of years to grow, and the growth is what the player wants to see. The clock
+    // starts with 2 million years per minute and becomes faster with the age (see `follow`).
 
     std::string timeText(double t) const override { return ageText(t); }
 

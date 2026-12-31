@@ -1,0 +1,30 @@
+# The speed of the clock. In some scenes the zoom sets it, and in all others the player does.
+# A scene without the switch: the slider always works.
+click Worm
+ready
+unseen Zoom sets the speed
+set rate 0
+wait 3
+expect status: 1 min per second
+# A scene with the switch: the zoom sets the speed at the start, and then the slider has no effect
+click Universe
+ready
+expect status: minutes per second
+set rate -4
+wait 3
+expect status: minutes per second
+# Without the switch the slider works
+click Zoom sets the speed
+set rate -4
+wait 3
+expect status: 8.6 seconds per second
+# The key "." doubles the speed, and it is also a command of the player
+key Period
+key Period
+wait 3
+expect status: 34.6 seconds per second
+# Planet formation has a clock of its own, which becomes faster with the age
+click Planet formation
+ready
+unseen Zoom sets the speed
+expect status: 2.00 million years per minute
