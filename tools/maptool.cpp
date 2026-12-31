@@ -253,7 +253,9 @@ static int height(const std::string &out, int w, int h, const std::string &forma
             for (int x = 0; x < t.w; ++x) o[x] = known(le(p + size_t(x) * 2));
         });
     } else if (format == "nc") {
-        // ETOPO1 from the ERDDAP server: 5401 x 2701 numbers at the end of the file, the south comes first.
+        // ETOPO1 from the ERDDAP server: 5401 x 2701 numbers at the end of the file, the south comes first. The numbers
+        // belong to the corners of the cells, thus the picture lies half a pixel too far to the north and to the east.
+        // The game knows this (heightShift in engine/render/planet.cpp). Change both places or none.
         auto d = readFile(in);
         const int sw = 5401, sh = 2701;
         size_t bytes = (size_t(sw) * sh * 2 + 3) / 4 * 4;

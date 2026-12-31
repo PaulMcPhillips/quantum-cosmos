@@ -22,6 +22,7 @@ layout(binding = 1) uniform sampler2D uNight;
 layout(binding = 2) uniform sampler2D uClouds;
 layout(binding = 3) uniform sampler2D uRingTex;
 layout(binding = 4) uniform sampler2D uHeight;
+uniform vec2 uHeightShift; // the height map of the Earth lies half a pixel beside the right place
 // The weather (see engine/render/weathermap.h). uSim: 0 = off, 1 = the model makes the cloud of this planet,
 // 2 = a planet with bands, where the model adds only the vortices. The model gives a new picture about once
 // in each second. The shader always holds two of them, the one before this moment and the one after it.
@@ -368,7 +369,7 @@ vec3 mapDir(vec3 p) {
 
 // Height of the crust of today that belongs to a place in the past.
 float oldHeight(uint id, vec3 p) {
-    return textureLod(uHeight, uvOf(normalize(turn(uTurn[id * 3u], p))), 2.).r * 65535. - 32768.;
+    return textureLod(uHeight, uvOf(normalize(turn(uTurn[id * 3u], p))) + uHeightShift, 2.).r * 65535. - 32768.;
 }
 
 // Before a continent breaks, its crust is stretched. Today the stretched parts are below the sea at both new
@@ -445,7 +446,7 @@ vec4 crustAt(vec3 p) {
 
 // Height of the ground in metres. With moving plates, the relief of today moves together with its plate.
 float metres(vec3 p) {
-    if (uPlates == 0 || uPlates == 3) return look(uHeight, uvOf(p)).r * 65535. - 32768.;
+    if (uPlates == 0 || uPlates == 3) return look(uHeight, uvOf(p) + uHeightShift).r * 65535. - 32768.;
     vec4 d = crustAt(p);
     vec3 q = turn(gBack, p);
     float m;
@@ -454,7 +455,7 @@ float metres(vec3 p) {
         m = d.y + (fbm(q * 45., 5) - .47) * mix(700., 2600., smoothstep(0., 2500., d.y));
         if (uEarth == 0) m += 4200.; // a dry planet: use the old surface as the zero level
     } else {
-        m = look(uHeight, uvOf(q)).r * 65535. - 32768.;
+        m = look(uHeight, uvOf(q) + uHeightShift).r * 65535. - 32768.;
         if (uPlates == 1 && m > 1200.) m = 1200. + (m - 1200.) * uGeo.y; // the high mountains of today are young
         if (uBasin > 0.) { // distance to the line from the Gulf of Mexico to the Arctic Ocean
             const vec3 A = vec3(-.1066, -.8681, .4848), B = vec3(-.1682, -.3164, .9336);
