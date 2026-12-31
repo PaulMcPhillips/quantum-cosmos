@@ -2,6 +2,7 @@
 #include "tectonics.h"
 #include "../core/constants.h"
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <map>
 #include <mutex>
@@ -518,6 +519,9 @@ static double capeOf(double tSurface, double q, double tMiddle, double p, double
 }
 
 void Weather::reset(const AirSetup &s, int nx, int ny) {
+    // The Fourier transform needs a power of two. bit_floor gives the largest one that is not above nx.
+    nx = int(std::bit_floor(unsigned(std::max(nx, 8))));
+    ny = std::max(ny, 4);
     set = s;
     clock = 0;
     tick = 0;

@@ -23,6 +23,7 @@
 #include "engine/core/json.h"
 #include "engine/core/wikitext.h"
 #include <algorithm>
+#include <bit>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -3568,6 +3569,32 @@ static void weather() {
         int spread = 0;
         for (uint8_t v : pix) spread = std::max(spread, std::abs(int(v) - 128));
         check("the model finds vortices in the bands", spread > 10, spread);
+        // The renderer copies width x height pixels of four bytes to the graphics card. The picture must
+        // have exactly that size, whatever the picture quality asks for. A size that is too large makes the
+        // card read memory behind the picture, and the game then stops with an error.
+        bool fits = true;
+        for (int fine : Weather::kFine) {
+            Weather v;
+            v.setDetail(fine);
+            v.reset(jup, 64, 32);
+            fits = fits && v.image().size() == size_t(v.width()) * v.height() * 4;
+        }
+        check("the picture of a planet with bands has the size that it reports", fits);
+    }
+
+    // The sizes of the five levels of the picture quality. The Fourier transform of the model needs a power
+    // of two, thus every level must have one. A caller that asks for another number must get a safe one.
+    {
+        bool powers = true;
+        for (int n : Weather::kCells) powers = powers && std::has_single_bit(unsigned(n));
+        check("every quality level has a power of two as its number of cells", powers);
+        AirSetup still;
+        Weather w;
+        w.setDetail(2);
+        w.reset(still, 96, 48);
+        check("a grid of 96 cells becomes one of 64", w.width() == 128, w.width());
+        check("the picture of the Earth has the size that it reports",
+              w.image().size() == size_t(w.width()) * w.height() * 4, w.image().size());
     }
 
     // 6. The surface of the Sun. The cells of convection (granulation) carry a difference of

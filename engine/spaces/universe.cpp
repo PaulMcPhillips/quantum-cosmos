@@ -766,15 +766,15 @@ void UniverseSpace::drawBody(const View &v, const std::string &nm, dvec3 pos, do
             // the place of the sun: in July the north is warm and the monsoon has turned.
             const double days = jd - 2451544.5; // noon of 31 December 1999 is day zero
             const double year = days / 365.2422 - std::floor(days / 365.2422);
-            // The size of the model follows the quality level. Four levels of grid, from 96 cells
-            // across to 512, and the picture from one pixel for each cell to four. Level 4 shows
-            // single storms on a strong machine; level 0 keeps the belts and little else. A change
-            // throws the models away, thus they build again at the new size.
-            static const int cells[5] = {96, 128, 192, 256, 512};
-            static const int fine[5] = {1, 1, 2, 2, 4};
+            // The size of the model follows the quality level, from 64 cells across to 512, and the
+            // picture from one pixel for each cell to four. Level 4 shows single storms on a strong
+            // machine; level 0 keeps the belts and little else. A change throws the models away, thus
+            // they build again at the new size. Two levels can have the same cells and another picture,
+            // thus both numbers count.
             const int want = std::clamp(engine.quality.level, 0, 4);
-            if (weather.gridCells() != cells[want]) {
-                weather.setQuality(cells[want], fine[want]);
+            const int cells = Weather::kCells[want], fine = Weather::kFine[want];
+            if (weather.gridCells() != cells || weather.gridDetail() != fine) {
+                weather.setQuality(cells, fine);
                 weather.clear();
             }
             weather.apply(p, nm, air, cloudy, v.pixels(rad, dist), (jd - weatherJd) * k::day, engine.wall,

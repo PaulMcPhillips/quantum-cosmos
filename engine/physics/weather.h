@@ -188,8 +188,18 @@ struct AirSetup {
 // The air of one planet. Call reset once, then step for each frame.
 class Weather {
 public:
-    // Builds the map. nx must be a power of two. The model needs about 1 ms for each simulated hour at
-    // 256 x 128 cells, thus the caller runs it only for a planet that is large on the screen.
+    // The size of the model at the five levels of the picture quality, from Lowest to Highest: the cells
+    // around the planet, and the pixels of the picture for each cell in each direction.
+    //
+    // The number of cells must be a power of two. The model solves the equation of Poisson with a fast
+    // Fourier transform, and that transform halves the row again and again until one cell is left. With
+    // 96 or 192 cells the halves do not fit, and the transform writes behind the end of its row.
+    static constexpr int kCells[5] = {64, 128, 128, 256, 512};
+    static constexpr int kFine[5] = {1, 1, 2, 2, 4};
+
+    // Builds the map. nx should be a power of two; any other number falls to the next smaller one. The
+    // model needs about 1 ms for each simulated hour at 256 x 128 cells, thus the caller runs it only for
+    // a planet that is large on the screen.
     void reset(const AirSetup &s, int nx = 256, int ny = 128);
 
     // Moves the air forward by `seconds` of planet time. The star stands above the point
@@ -205,9 +215,12 @@ public:
 
     bool ready() const { return air.nx > 0; }
 
-    int width() const { return cloud.nx * detail; }
+    // The size of the picture. A planet with bands always has one pixel for each cell, see makeCoarse().
+    // The renderer copies width() x height() pixels to the graphics card, thus these numbers must be true:
+    // a size that is too large makes the card read memory that does not belong to the picture.
+    int width() const { return cloud.nx * (set.banded ? 1 : detail); }
 
-    int height() const { return cloud.ny * detail; }
+    int height() const { return cloud.ny * (set.banded ? 1 : detail); }
 
     // One byte for each cell: the cloud that the camera sees, 0 = clear sky.
     const std::vector<uint8_t> &image() const { return pixels; }

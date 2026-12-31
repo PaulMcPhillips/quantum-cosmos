@@ -38,8 +38,8 @@ bool qualityPanel(Quality &q, double fps) {
             q.level = level;
             changed = true;
         }
-        help("Highest costs about seven times as much work as Lowest. A strong machine can hold it; "
-             "set it there to see how far this simulation goes.");
+        help("Highest costs about four times as much work as High, and the picture stands still for "
+             "about 12 seconds while it starts. Set it there to see how far this simulation goes.");
     }
     return changed;
 }

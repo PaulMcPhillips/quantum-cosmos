@@ -218,7 +218,7 @@ clear end is about right at a sixth. The ramp saturates too readily once the air
 
 ## What it costs
 
-The grid follows the [picture quality](quality): 96 cells across at the lowest level, 512 at the
+The grid follows the [picture quality](quality): 64 cells across at the lowest level, 512 at the
 highest, and from one picture pixel for each cell up to four. At the highest level single storms are
 separate on the screen. Nine days of weather are run before a planet is first drawn, so it never
 appears with a blank sky.

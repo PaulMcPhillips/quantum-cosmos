@@ -51,7 +51,10 @@ struct Label {
 struct Quality {
     bool automatic = true;  // lower the level when the frames come too slowly
     int level = 3;          // 0 least work, 4 most. 3 is what a machine of 2026 holds
-    int most = 4;           // the highest level the user allows the automatic part to choose
+    // The highest level that the automatic part may choose. Not 4: that level stops the picture for about
+    // 12 seconds while it starts, and then it is too slow for many machines. The automatic part would go up
+    // and down for ever. The user can still choose 4 by hand, or move this limit in the panel.
+    int most = 3;
     double floorFps = 20;   // below this the level falls
     double easeFps = 48;    // above this it may rise again
     double seen = 60;       // the frame rate as the test sees it, smoothed
