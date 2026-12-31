@@ -873,8 +873,10 @@ void Atmosphere::moveCyclones() {
         c.age += dt;
         if (fSea.where(c.lon, c.lat) < .5) {
             // Over land the heat of the water is gone. The part of the wind above 13.7 m/s falls by half in
-            // 7 hours (Kaplan and DeMaria, 1995).
-            c.wind = 13.7 + (c.wind - 13.7) * std::exp(-.095 * hours) - .15 * hours;
+            // 7 hours (Kaplan and DeMaria, 1995). The rubbing at the ground takes 0.15 m/s more in each hour.
+            // Only the part above 13.7 m/s may fall in this way. Without the max(), the rule would pull a
+            // weak wind up again to 12.1 m/s, and the storm would never end.
+            c.wind -= std::max(c.wind - 13.7, 0.) * (1 - std::exp(-.095 * hours)) + .15 * hours;
         } else {
             // Over water it grows toward the limit of this sea (DeMaria, 2009). A strong difference between
             // the two winds tears it apart: above 18 m/s the storm becomes weaker.

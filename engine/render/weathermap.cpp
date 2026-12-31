@@ -558,6 +558,8 @@ void WeatherMaps::send(Slot &s, PlanetLook &p) {
         // A map that started between the two pictures held at its start the place of each cell itself.
         const double born = b.time - top.age;
         p.inkTime = vec3(float(now - (old ? a.time : born)), float(b.time - now), &a == &b ? 1.f : blend);
+        // The list in PlanetLook and the one in shaders/planet.frag must have a place for each map.
+        static_assert(std::extent_v<decltype(PlanetLook::inkMap)> >= InkMaps::kMaps);
         for (int n = 0; n < p.inkMaps; ++n) {
             const InkPicture::Link &link = b.ink.chain[n];
             const InkMaps::Photo photo = InkMaps::photoOf(link.sheet->id);

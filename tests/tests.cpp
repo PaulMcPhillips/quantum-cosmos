@@ -5117,17 +5117,20 @@ static void earthWeather() {
         w.addCyclone(78 * deg, 23 * deg, 50);
         const int land = w.cyclones().back().id;
         double best = 0, onLand = 50, lat = 16 * deg;
+        int lived = 0; // half hours until the storm over land has ended
         for (int n = 0; n < 5 * 48; ++n) {
             w.step(sun = sun.after(Weather::kStep, 7.292e-5));
             bool there = false;
             for (const Cyclone &q : w.cyclones()) {
                 if (q.id == sea) best = std::max(best, q.wind), lat = q.lat;
                 if (q.id == land && n < 36) onLand = q.wind, there = true;
+                if (q.id == land) ++lived;
             }
             if (!there && n < 36) onLand = 0;
         }
         check("a storm over a warm sea grows to a hurricane", best > 40, best);
         check("over land it loses more than half of its wind in 18 hours", onLand < 25, onLand);
+        check("and it ends in less than three days", lived < 3 * 48, lived / 2.); // the value is in hours
         check("a hurricane of the north drifts away from the equator", lat > 17 * deg, lat / deg);
     }
 
