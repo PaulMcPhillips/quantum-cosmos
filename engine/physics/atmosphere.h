@@ -80,6 +80,10 @@ struct SunClimate {
     // x is the sine of the latitude. All temperatures are means over one day, in K at sea level.
     double yearMean(double x) const { return T0 + T2 * .5 * (3 * x * x - 1); }
 
+    // The mean of the planet at this moment, K. On a circle it is T0. On a long, narrow orbit the year has the
+    // light of the far places, and near its star the planet is much warmer than T0.
+    double meanNow() const { return T0 + seaNear; }
+
     double land(double x, double height) const; // `height` in m decides only where the ice stays
 
     double openSea(double x) const { return yearMean(x) + seaNow * x + seaNear; } // as if it never froze

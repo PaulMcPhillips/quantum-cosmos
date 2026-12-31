@@ -242,8 +242,8 @@ private:
 
 // ---- Plasma on a star ------------------------------------------------------------------------------
 
-// The air of a real planet or moon, from the measured values of the body. `gravity` is in m/s^2 and
-// `cloudy` says how strongly the cloud shows in the picture, 0 = the body has no visible cloud.
+// The air of a real planet or moon, from the measured values of the body. `gravity` is in m/s^2. `cloudy`
+// becomes 1 for a body with visible clouds and 0 for each other body. No model runs for a body with 0.
 AirSetup airOf(const std::string &name, const BodyInfo &b, double gravity, float &cloudy);
 
 // The measured climate of the Earth, loaded once and shared. An empty pointer means the file is

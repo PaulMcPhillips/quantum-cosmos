@@ -4211,6 +4211,16 @@ static void worlds() {
     small.air.ground = std::make_shared<Surface>(Surface::invent(.4, 8000, 11, 256, 128));
     small.sun.season = .7;
     small.sun.yearSeconds *= std::pow(1.45, 1.5);
+    // The same fault at 2555 km: 3e23 kg at 1.2 au. The wind jumped to 515 m/s.
+    WorldRun middle = small;
+    middle.name = "larger cold planet";
+    middle.air.radius = 2.555e6;
+    middle.air.gravity = k::G * 3e23 / (2.555e6 * 2.555e6);
+    middle.air.meanT = 278.6 / std::sqrt(1.2) + 4.75;
+    middle.air.seed = 20;
+    middle.air.flux = middle.sun.flux = 1361. / 4 / (1.2 * 1.2);
+    middle.air.ground = std::make_shared<Surface>(Surface::invent(.4, 8000, 20, 256, 128));
+    middle.sun.yearSeconds = 3.156e7 * std::pow(1.2, 1.5);
     // 4. The planets with bands. The last one is Jupiter again, with the finer picture.
     //    The three after it turn faster than in nature.
     BandRun giants[] = {{"Jupiter"},    {"Saturn"},        {"Uranus"},       {"Neptune"},
@@ -4233,7 +4243,7 @@ static void worlds() {
         }
     };
 
-    std::vector<WorldRun *> all = {&real, &desert, &frozen, &hot, &mars, &small};
+    std::vector<WorldRun *> all = {&real, &desert, &frozen, &hot, &mars, &small, &middle};
     for (WorldRun &w : extreme) all.push_back(&w);
     std::vector<std::function<void()>> jobs;
     for (WorldRun *w : all) jobs.push_back([w] { w->run(); });
@@ -4252,6 +4262,7 @@ static void worlds() {
     }
     check("every world stays finite", bad == 0, bad);
     check("the wind of a small cold planet does not jump (m/s)", small.gust < 120, small.gust);
+    check("the wind of a planet of 2555 km does not jump (m/s)", middle.gust < 120, middle.gust);
     check("an Earth without water has no cloud", desert.report.white < 1e-3, desert.report.white);
     check("and no rain", desert.report.rain < 1e-3, desert.report.rain);
     check("half of the light: the Earth freezes", frozen.report.ground < 250, frozen.report.ground);

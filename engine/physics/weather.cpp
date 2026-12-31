@@ -519,7 +519,7 @@ struct AirFacts {
     double jetSpeed; // m/s, 0 = calculate it from the difference of temperature
     double gasR;     // J/(kg K)
     double water;    // 0 = dry
-    float cloudy;    // how strongly the cloud shows. 0 = nothing to see, thus no model runs
+    float cloudy;    // 1 = the weather of this body shows clouds. 0 = nothing to see, thus no model runs
     bool banded;
     double spinDays; // 0 = take the turn of the body from its own data
     double relief;   // the height of the highest mountains, m
@@ -534,7 +534,7 @@ static const AirFacts *factsFor(const std::string &name) {
         // almost no pattern, thus a model would cost time and show nothing.
         {"Venus", 10, 100, 188, 0, 0, true, 243, 11000, .723},
         {"Earth", 45, 0, 287, .71, 1, false, 0, 8848, 1},
-        {"Mars", 60, 0, 189, .02, .5f, false, 0, 22000, 1.5237}, // thin air with a few thin clouds
+        {"Mars", 60, 0, 189, .02, 1, false, 0, 22000, 1.5237},   // thin air with a few thin clouds
         {"Jupiter", 3, 100, 3745, 0, 1, true, 0, 0, 5.203},      // a giant has no ground at all
         {"Saturn", 3, 400, 3892, 0, 1, true, 0, 0, 9.54},        // the fastest wind of all the planets
         {"Uranus", 2, 200, 3615, 0, 1, true, 0, 0, 19.2},        //

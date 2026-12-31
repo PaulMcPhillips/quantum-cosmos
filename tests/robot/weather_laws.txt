@@ -68,3 +68,16 @@ print
 expect Planet: Earth
 above Ground: 100
 below Ground: 270
+below Jet stream: 80
+
+# With 0.52 of the mass the orbit is longer still. The Earth stands at its old place, thus it must not become
+# hotter than today.
+set Mass of the Sun (1 = real) 0.52
+ready
+wait 100
+settle
+wait 60
+print
+above Ground: 250
+below Ground: 300
+below Jet stream: 80

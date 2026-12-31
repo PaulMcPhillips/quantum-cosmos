@@ -108,8 +108,12 @@ void SunClimate::make(const AirSetup &s, const StarLight &sun) {
     landNow = .85 * push / std::hypot(loss, w * land) * std::sin(sun.season - std::atan2(w * land, loss));
     seaNow = push / std::hypot(loss, w * sea) * std::sin(sun.season - std::atan2(w * sea, loss));
     // An orbit that is not a circle makes the whole planet warmer when it is near the star. For the Earth
-    // this is small; Mars gets 45 % more light at its nearest point than at its farthest.
-    const double near_ = T0 * (std::pow(sun.light, power) - 1) * B;
+    // this is small; Mars gets 45 % more light at its nearest point than at its farthest. The light of this
+    // moment needs the same lower limit as the light of the year in T0, or a planet on a very long orbit
+    // becomes hundreds of kelvin too hot. Only the Earth, whose climate is measured, follows its light more
+    // strongly. The mean temperature of a made planet comes from the fourth root of the light, see airOf().
+    const double now = std::max(strength * sun.light, .01) / std::max(strength, .01);
+    const double near_ = T0 * (std::pow(now, s.climate ? power : .25) - 1) * B;
     seaNear = near_ / std::hypot(B, w * sea);
     // The land follows much faster than the sea. On a long, narrow orbit the difference would become 100 K,
     // but the wind that such a difference starts carries the heat across the coast.
@@ -256,6 +260,7 @@ void Atmosphere::readSea(Field &f, const StarLight &sun) const {
     if (measured) {
         AirSetup earth; // the values with which this struct starts are the ones of the Earth
         earth.flux = 1361. / 4;
+        earth.climate = set.climate; // the real Earth follows the same law, see SunClimate::make()
         real.make(earth, realEarth(sun.yearPart));
     }
     std::vector<uint8_t> empty(f.v.size(), 0);
@@ -341,7 +346,7 @@ void Atmosphere::reset(const AirSetup &s, const StarLight &sun, int fine, const 
 
     // The numbers of the two layers. The middle of the air stands at half of the pressure of the ground,
     // 5 km up on the Earth, and the two winds at a quarter and at three quarters.
-    const double gravity = std::max(s.gravity, .1), T0 = climate.T0;
+    const double gravity = std::max(s.gravity, .1), T0 = climate.meanNow();
     lapse = climate.lapse;
     drop = lapse * .61 * R * T0 / gravity;
     S = (T0 - drop) * (R / cp) * (1 - .665);
@@ -350,12 +355,13 @@ void Atmosphere::reset(const AirSetup &s, const StarLight &sun, int fine, const 
     iceHeight = 461.5 * T0 * T0 / (2.5e6 * lapse);
     daySwing = std::clamp(14 / std::sqrt(std::max(s.airDensity, .001)), 4., 60.);
     // Light that evaporates water: 3 mm in one day use 87 W/m^2, a quarter of the light of the Earth.
-    evapMost = 3 * std::clamp(sun.flux / 341, .05, 4.);
+    evapMost = 3 * std::clamp(sun.flux * sun.light / 341, .05, 4.);
     // The longest step that follows the fastest wave of the planet. This wave goes round in one day.
     // On a small planet the cells are narrow. In one long step the wind then crosses too much of a cell: it
-    // jumps to 300 m/s and falls back to zero, again and again. Three short steps hold it still. The limit
-    // was found by test.
-    const double least = a < 2.5e6 ? 3 : 1;
+    // jumps to 500 m/s and falls back to zero, again and again. Three short steps hold it still. The limits
+    // were found by test: the wind of wet planets still jumped at 3790 km. Dry air is calmer, and the wind of
+    // Mars (3396 km) did not jump.
+    const double least = a < (s.water > .1 ? 4.2e6 : 3.39e6) ? 3 : 1;
     inner = std::clamp(int(std::ceil(std::max(kStep * omega / .35, least))), 1, 12);
     dt = kStep / inner;
     makeParcels();
@@ -364,7 +370,7 @@ void Atmosphere::reset(const AirSetup &s, const StarLight &sun, int fine, const 
     // this cannot last. The tall clouds of a warm wet world leave air behind that follows the wet curve,
     // and such air is more stable. The Earth already uses this second value: 27 K, and dry air has 24 K.
     if (s.water > .1) {
-        const double equator = std::min(climate.yearMean(0), T0 + 20);
+        const double equator = std::min(climate.yearMean(0) + climate.seaNear, T0 + 20);
         S = std::max(S, std::min(1.4 * latent * hold(equator - drop), 8 * S));
     }
 
@@ -601,7 +607,7 @@ void Atmosphere::findWinds() {
     // that the numbers leave every sensible range: the wind starts again from zero.
     if (broken) {
         for (Field *f : {&z1, &z2, &D, &u1, &v1, &u2, &v2}) std::fill(f->v.begin(), f->v.end(), 0.f);
-        for (float &x : T.v) x = x > 1 && x < 1e4f ? x : float(climate.T0 - drop);
+        for (float &x : T.v) x = x > 1 && x < 1e4f ? x : float(climate.meanNow() - drop);
         for (Field *f : {&W, &ice, &liquid, &crowd})
             for (float &x : f->v) x = x > -1e6f && x < 1e6f ? x : 0.f;
         storm.clear();
@@ -730,7 +736,7 @@ void Atmosphere::convect(const StarLight &sun) {
             // Lightning follows the rain of the tall clouds times the energy of the rising air (Romps and
             // others, 2014): each joule gives 1.3e-11 flashes. A cloud over the sea makes ten times fewer
             // flashes than one over land.
-            const double energy = set.gravity * more / T.v[n] * .8 * R * climate.T0 / set.gravity;
+            const double energy = set.gravity * more / T.v[n] * .8 * R * climate.meanNow() / set.gravity;
             if (more > 0) lightning += tall.v[n] / 86400 * energy * (1 - .9 * sea.v[n]) * area;
         }
     }
@@ -753,7 +759,7 @@ void Atmosphere::sowPattern() {
     static const double sizes[3] = {950e3, 445e3, 200e3}, share[3] = {.47, .38, .15};
     // The sizes belong to the depth of the weather and not to the size of the planet: a cloud system is
     // some dozens of times as wide as it is deep. 8.4 km is the scale height of the Earth.
-    const double deep = std::clamp(R * climate.T0 / std::max(set.gravity, .1) / 8400, .2, 4.);
+    const double deep = std::clamp(R * climate.meanNow() / std::max(set.gravity, .1) / 8400, .2, 4.);
     const double dp = k::pi / wy, dl = 2 * k::pi / wx, cell = a * dp;
     const double overlap = 3; // patches of one size over each point: enough to hide the single patch
     for (int s = 0; s < 3; ++s) {
@@ -1172,7 +1178,7 @@ void Atmosphere::moveAir(const StarLight &sun) {
     //    goes toward the temperature that belongs to the ground below it.
     for (float &x : heat.v) x = std::min(x, float(40 / k::day));
     double gain = 0, area = 0, target = 0;
-    const double T0 = climate.T0;
+    const double T0 = climate.meanNow();
     for (int j = 0; j < kHigh; ++j) {
         const Row &r = airRow[j];
         double g = 0, t = 0;
