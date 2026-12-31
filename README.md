@@ -244,6 +244,8 @@ move.
 - **A model, not a film.** The light of the star warms the ground. Warm air rises, takes water from the sea with it,
   and makes cloud and rain. Two layers of air turn with the planet, and the difference between the equator and the
   poles makes the jet streams and the storms.
+- **Like ink in water.** The model says where a cloud is and how much water it holds. The wind moves the cloud, pulls
+  it into threads and folds it. The small shapes come from a photo of the satellites.
 - **What you can see.** Fronts, lows, the rain belt near the equator, clear deserts, the monsoon, hurricanes over
   warm seas, and lightning on the night side.
 - **Other planets.** Jupiter, Saturn, Uranus and Neptune have bands and jets, and Mars has thin cloud of ice. A planet
@@ -327,7 +329,7 @@ objects and its changes in the time, thus a file is small and a person can read 
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Test
 ```
 
-This starts 48 groups with more than 800 checks of the physics and of the game rules. They compare the results
+This starts 51 groups with more than 800 checks of the physics and of the game rules. They compare the results
 with measured values, published papers or exact solutions. Some of them:
 
 | Check | Result | Reference |
@@ -355,7 +357,7 @@ with measured values, published papers or exact solutions. Some of them:
 | Cells with arrows: part of the cells on the surface | 0.96 | 1.0 (a hollow ball) |
 | Worm embryo: cells at the end of the measurement | 592 | 592 tracks |
 | Rain on the Earth, mean of the planet, January and July | 2.8 and 2.4 mm in one day | 2.7 mm |
-| Part of the Earth under cloud, as a satellite counts it | 0.63 and 0.62 | 0.67 |
+| Part of the Earth under cloud, as a satellite counts it | 0.62 and 0.62 | 0.67 |
 | Termination shock of the solar wind | 94.8 au | 94 au (Voyager 1, 2004) |
 | Heliopause, the border of the bubble | 121.4 au | 121.6 au (Voyager 1, 2012) |
 
@@ -430,8 +432,8 @@ The program is `QuantumCosmos.exe` in the build folder.
 - **Plates are rigid.** The future is one possible result, not a prediction. The strengths of the forces
   are fitted to the speeds of today. The climate, the ice and the sea level of the past are approximate.
 - **The weather is not a forecast.** The climate, the seasons and the kinds of storms agree with measurements, but a
-  storm of the model never existed at that date. One cell of the model is about 300 km wide. A noise pattern gives
-  the smaller shapes of the clouds.
+  storm of the model never existed at that date. One cell of the model is about 300 km wide. The smaller eddies of
+  the air appear at random places, and a photo of the satellites gives the smaller shapes of the clouds.
 - **Collisions in the sandbox** use formulas that fit published simulations. Each piece of debris stands for
   many small ones. New moons get 0.5 to 0.8 of the published mass. Two white dwarfs hit each other directly,
   not after a long spiral. The time until the gas of a broken star falls into a black hole is an estimate. No
@@ -504,11 +506,13 @@ are CC BY 4.0. Name the source when you use them.
 | 109 400 stars | HYG database v4.1 | CC BY-SA 4.0 |
 | Elements | PubChem | Public |
 | 3 558 nuclides | IAEA, AME2020 | Public, name the source |
-| Planet maps | Solar System Scope (INOVE) | CC BY 4.0 |
+| Planet maps | [Solar System Scope](https://www.solarsystemscope.com/textures/) (INOVE) | CC BY 4.0 |
+| Photo of the clouds of the Earth, `data/earth_clouds.jpg`: a smaller copy of the planet map | Solar System Scope (INOVE) | CC BY 4.0 |
 | Heights and moon maps | NASA, USGS, NOAA ETOPO1. Details: [assets/textures/README.md](assets/textures/README.md) | Public domain |
 | Plates of the last 1000 million years | Müller and others 2022, [doi 10.5281/zenodo.13636799](https://doi.org/10.5281/zenodo.13636799), and the GPlates Web Service | CC BY 4.0 |
 | Plates of today | PB2002, Bird 2003, digital version of H. Ahlenius | ODC-By |
 | Earthquakes, volcanoes | USGS, NOAA NCEI | Public domain |
+| Sea temperature and rainfall of the Earth, by month | NOAA PSL, OISST v2 and GPCP v2.3, 1981-2010 mean | Public domain |
 | 24 molecules and machines (proteins, DNA, virus) | RCSB Protein Data Bank | CC0 |
 | Genome of the cell JCVI-syn3A (CP016816.2) | GenBank, NCBI | Public domain |
 | Paths of the 1332 cells of the worm embryo | Moyle and others 2021, [Zenodo 6460375](https://zenodo.org/records/6460375) | CC BY 4.0 |

@@ -31,11 +31,12 @@ void LiveWeather::refine(int fine) {
     wantFine = fine;
 }
 
-void LiveWeather::hand(const Weather &w) {
+void LiveWeather::hand(Weather &w) {
     auto p = std::make_unique<WeatherPicture>();
     p->time = w.age();
     p->sky = w.picture();
     p->winds = w.windPicture();
+    p->ink = w.ink();
     p->width = w.width();
     p->height = w.height();
     p->wide = w.windWidth();

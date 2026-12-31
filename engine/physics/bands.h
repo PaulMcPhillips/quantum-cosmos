@@ -17,7 +17,7 @@ public:
     // thread sets `stop`, the function returns early.
     void reset(const AirSetup &s, int nx = 256, int ny = 128, const std::atomic<bool> *stop = nullptr);
 
-    void step(double dt); // seconds. Half an hour is a good step
+    void step(double seconds); // half an hour is a good step
 
     int width() const { return cloud.nx; }
 
@@ -35,6 +35,8 @@ public:
     double fastest() const;          // the fastest wind, m/s
 
 private:
+    void advance(double dt); // one part of a step
+
     AirSetup set{};
     int cells = 1;        // number of cells of wind in each half of the planet
     double jet = 10;      // speed of the wind in the bands, m/s

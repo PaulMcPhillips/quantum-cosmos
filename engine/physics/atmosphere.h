@@ -34,7 +34,13 @@
 //     sky is clear over most of the planet, and a large white area means a storm.
 //
 // Hurricanes are too small for the cells. The model carries each one as an object of its own (Cyclone).
+//
+// The eddies that are about 620 to 240 km wide are also too small for the cells of air. A second model adds
+// them, and it remembers the way of the air for the last 20 hours (ink.h). The shapes that are smaller than a
+// cell of water come from a photo of the real clouds (cloudshapes.h). The shader moves these shapes along the
+// way of the air. From this the clouds get their threads and folds, and they flow like ink in water.
 #pragma once
+#include "ink.h"
 #include "weather.h"
 
 namespace qc {
@@ -65,6 +71,9 @@ struct SunClimate {
     double seaNear = 0;
     double lapse = .0065; // how much colder each metre of height is, K/m
     double ice = 10;      // how much colder the ground becomes under ice that does not melt, K
+
+    // No ground is colder, K. The craters at the poles of the Moon, which never see the Sun, have 26 K.
+    static constexpr double kColdest = 20;
 
     void make(const AirSetup &s, const StarLight &sun);
 
@@ -101,6 +110,11 @@ struct Cyclone {
     double age = 0;          // s
     double peak = 0;         // the strongest wind that it ever had, m/s
     int id = 0;              // its number, thus the picture can follow it from one moment to the next
+    double east = 0, north = 0; // how it travels, m/s
+
+    double strength() const {
+        return std::clamp((wind - 13) / 25, 0., 1.);
+    } // 0 = a group of showers, 1 = a hurricane
 
     // The strongest wind that a sea can feed, m/s. DeMaria and Kaplan (1994) fitted the curve to the seas of
     // the Earth, and these end at 30 degrees C. The curve is steep, because it compares a warm place with
@@ -162,21 +176,34 @@ public:
 
     double brightnessAt(double lon, double lat) const;
 
-    // How the shader breaks the cloud of one pixel into small shapes. The function depths() in
-    // shaders/planet.frag holds the same numbers, thus change the two together. `broken` is the third byte
-    // of the picture, 0 to 1. `x` and `y` are the values of the noise at one point, with the width 1: one
-    // for the low cloud and one for the ice. Cloud that is thinner than kThin evaporates.
-    static constexpr float kThin = .3f;
+    // How the shader shares the water of one cell out. `share` is a number of the photo table
+    // (cloudshapes.h), with the mean 1. The thicker a field of cloud is, the fewer gaps it has. A group of
+    // showers keeps its gaps: `broken` is the third byte of the picture, 0 = a closed sheet and 1 = showers.
+    // The function evenOut() in shaders/planet.frag holds the same numbers, thus change the two together.
+    static constexpr float kFill = .6f, kFull = 30;
 
-    static float shown(float lowDepth, float iceDepth, float broken, float x, float y) {
-        const float a = .6f + .7f * broken, b = .75f + .2f * broken;
-        return brightness(std::max(lowDepth * std::exp(a * x - .5f * a * a) - kThin, 0.f),
-                          std::max(iceDepth * std::exp(b * y - .5f * b * b) - kThin, 0.f));
+    static float evenOut(float share, float depth, float broken) {
+        const float even = 1 - kFill * depth / (depth + kFull) * (1 - broken);
+        return std::pow(share, even) * (1.5f - .5f * even); // the second part keeps the mean close to 1
     }
 
-    // The mean of shown() over the whole pixel. It is lower than brightness(): the gaps stay dark, and a
-    // heap cannot become whiter than white.
+    // The brightness of one point of the cell. Cloud that is thinner than kThin evaporates (depths() in the
+    // shader).
+    static constexpr float kThin = .3f;
+
+    static float shown(float lowDepth, float iceDepth, float broken, float share) {
+        const float own = evenOut(share, lowDepth + iceDepth, broken);
+        return brightness(std::max(lowDepth * own - kThin, 0.f), std::max(iceDepth * own - kThin, 0.f));
+    }
+
+    // The mean of shown() over the whole cell. It is lower than brightness(): the gaps stay dark, and a heap
+    // cannot become whiter than white.
     static float seen(float lowDepth, float iceDepth, float broken);
+
+    // The shares of the photo table between 60 degrees south and north, from the smallest to the largest.
+    // Each number is the mean of one tenth of the area. The test "shapes" compares them with the table.
+    static constexpr float kShares[10] = {.002f, .025f, .092f,  .210f,  .388f,
+                                          .643f, .988f, 1.456f, 2.158f, 3.955f};
 
     // The storms of the middle latitudes: the places where the low air turns fastest. `least` is the
     // spin that counts as a storm, in 1/s for a planet that turns as fast as the Earth.
@@ -186,6 +213,10 @@ public:
     };
 
     std::vector<Low> lows(double least = 1.6e-5) const;
+
+    // No more hurricanes than this live at the same time. The shader has room for some more (kCyclones in
+    // render/planet.h), because it still shows a dying one for a moment.
+    static constexpr int kMostCyclones = 8;
 
     const std::vector<Cyclone> &cyclones() const { return storm; }
 
@@ -201,6 +232,8 @@ public:
 
     const Field &temperature() const { return T; } // of the middle air, K
 
+    const Field &highEast() const { return u1; } // the wind of the high layer to the east, m/s
+
     const Field &rising() const { return D; } // above zero = the air rises, 1/s
 
     const Field &vapour() const { return W; } // water in the column, kg/m^2
@@ -212,6 +245,37 @@ public:
     const Field &lowDepth() const { return liquid; } // optical depth of the low cloud
 
     const AirSetup &setup() const { return set; }
+
+    // The small eddies and the way of the air. They work when the map of the water is finer than the map of
+    // the air (`fine` = 2 or 4).
+    const InkMaps &ink() const { return flow; }
+
+    InkPicture inkPicture() { return flow.picture(); }
+
+    // The wind that moves the white shield of a hurricane.
+    //
+    // The fastest wind of a hurricane blows near the sea. Its shield of cloud lies ten kilometres higher and
+    // turns much slower: near the eye nearly like a wheel, and slower toward the edge. There the air also
+    // streams outward. This is why the arms open outward. With r = the distance from the eye:
+    //
+    //     round the eye   turn * r / (1 + (r / r0)^2),   r0 = kShieldWide * size of the storm
+    //     outward         kShieldOut * the wind round the eye
+    //
+    // The shield also travels with the storm, and not with the air round it. shieldHold() says how much: 1 =
+    // the storm carries the cloud along, 0 = the cloud follows the large wind. `part` is r / size.
+    //
+    // The small shapes of the cloud move with this wind, in the maps of the ink and in the shader (which gets
+    // these numbers from the program). The water moves with the real wind.
+    //
+    // kShieldOut was set by eye. The maps go back along a straight line for half an hour, and the air goes
+    // round a curve. Thus near the eye of a strong storm only about half of the way outward remains.
+    static constexpr double kShieldOut = .35, kShieldWide = .45;
+
+    static double shieldHold(double strength, double part) {
+        return strength * glm::smoothstep(1.2, .5, part);
+    }
+
+    static constexpr double shieldTurn(double wind) { return 1.25e-4 * wind / 60; } // 1/s, wind in m/s
 
 private:
     // Numbers that stay the same along one row of a map.
@@ -226,7 +290,7 @@ private:
     void readSoil(Field &f, const StarLight &sun) const;          // how wet the land is
     void makeParcels();
     void start(const StarLight &sun);
-    void advance(const StarLight &sun); // one step of dt
+    void advance(const StarLight &sun, bool stir); // one step of dt
     void findWinds();
     void spreadOut(const Field &coarse, Field &fine,
                    bool wind) const; // from the cells of air to the cells of water
@@ -290,12 +354,20 @@ private:
     Field nW, nIce, nLiquid, nCrowd;           // work space
     Field cRain, cOwn, cIn;                    // what the hurricanes add: rain, their area, flow into them
     bool cUsed = false;                        // the three maps above are not empty
+    InkMaps flow;                              // the small eddies and the maps of the way of the air
     double seaYear = -1;                       // the date that the maps of the sea hold
     double evapPart = 1, rainNow = 0, evapNow = 0;
     double flashNow = 0; // lightning, flashes in one minute
 
     // ---- The hurricanes
     std::vector<Cyclone> storm;
+
+    struct Gust { // the wind of a hurricane in one cell of water, minus the wind of its shield
+        size_t n; // the cell
+        float u1, v1, u2, v2;
+    };
+
+    std::vector<Gust> gusts;
     double birthRate = 0;
     double warmer = 0; // the seas of the tropics are this much warmer than the ones of the Earth, K
     int bornAll = 0;

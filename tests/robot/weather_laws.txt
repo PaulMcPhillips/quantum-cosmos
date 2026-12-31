@@ -1,0 +1,70 @@
+# The weather follows the laws that the player changes, and two planets with the same name keep their own weather.
+
+# With 1.9 times the gravity, a planet at 1 au goes round faster, but its light stays the same. Thus its climate stays
+# the same too. (Version 1.2.0 gave it 1616 K.)
+click Universe
+ready
+set Strength of gravity (1 = real) 1.9
+wait 30
+click Forge
+ready
+click Earth
+type Name = Twin
+set Distance from the Sun (au) 1
+click Put it in orbit
+ready
+wait 200
+wheel 4
+wait 60
+settle
+wait 60
+print
+expect Planet: Twin
+above Ground: 265
+below Ground: 300
+above White cloud: 4
+shot weather_twin_warm.png
+
+# A second planet with the same name, far from the star: it freezes.
+click Forge
+ready
+click Earth
+type Name = Twin
+set Distance from the Sun (au) 1.6
+click Put it in orbit
+ready
+wait 200
+wheel 4
+wait 60
+settle
+wait 60
+print
+below Ground: 245
+below White cloud: 4
+shot weather_twin_cold.png
+
+# Back to the first one. The button with this name that stands higher in the menu belongs to it.
+click Twin
+wait 300
+settle
+wait 60
+print
+above Ground: 265
+below Ground: 300
+above White cloud: 4
+
+# With 0.55 of the mass of the Sun, the orbit of the Earth becomes long and narrow. The ground must keep a
+# temperature that is possible. (Version 1.2.0 showed -214 K.)
+click Real solar system again
+ready
+type ##Find = Earth
+wait 200
+set Mass of the Sun (1 = real) 0.55
+ready
+wait 200
+settle
+wait 60
+print
+expect Planet: Earth
+above Ground: 100
+below Ground: 270

@@ -15,6 +15,7 @@ The program invents as little as possible. Where a measurement exists, it uses t
 | Elements | PubChem | Public |
 | 3 558 nuclides | IAEA, AME2020 | Public, name the source |
 | Planet maps | Solar System Scope (INOVE) | CC BY 4.0 |
+| Photo of the clouds of the Earth (a smaller copy of the map) | Solar System Scope (INOVE) | CC BY 4.0 |
 | Heights and moon maps | NASA, USGS, NOAA ETOPO1 | Public domain |
 | Plates of the last 1000 million years | Müller and others 2022 | CC BY 4.0 |
 | Plates of today | PB2002, Bird 2003 | ODC-By |

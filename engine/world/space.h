@@ -19,6 +19,7 @@ namespace qc {
 // An object that one space gives to a different space, for example a planet from the Forge.
 struct CustomBody {
     std::string name, kind;
+    int id = 0; // the scene gives each object a number of its own, because two objects can have the same name
     double massKg = 0, radiusKm = 1;
     double temperature = 0, luminosity = 0;          // K and W, only for objects that make their own light
     double au = 1.5;                                 // distance from its star

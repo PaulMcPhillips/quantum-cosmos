@@ -14,7 +14,8 @@
 #include "engine/physics/tectonics.h"
 #include "engine/physics/atmosphere.h"
 #include "engine/physics/bands.h"
-#include "engine/physics/cloudnoise.h"
+#include "engine/physics/cloudshapes.h"
+#include "engine/physics/ink.h"
 #include "engine/physics/liveweather.h"
 #include "engine/physics/lifecycle.h"
 #include "engine/core/steady.h"
@@ -34,6 +35,10 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+// The reader for JPEG files. "static" keeps its functions inside this file.
+#define STB_IMAGE_STATIC
+#define STB_IMAGE_IMPLEMENTATION
+#include "third_party/stb_image.h"
 using namespace qc;
 // Counters for the summary line.
 static int failed = 0, total = 0;
@@ -53,6 +58,18 @@ static void check(const char *what, bool ok, double info = 0) {
     ++total;
     failed += !ok;
     printf("%s  %-58s %.6g\n", ok ? "PASS" : "FAIL", what, info);
+}
+
+// Runs all jobs side by side, each on a thread of its own. A job writes only its own results. The checks come
+// after the last job, because the counters of the tests belong to one thread.
+static void together(const std::vector<std::function<void()>> &jobs) {
+    std::vector<std::thread> threads;
+    for (const auto &job : jobs)
+        threads.emplace_back([&job] {
+            workAlone();
+            job();
+        });
+    for (std::thread &t : threads) t.join();
 }
 
 static std::string dataDir() { return findPath("data"); }
@@ -3282,8 +3299,10 @@ static void wikitext() {
 
 // ---- The weather ------------------------------------------------------------------------------------
 //
-// Five groups hold the weather against nature:
+// Seven groups hold the weather against nature:
 //   cloudlook   what the shader makes of the numbers of the model
+//   shapes      the table of the small shapes of the clouds, from the photo of the satellites
+//   ink         the maps that let the clouds flow with the air
 //   weather     the equations, the solvers, the light of the star and the climate that follows from it
 //   worlds      other planets: dry, frozen, extreme ones, the planets with bands, and the surface of a star
 //   live        the thread that runs the weather beside the game
@@ -3313,55 +3332,524 @@ static void shaderCloud() {
     const double tau = 1.5 * .080 / (1000 * 12.9e-6);
     check("80 g of water in drops of 12.9 um is 9.9 deep", std::fabs(tau - 9.9) < 1., tau);
 
-    // 3. The block of noise that makes the small shapes. The shader divides by its width, thus a wrong
-    //    width would fill the sky with an even haze. The block repeats, thus a step over its edge must not
-    //    be larger than a step inside it: the eye would see a straight line on the planet.
-    const int size = 32;
-    const std::vector<uint8_t> block = cloudNoise(size);
-    for (int c = 0; c < 2; ++c) {
-        double sum = 0, sum2 = 0, edge = 0, inside = 0;
-        for (int z = 0; z < size; ++z)
-            for (int y = 0; y < size; ++y)
-                for (int x = 0; x < size; ++x) {
-                    auto at = [&](int i) {
-                        return block[((size_t(z) * size + y) * size + i % size) * 2 + c] / 255.;
-                    };
-                    sum += at(x);
-                    sum2 += at(x) * at(x);
-                    (x == size - 1 ? edge : inside) += std::fabs(at(x + 1) - at(x));
-                }
-        const double n = double(size) * size * size, mean = sum / n,
-                     width = std::sqrt(sum2 / n - mean * mean);
-        const char *names[2][3] = {
-            {"heaps: the noise has the mean .5", "heaps: the noise has the known width",
-             "heaps: the block repeats without a seam"},
-            {"veils: the noise has the mean .5", "veils: the noise has the known width",
-             "veils: the block repeats without a seam"}};
-        near(names[c][0], mean, .5, .02);
-        near(names[c][1], width, kCloudNoiseWidth, .03);
-        near(names[c][2], edge / (n / size) / (inside / (n - n / size)), 1, .15);
-    }
-
-    // 4. The small shapes take light away and never add any, and thin haze goes away completely.
-    check("a broken cloud is darker than a smooth one",
-          Atmosphere::seen(5, 5, 1) < Atmosphere::seen(5, 5, 0) &&
-              Atmosphere::seen(5, 5, 0) < Atmosphere::brightness(5, 5),
-          Atmosphere::seen(5, 5, 1));
+    // 3. How the water of one cell is shared out. kShares holds ten places of the photo table (the group
+    //    "shapes" compares the two). Sharing must not make or lose water: the mean stays 1 at every depth.
+    double least = 1e9, most = 0;
+    for (float depth : {0.f, 1.f, 5.f, 20.f, 60.f, 150.f})
+        for (float broken : {0.f, .5f, 1.f}) {
+            double mean = 0;
+            for (float share : Atmosphere::kShares) mean += Atmosphere::evenOut(share, depth, broken) / 10;
+            least = std::min(least, mean);
+            most = std::max(most, mean);
+        }
+    check("the shapes take no water away", least > .95, least);
+    check("the shapes add no water", most < 1.08, most);
+    // A thick field has few gaps, and a group of showers keeps them all.
+    const float gap = Atmosphere::kShares[1];
+    check("a thick field of cloud closes its gaps", Atmosphere::evenOut(gap, 100, 0) > 5 * gap,
+          Atmosphere::evenOut(gap, 100, 0));
+    check("a group of showers keeps its gaps", Atmosphere::evenOut(gap, 100, 1) == gap,
+          Atmosphere::evenOut(gap, 100, 1));
+    // A cloud with gaps sends back less light than an even one with the same water, and thin haze is gone.
+    double darker = 1e9;
+    for (float depth : {1.f, 3.f, 10.f, 30.f, 100.f})
+        darker = std::min(darker,
+                          Atmosphere::brightness(depth, depth) - double(Atmosphere::seen(depth, depth, 1)));
+    check("a cloud with gaps is darker than an even one", darker > 0, darker);
+    check("more water always looks brighter",
+          Atmosphere::seen(2, 0, 0) < Atmosphere::seen(4, 0, 0) &&
+              Atmosphere::seen(4, 0, 0) < Atmosphere::seen(40, 0, 0),
+          Atmosphere::seen(4, 0, 0));
     check("haze with the depth .1 is invisible", Atmosphere::seen(.1f, 0, .2f) < .002,
           Atmosphere::seen(.1f, 0, .2f));
 
-    // 5. The shader and the model must hold the same three numbers. No test can call a shader, but a test
-    //    can read it.
+    // 4. The shader and the model must hold the same numbers. No test can call a shader, but a test can read
+    // it.
     std::ifstream f(findPath("shaders") + "/planet.frag");
     const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-    check("the shader has the same largest depth",
-          text.find("kDepthMax = 256.;") != std::string::npos && Weather::kDepthMax == 256,
+    auto holds = [&](const char *part) { return text.find(part) != std::string::npos; };
+    check("the shader has the same largest depth", holds("kDepthMax = 256.;") && Weather::kDepthMax == 256,
           Weather::kDepthMax);
-    check("the shader has the same limit for thin cloud",
-          text.find("kThin = .3;") != std::string::npos && Atmosphere::kThin == .3f, Atmosphere::kThin);
-    // shown() of a depth of 1 with the noise 1 and no thin limit gives back the width of the curve.
-    check("the shader breaks the cloud in the same way",
-          text.find("mix(vec2(.6, .75), vec2(1.3, .95), s.z)") != std::string::npos);
+    check("the shader has the same limit for thin cloud", holds("kThin = .3;") && Atmosphere::kThin == .3f,
+          Atmosphere::kThin);
+    check("the shader shares the water out in the same way",
+          holds("kFill = .6, kFull = 30.;") && holds("pow(share, even) * (1.5 - .5 * even)") &&
+              Atmosphere::kFill == .6f && Atmosphere::kFull == 30);
+    check("the shader reads the photo table with the same scale",
+          holds("kShareMost = 64.;") && kShareMost == 64, kShareMost);
+    check("the shader changes the maps after the same time",
+          holds("kInkEach = 10.;") && InkMaps::kEach == 10 * 3600 && InkMaps::kMaps == 2,
+          InkMaps::kEach / 3600);
+    check("the shader lets the ink ride on the same wind",
+          holds(".5 * smoothstep(15., 33., degrees(asin(min(abs(c.z), 1.))))") &&
+              stormBelt(15 * k::pi / 180) == 0 && std::fabs(stormBelt(33 * k::pi / 180) - 1) < 1e-9);
+    check("the shader turns the shield of a hurricane in the same way",
+          holds("uStormNow[i].y * r / (1. + q * q) * min((1.6 - part) / .6, 1.)"));
+    // The program checks at compile time that this place is large enough for all hurricanes of the model.
+    check("the shader has room for ten hurricanes", holds("uStorm[10], uStormNow[10], uStormWay[10]"));
+    check("the shader lets the shield travel with the storm in the same way",
+          holds("mix(wind, uStormWay[i].xyz, strength * smoothstep(1.2, .5, part))") &&
+              Atmosphere::shieldHold(1, .5) == 1 && Atmosphere::shieldHold(1, 1.2) == 0);
+}
+
+// The table of the small shapes of the clouds (engine/physics/cloudshapes.h), first from a drawn photo, then
+// from the two real ones.
+static void shapes() {
+    // 1. A drawn photo: round heaps at random places. One quarter of the planet has no cloud at all.
+    const int w = 1024, h = 512;
+    std::vector<uint8_t> photo(size_t(w) * h, 0);
+    Rng dice;
+    dice.s = 11;
+    for (int n = 0; n < 2600; ++n) {
+        const double x = dice.range(w * .25, w), y = dice.range(0, h), r = dice.range(2, 9);
+        for (int j = std::max(0, int(y - r)); j <= std::min(h - 1, int(y + r)); ++j)
+            for (int i = std::max(0, int(x - r)); i <= std::min(w - 1, int(x + r)); ++i) {
+                const double d = std::hypot(i - x, j - y) / r;
+                if (d < 1)
+                    photo[size_t(j) * w + i] = std::max(photo[size_t(j) * w + i], uint8_t(230 * (1 - d * d)));
+            }
+    }
+    const CloudShapes drawn = cloudShapes(photo.data(), w, h);
+    check("the table has the size of the photo", drawn.width == w && drawn.height == h, drawn.width);
+    // The mean share in each piece of 45 x 30 degrees, between 60 degrees south and north
+    auto pieces = [](const CloudShapes &t, double &least, double &most, double &all) {
+        least = 1e9;
+        most = all = 0;
+        for (int J = 1; J < 5; ++J)
+            for (int I = 0; I < 8; ++I) {
+                double sum = 0, area = 0;
+                for (int j = J * t.height / 6; j < (J + 1) * t.height / 6; ++j)
+                    for (int i = I * t.width / 8; i < (I + 1) * t.width / 8; ++i) {
+                        const double a = std::cos(latOf(j, t.height));
+                        sum += a * t.shareAt(i, j);
+                        area += a;
+                    }
+                least = std::min(least, sum / area);
+                most = std::max(most, sum / area);
+                all += sum / area / 32;
+            }
+    };
+    double least, most, all;
+    pieces(drawn, least, most, all);
+    near("drawn photo: the mean share is 1", all, 1, .03);
+    check("drawn photo: no piece is empty, also where the photo has no cloud", least > .75, least);
+    check("drawn photo: no piece gets too much water", most < 1.3, most);
+    // The program works on a thread of its own, without the help of the other processors.
+    CloudShapes alone;
+    std::thread([&] {
+        workAlone();
+        alone = cloudShapes(photo.data(), w, h);
+    }).join();
+    check("one processor and all of them give the same table", alone.root == drawn.root);
+    const std::atomic<bool> stop{true};
+    check("the work ends early when the program ends",
+          cloudShapes(photo.data(), w, h, 700, &stop).width == 0);
+    check("a photo with a wrong size gives no table", cloudShapes(photo.data(), 1000, 500).width == 0);
+    // 4608 is a multiple of 512, but not a power of two. Near the poles the table works in steps of up to
+    // 1024 columns, and the last step must end at the last column.
+    {
+        const int W = 4608, H = 2304;
+        std::vector<uint8_t> odd(size_t(W) * H);
+        for (int j = 0; j < H; ++j)
+            for (int i = 0; i < W; ++i) odd[size_t(j) * W + i] = photo[size_t(j * h / H) * w + i * w / W];
+        const CloudShapes t = cloudShapes(odd.data(), W, H);
+        check("a photo that is 4608 pixels wide gives a table", t.width == W && t.root.size() == odd.size(),
+              t.width);
+    }
+    // Near a pole the table takes its shapes from three turned pieces of the photo. Draw one spiral in the
+    // middle of a piece. In the table it must keep its hand: a storm that turns against the clock may not
+    // become one that turns with it.
+    int right = 0;
+    for (int piece = 0; piece < 3; ++piece)
+        for (int pole = 1; pole > -2; pole -= 2) {
+            // The place of the photo that comes to this pole (see `turns` in cloudshapes.cpp), and the two
+            // directions there
+            const double L = (90 + 120 * piece) * k::pi / 180, B = (piece == 1 ? -38 : 38) * k::pi / 180;
+            const dvec3 P =
+                dvec3(std::cos(B) * std::cos(L), std::cos(B) * std::sin(L), std::sin(B)) * double(pole);
+            const dvec3 E = glm::normalize(glm::cross(dvec3(0, 0, 1), P)), N = glm::cross(P, E);
+            std::vector<uint8_t> arm(size_t(w) * h, 40);
+            for (int j = 0; j < h; ++j)
+                for (int i = 0; i < w; ++i) {
+                    const double lat = latOf(j, h), lon = lonOf(i, w);
+                    const dvec3 q(std::cos(lat) * std::cos(lon), std::cos(lat) * std::sin(lon),
+                                  std::sin(lat));
+                    const double r = std::acos(std::clamp(glm::dot(q, P), -1., 1.));
+                    if (r < .04 || r > .2) continue; // 250 to 1270 km from the middle
+                    // The arm turns by 100 degrees on its way out, against the clock when a person looks from
+                    // above. On the southern half of the photo it turns with the clock, as a storm does
+                    // there.
+                    const double hand = P.z > 0 ? 1 : -1, turn = hand * (r - .04) / .16 * 1.75;
+                    const double angle = std::atan2(glm::dot(q, N), glm::dot(q, E));
+                    if (std::fabs(std::remainder(angle - turn, 2 * k::pi)) < .4) arm[size_t(j) * w + i] = 255;
+                }
+            const CloudShapes t = cloudShapes(arm.data(), w, h);
+            // The direction of the arm at some distances from the pole, seen from above this pole
+            double last = 0, turned = 0;
+            for (int ring = 0; ring < 7; ++ring) {
+                const double r = .06 + ring * .02, lat = pole * (k::pi / 2 - r);
+                double x = 0, y = 0;
+                for (int g = 0; g < 360; ++g) {
+                    const double lon = (g - 180) * k::pi / 180;
+                    const int i = std::min(int((g + .5) / 360 * w), w - 1);
+                    const int j = std::clamp(int((.5 - lat / k::pi) * h), 0, h - 1);
+                    const double s = t.shareAt(i, j);
+                    x += s * std::cos(lon);
+                    y += s * std::sin(lon) * pole; // from above the south pole, east goes with the clock
+                }
+                const double now = std::atan2(y, x);
+                if (ring) turned += std::remainder(now - last, 2 * k::pi);
+                last = now;
+            }
+            // A storm of the north pole turns against the clock (above zero), and one of the south pole with
+            // it.
+            right += turned * pole > .5 && turned * pole < 2;
+        }
+    check("the storms at both poles turn the right way", right == 6, right);
+
+    // 2. The real photo. Every program has the small copy. The full photo is in the map pack, thus a copy of
+    // the source code without the maps does not have it.
+    struct Photo {
+        const char *file;
+        std::string name;
+        double shares; // the largest difference from the ten numbers of the model
+    };
+
+    for (const Photo &p : {Photo{"data/earth_clouds.jpg", "small photo: ", .1},
+                           Photo{"assets/textures/8k_earth_clouds.jpg", "full photo: ", .02}}) {
+        int W = 0, H = 0, channels = 0;
+        uint8_t *real = stbi_load(findPath(p.file).c_str(), &W, &H, &channels, 1);
+        if (!real) {
+            printf("%s is not on this computer, thus the test leaves it out.\n", p.file);
+            continue;
+        }
+        const CloudShapes t = cloudShapes(real, W, H);
+        stbi_image_free(real);
+        pieces(t, least, most, all);
+        near((p.name + "the mean share is 1").c_str(), all, 1, .03);
+        check((p.name + "no piece of the planet is empty").c_str(), least > .75, least);
+        check((p.name + "no piece gets too much water").c_str(), most < 1.3, most);
+        // The model uses ten numbers in place of 33 million (Atmosphere::kShares): the means of the ten
+        // tenths of the area.
+        std::vector<double> area(256, 0);
+        double whole = 0;
+        for (int j = H / 6; j < H - H / 6; ++j)
+            for (int i = 0; i < W; i += 3) area[t.root[size_t(j) * W + i]] += std::cos(latOf(j, H));
+        for (double a : area) whole += a;
+        double worst = 0, left = whole / 10, sum = 0;
+        for (int b = 0, tenth = 0; b < 256 && tenth < 10; ++b) {
+            const double share = kShareMost * std::pow(b / 255., 3);
+            for (double a = area[b]; a > 0 && tenth < 10;) { // one byte can belong to two tenths
+                const double part = std::min(a, left);
+                sum += part * share;
+                a -= part;
+                left -= part;
+                if (left > 1e-9 * whole) break;
+                worst = std::max(worst, std::fabs(sum / (whole / 10) - Atmosphere::kShares[tenth++]));
+                sum = 0;
+                left = whole / 10;
+            }
+        }
+        check((p.name + "the ten numbers of the model describe the table").c_str(), worst < p.shares, worst);
+        // The table goes round the planet. Where it closes, two neighbours are as similar as everywhere else.
+        double seam = 0, inside = 0;
+        for (int j = H / 6; j < H - H / 6; ++j) {
+            const uint8_t *r = &t.root[size_t(j) * W];
+            seam += std::abs(int(r[0]) - int(r[W - 1]));
+            for (int i = 1; i <= 16; ++i)
+                inside += std::abs(int(r[i * W / 17]) - int(r[i * W / 17 - 1])) / 16.;
+        }
+        check((p.name + "no seam where the table closes").c_str(), seam < 1.6 * inside, seam / inside);
+        // Some clouds stand in the photo two times. The table must not show both (kTwins in cloudshapes.cpp).
+        // For each pair: the first place in the photo, and the way to its twin, in degrees. The table reads
+        // the photo at three places (kCopies). The number is the correlation of the two clouds in the table,
+        // 1 = the same.
+        double alike = 0;
+        for (const glm::dvec4 &twin :
+             {glm::dvec4(-98.9, 23.3, 4.5, -1.7), glm::dvec4(-108.5, 15.9, 3.7, -3.1),
+              glm::dvec4(137, 33.1, .4, -10.1), glm::dvec4(147.6, 22.9, 3.2, -.9)}) {
+            double most = -1;
+            for (int copy = 0; copy < 3; ++copy) {
+                const double shift = (copy == 0 ? 0 : copy == 1 ? 181 : 347) * 360. / 512;
+                auto root = [&](double lon, double lat) {
+                    if (copy == 2) lat = -lat; // this one is upside down
+                    const int i = int((lon - shift + 180 + 720) / 360 * W) & (W - 1);
+                    return double(t.root[size_t((90 - lat) / 180 * H) * W + i]);
+                };
+                double a = 0, b = 0, aa = 0, bb = 0, ab = 0, count = 0;
+                for (double y = -1.2; y <= 1.2; y += .05)
+                    for (double x = -1.2; x <= 1.2; x += .05) {
+                        const double p1 = root(twin.x + x, twin.y + y),
+                                     p2 = root(twin.x + twin.z + x, twin.y + twin.w + y);
+                        a += p1, b += p2, aa += p1 * p1, bb += p2 * p2, ab += p1 * p2, ++count;
+                    }
+                most = std::max(most, (ab - a * b / count) /
+                                          std::sqrt((aa - a * a / count) * (bb - b * b / count)));
+            }
+            printf("        cloud at %.0f E, %.0f N and its twin: correlation %.2f\n", twin.x, twin.y, most);
+            alike = std::max(alike, most);
+        }
+        check((p.name + "no cloud has a twin").c_str(), alike < .4, alike);
+    }
+}
+
+// The maps that say where the air stood before (engine/physics/ink.h). They let a cloud flow like ink in
+// water.
+static void inkMaps() {
+    const int nx = 512, ny = 256;
+    const double radius = 6.371e6, step = Atmosphere::kStep, deg = k::pi / 180;
+    Field none, calm; // no wind, and air that does not turn
+    none.make(nx, ny);
+    calm.make(Atmosphere::kWide, Atmosphere::kHigh);
+    auto at = [&](double lon, double lat) {
+        return vec3(dvec3(std::cos(lat) * std::cos(lon), std::cos(lat) * std::sin(lon), std::sin(lat)));
+    };
+    auto km = [&](vec3 a, vec3 b) { return glm::distance(a, b) * radius / 1000; };
+    // Places on the whole planet, also close to both poles
+    std::vector<vec3> places;
+    for (double lat = -89.5; lat < 90; lat += 7.1)
+        for (double lon = -179; lon < 180; lon += 23) places.push_back(at(lon * deg, lat * deg));
+
+    // 1. Still air stays where it is, also after a map has ended and a new one has begun.
+    InkMaps still;
+    still.reset(radius, 7.292e-5, 3);
+    still.resize(nx, ny);
+    still.strength = 0;
+    for (int n = 0; n < 30; ++n) still.move(step, none, none, none, none, calm, calm);
+    double worst = 0;
+    for (vec3 p : places) worst = std::max(worst, km(p, still.from(p)));
+    check("still air stays at its place (km)", worst < 1, worst);
+    check("a new map starts every ten hours", still.started() == 1 + int(29 * step / InkMaps::kEach),
+          still.started());
+
+    // 2. A wind that turns the whole air like a solid ball, round an axis through the equator. It blows over
+    //    both poles, where the lines of longitude meet. The place of 19 hours ago is known exactly: turn the
+    //    ball back.
+    const vec3 axis = glm::normalize(vec3(.8f, -.5f, .2f));
+    const double speed = 30 / radius; // 30 m/s at the most
+    Field u = none, v = none;
+    for (int j = 0; j < ny; ++j)
+        for (int i = 0; i < nx; ++i) {
+            const double lon = lonOf(i, nx), lat = latOf(j, ny);
+            const vec3 blow = glm::cross(axis, at(lon, lat)) * float(speed * radius);
+            const vec3 east = vec3(dvec3(-std::sin(lon), std::cos(lon), 0)),
+                       north = vec3(dvec3(-std::sin(lat) * std::cos(lon), -std::sin(lat) * std::sin(lon),
+                                          std::cos(lat)));
+            u.v[size_t(j) * nx + i] = glm::dot(blow, east);
+            v.v[size_t(j) * nx + i] = glm::dot(blow, north);
+        }
+    InkMaps ball;
+    ball.reset(radius, 7.292e-5, 3);
+    ball.resize(nx, ny);
+    ball.strength = 0;
+    const int steps = 38;
+    for (int n = 0; n < steps; ++n) ball.move(step, u, v, u, v, calm, calm);
+    const double angle = speed * step * steps;
+    double way = 0;
+    worst = 0;
+    for (vec3 p : places) {
+        const vec3 q = p * float(std::cos(angle)) - glm::cross(axis, p) * float(std::sin(angle)) +
+                       axis * glm::dot(axis, p) * float(1 - std::cos(angle)); // the formula of Rodrigues
+        worst = std::max(worst, km(q, ball.from(p)));
+        way = std::max(way, km(q, p));
+    }
+    check("the air moved 2000 km (km)", way > 1900, way);
+    check("the maps find the way back, also over the poles (km)", worst < 25, worst); // a cell is 78 km wide
+
+    // 3. The small eddies. Their wind turns, but it never flows together: it can bring no water from
+    // anywhere.
+    InkMaps eddies;
+    eddies.reset(radius, 7.292e-5, 3);
+    eddies.resize(nx, ny);
+    for (int n = 0; n < 34; ++n) eddies.move(step, none, none, none, none, calm, calm);
+    Field eu = none, ev = none;
+    eddies.addWind(eu, ev);
+    double spread = 0, turn = 0, tropics = 0, belts = 0, tropicArea = 0, beltArea = 0;
+    for (int j = 20; j < ny - 20; ++j) {
+        const double lat = latOf(j, ny), c = std::cos(lat), dl = 2 * k::pi / nx, dp = k::pi / ny;
+        for (int i = 0; i < nx; ++i) {
+            const double ux = (eu.at(i + 1, j) - eu.at(i - 1, j)) / (2 * dl),
+                         vx = (ev.at(i + 1, j) - ev.at(i - 1, j)) / (2 * dl);
+            const double uy = (eu.at(i, j - 1) * std::cos(latOf(j - 1, ny)) -
+                               eu.at(i, j + 1) * std::cos(latOf(j + 1, ny))) /
+                              (2 * dp),
+                         vy = (ev.at(i, j - 1) * std::cos(latOf(j - 1, ny)) -
+                               ev.at(i, j + 1) * std::cos(latOf(j + 1, ny))) /
+                              (2 * dp);
+            if (std::fabs(lat) < 60 * deg) {
+                spread += (ux + vy) * (ux + vy) / c;
+                turn += (vx - uy) * (vx - uy) / c;
+            }
+            const double e = c * (eu.at(i, j) * eu.at(i, j) + ev.at(i, j) * ev.at(i, j));
+            if (std::fabs(lat) < 15 * deg) tropics += e, tropicArea += c;
+            if (std::fabs(lat) > 35 * deg && std::fabs(lat) < 60 * deg) belts += e, beltArea += c;
+        }
+    }
+    check("the eddies turn and do not spread out", std::sqrt(spread / turn) < .05, std::sqrt(spread / turn));
+    // The three sizes together: .9 m/s * sqrt(1 + .64 + .36), and 1.55 m/s in the belts of the storms. After
+    // 17 hours they have 90 % of this.
+    near("speed of the eddies in the tropics (m/s)", std::sqrt(tropics / tropicArea), 1.16, .2);
+    near("speed of the eddies in the belts of the storms (m/s)", std::sqrt(belts / beltArea), 2.0, .2);
+
+    // 4. The eddies pull a cloud out in one direction and make it narrow in the other. Its area stays the
+    // same.
+    double pulled = 0, kept = 0;
+    int count = 0;
+    for (double lat : {-50., -42., 38., 46., 54.})
+        for (double lon = -178; lon < 180; lon += 9) {
+            const double d = 30e3 / radius; // two neighbours, 30 km to the east and to the north
+            const vec3 p = at(lon * deg, lat * deg), q = eddies.from(p),
+                       a = eddies.from(at(lon * deg + d / std::cos(lat * deg), lat * deg)) - q,
+                       b = eddies.from(at(lon * deg, lat * deg + d)) - q;
+            const double aa = glm::dot(a, a) / (d * d), bb = glm::dot(b, b) / (d * d),
+                         ab = glm::dot(a, b) / (d * d);
+            const double area =
+                std::sqrt(std::max(aa * bb - ab * ab, 0.)); // of the small square, 1 at the start
+            const double largest = .5 * (aa + bb + std::sqrt((aa - bb) * (aa - bb) + 4 * ab * ab));
+            pulled += std::sqrt(largest);
+            kept += area;
+            ++count;
+        }
+    check("the eddies pull the cloud into threads", pulled / count > 1.25, pulled / count);
+    near("and the area of the cloud stays the same", kept / count, 1, .04);
+
+    // 5. The same seed gives the same clouds.
+    InkMaps again, other;
+    again.reset(radius, 7.292e-5, 3);
+    other.reset(radius, 7.292e-5, 4);
+    again.resize(nx, ny);
+    other.resize(nx, ny);
+    for (int n = 0; n < 34; ++n) {
+        again.move(step, none, none, none, none, calm, calm);
+        other.move(step, none, none, none, none, calm, calm);
+    }
+    double same = 0, differ = 0;
+    for (vec3 p : places) {
+        same = std::max(same, km(eddies.from(p), again.from(p)));
+        differ = std::max(differ, km(eddies.from(p), other.from(p)));
+    }
+    check("the same seed gives the same clouds (km)", same == 0, same);
+    check("another seed gives other clouds (km)", differ > 20, differ);
+
+    // 6. A slow computer uses fewer cells. The clouds must not jump when the program changes over.
+    eddies.resize(nx / 2, ny / 2);
+    double jump = 0;
+    for (vec3 p : places) jump += km(eddies.from(p), again.from(p)) / places.size();
+    check("with half of the cells the clouds stay at their places (km)", jump < 6, jump);
+    eddies.resize(nx, ny);
+
+    // 7. What the graphics card gets: the newest map first, and rows behind each pole that go on at the other
+    // side.
+    const InkPicture picture = ball.picture();
+    check("the picture holds two maps", picture.chain.size() == 2, double(picture.chain.size()));
+    check("the first one is the young one",
+          picture.chain[0].age < picture.chain[1].age && std::fabs(picture.chain[1].age - steps * step) < 1,
+          picture.chain[0].age / 3600);
+    const InkSheet &sheet = *picture.chain[0].sheet;
+    const int e = InkMaps::kEdge;
+    check("the picture has the rows behind the poles", sheet.width == nx && sheet.height == ny + 2 * e,
+          sheet.height);
+    auto old = [&](int i, int line, vec3 here) { // the old place that the shader works out
+        const int16_t *o = &sheet.way[(size_t(line) * nx + (i & (nx - 1))) * 4];
+        return glm::normalize(here + 2.f * vec3(o[0], o[1], o[2]) / 32767.f);
+    };
+    double wrong = 0, behind = 0;
+    for (int i = 0; i < nx; i += 5) {
+        for (int j = 0; j < ny; j += 3) {
+            const vec3 p = at(lonOf(i, nx), latOf(j, ny));
+            wrong = std::max(wrong, km(old(i, j + e, p), ball.from(p, 1)));
+        }
+        for (int q = 1; q <= e;
+             ++q) { // the row q behind the north pole is the row q - 1 at the opposite longitude
+            const vec3 p = at(lonOf((i + nx / 2) & (nx - 1), nx), latOf(q - 1, ny));
+            behind = std::max(behind, km(old(i, e - q, p), ball.from(p, 1)));
+        }
+    }
+    check("16 bits are enough for the way back (km)", wrong < 1.5, wrong);
+    check("a row behind the pole continues at the other side (km)", behind < 1.5, behind);
+
+    // 8. Each new map shows another part of the photo, or a cloud would grow again at the place where it
+    // faded.
+    double nearest = 1;
+    for (int id = 1; id < 60; ++id)
+        for (int back = 1; back <= std::min(id, 4); ++back) {
+            const double d = std::fabs(InkMaps::photoOf(id).shift - InkMaps::photoOf(id - back).shift);
+            nearest = std::min(nearest, std::min(d, 1 - d));
+        }
+    check("the next maps read other parts of the photo", nearest > .14, nearest);
+
+    // 9. The shield of a hurricane turns with the ink: against the clock in the north, like a wheel in the
+    //    middle and slower toward its edge. In the south it turns the other way. The result counts in turns
+    //    of the wheel.
+    const int five = 10; // steps
+    auto shieldTurns = [&](double lat0) {
+        StarLight sun; // the season does not matter here
+        Atmosphere air;
+        air.reset(AirSetup{}, sun, 4);
+        const int maps = air.ink().started();
+        while (air.ink().started() == maps) air.step(sun); // until a new map begins
+        air.addCyclone(150 * deg, lat0 * deg, 50);
+        const int id = air.cyclones().back().id;
+        auto middle = [&]() {
+            for (const Cyclone &c : air.cyclones())
+                if (c.id == id) return dvec2(c.lon, c.lat);
+            return dvec2(0);
+        };
+        const dvec2 first = middle();
+        for (int n = 0; n < five; ++n) air.step(sun);
+        const dvec2 now = middle();
+        dvec2 turned(0); // near the eye, and near the edge
+        for (int ring = 0; ring < 2; ++ring)
+            for (int q = 0; q < 12; ++q) {
+                const double r = (ring ? 330e3 : 130e3) / radius, a = q * k::pi / 6;
+                const double lat = now.y + r * std::sin(a), lon = now.x + r * std::cos(a) / std::cos(now.y);
+                const vec3 p = air.ink().from(at(lon, lat), 1);
+                const double wasLat = std::asin(p.z), wasLon = std::atan2(p.y, p.x);
+                const double before = std::atan2(wasLat - first.y, (wasLon - first.x) * std::cos(first.y));
+                turned[ring] += std::remainder(a - before, 2 * k::pi) / 12;
+            }
+        return turned / (Atmosphere::shieldTurn(50) * step * five);
+    };
+    dvec2 northern, southern;
+    together({[&] { northern = shieldTurns(16); }, [&] { southern = shieldTurns(-16); }});
+    check("the shield of a hurricane turns against the clock", northern.x > .4 && northern.x < 1.2,
+          northern.x);
+    check("its edge turns slower than its middle", northern.y < .7 * northern.x && northern.y > 0,
+          northern.y);
+    check("in the south the shield turns with the clock", southern.x < -.4 && southern.x > -1.2, southern.x);
+
+    // 10. In a low the small eddies turn the same way as the low, because the air flows together there. The
+    //     middle of an eddy is narrow and strong, and the air round it turns the other way slowly. Thus the
+    //     cube of the spin tells which way the middles turn: above zero = against the clock.
+    Field lows;
+    lows.make(Atmosphere::kWide, Atmosphere::kHigh);
+    for (int j = 0; j < lows.ny; ++j)
+        for (int i = 0; i < lows.nx; ++i)
+            lows.v[size_t(j) * lows.nx + i] = latOf(j, lows.ny) > 0 ? 5e-5f : -5e-5f;
+    InkMaps stormy;
+    stormy.reset(radius, 7.292e-5, 3);
+    stormy.resize(nx, ny);
+    for (int n = 0; n < 34; ++n) stormy.move(step, none, none, none, none, lows, lows);
+    Field su = none, sv = none;
+    stormy.addWind(su, sv);
+    double lean[2]; // north, south
+    for (int half = 0; half < 2; ++half) {
+        double two = 0, three = 0, area = 0;
+        for (int j = 1; j < ny - 1; ++j) {
+            const double lat = latOf(j, ny) * (half ? -1 : 1), c = std::cos(lat);
+            if (lat < 35 * deg || lat > 60 * deg) continue;
+            for (int i = 0; i < nx; ++i) {
+                const double z = (sv.at(i + 1, j) - sv.at(i - 1, j)) / (4 * k::pi / nx) / c -
+                                 (su.at(i, j - 1) - su.at(i, j + 1)) / (2 * k::pi / ny);
+                two += c * z * z;
+                three += c * z * z * z;
+                area += c;
+            }
+        }
+        lean[half] = three / area / std::pow(two / area, 1.5);
+    }
+    check("in the lows of the north the eddies turn against the clock", lean[0] > .4, lean[0]);
+    check("in the lows of the south they turn with the clock", lean[1] < -.4, lean[1]);
 }
 
 static void weather() {
@@ -3484,6 +3972,23 @@ static void weather() {
         // picture, thus it must agree with the ephemeris.
         const StarLight later = spring.after(92.8 * k::day, 7.292e-5);
         near("after(): 93 days later it is summer", later.lat * deg, 23.44, .01);
+        // realEarth() knows the orbit of the Earth in closed form. The measured sea needs it when the user
+        // has moved the Earth, thus it must agree with the ephemeris on each day.
+        double season = 0, light = 0;
+        for (int month = 1; month <= 12; ++month) {
+            const StarLight now = lightOn(month, 11), real = realEarth(now.yearPart);
+            season = std::max(season, std::fabs(std::remainder(now.season - real.season, 2 * k::pi)) * deg);
+            light = std::max(light, std::fabs(now.light - real.light));
+        }
+        check("realEarth(): the season of each month (degrees)", season < .8, season);
+        check("realEarth(): the light of each month", light < .002, light);
+        // The user can make gravity stronger. A planet on a circle then goes round faster, and its light
+        // stays the same.
+        const double mu = 1.9 * planets[0].gm, r = k::au_km;
+        const StarLight strong = starLight({-r, 0, 0}, {0, std::sqrt(mu / r), 0}, mu, dmat3(1), 1, k::epoch);
+        near("1.9 times the gravity: the light of a circle stays the same", strong.flux, 340.25, 1e-6);
+        near("and the year becomes shorter (days)", strong.yearSeconds / k::day, 365.25 / std::sqrt(1.9),
+             1e-3);
     }
 
     // 6. The climate. It follows from the light alone: how much there is, and where it falls.
@@ -3579,25 +4084,15 @@ static bool sane(const Atmosphere &w) {
            sane(w.rising(), -1e-2f, 1e-2f);
 }
 
-// Runs all jobs side by side, each on a thread of its own. A job writes only its own results. The checks come
-// after the last job, because the counters of the tests belong to one thread.
-static void together(const std::vector<std::function<void()>> &jobs) {
-    std::vector<std::thread> threads;
-    for (const auto &job : jobs)
-        threads.emplace_back([&job] {
-            workAlone();
-            job();
-        });
-    for (std::thread &t : threads) t.join();
-}
-
 // One world after its first weeks and one day more.
 struct WorldRun {
     std::string name;
     AirSetup air;
     StarLight sun;
     WeatherReport report;
-    double jet = 0, storm = 0; // the fastest wind of the high layer, and of a hurricane, m/s
+    double jet = 0,
+           storm = 0; // the fastest wind of the high layer at the end, and the one of a hurricane, m/s
+    double gust = 0;  // the fastest wind of the high layer in the whole day, m/s
     bool finite = false;
 
     void run() {
@@ -3606,6 +4101,7 @@ struct WorldRun {
         w.reset(air, s, 1);
         for (int n = 0; n < 48; ++n) {
             w.step(s = s.after(Weather::kStep, air.spin));
+            gust = std::max(gust, w.fastest());
             for (const Cyclone &c : w.cyclones()) storm = std::max(storm, c.wind);
         }
         finite = sane(w) && std::isfinite(storm);
@@ -3625,14 +4121,16 @@ static bool rightSize(const Weather &w) {
 // One planet with bands after its first days and one day more.
 struct BandRun {
     const char *name;
-    int fine = 2; // 2 = the two lowest levels of the picture quality, 4 = the levels above them
+    int fine = 2;    // 2 = the two lowest levels of the picture quality, 4 = the levels above them
+    double spin = 1; // the handle "Speed of rotation"
     int bands = 0, spread = 0, width = 0;
     double jet = 0;
     bool fits = false;
 
     void run() {
         float cloudy = 0;
-        const AirSetup a = airOf(name, *infoFor(name), 10, cloudy);
+        AirSetup a = airOf(name, *infoFor(name), 10, cloudy);
+        a.spin *= spin;
         Weather w;
         const StarLight s;
         w.reset(a, s, fine);
@@ -3698,8 +4196,25 @@ static void worlds() {
         s.yearSeconds = 3.156e7 * std::exp(r.range(-3, 3));
         s.season = r.range(0, 6.28);
     }
+    // A small cold planet of the Forge: 1e23 kg at 1.45 au. Its cells are narrow, and with one step in each
+    // half hour the wind jumped between 0 and 340 m/s.
+    WorldRun small;
+    small.name = "small cold planet";
+    small.air.radius = 1.783e6;
+    small.air.gravity = k::G * 1e23 / (1.783e6 * 1.783e6);
+    small.air.airDensity = .25;
+    small.air.meanT = 236;
+    small.air.poleDrop = 72;
+    small.air.water = .4;
+    small.air.seed = 11;
+    small.air.flux = small.sun.flux = 1361. / 4 / (1.45 * 1.45);
+    small.air.ground = std::make_shared<Surface>(Surface::invent(.4, 8000, 11, 256, 128));
+    small.sun.season = .7;
+    small.sun.yearSeconds *= std::pow(1.45, 1.5);
     // 4. The planets with bands. The last one is Jupiter again, with the finer picture.
-    BandRun giants[] = {{"Jupiter"}, {"Saturn"}, {"Uranus"}, {"Neptune"}, {"Jupiter", 4}};
+    //    The three after it turn faster than in nature.
+    BandRun giants[] = {{"Jupiter"},    {"Saturn"},        {"Uranus"},       {"Neptune"},
+                        {"Jupiter", 4}, {"Jupiter", 2, 2}, {"Saturn", 2, 3}, {"Neptune", 2, 4}};
     // 5. The pictures of the Earth at each quality. The quality changes while the weather runs.
     int widths[3] = {};
     bool earthFits = true;
@@ -3718,7 +4233,7 @@ static void worlds() {
         }
     };
 
-    std::vector<WorldRun *> all = {&real, &desert, &frozen, &hot, &mars};
+    std::vector<WorldRun *> all = {&real, &desert, &frozen, &hot, &mars, &small};
     for (WorldRun &w : extreme) all.push_back(&w);
     std::vector<std::function<void()>> jobs;
     for (WorldRun *w : all) jobs.push_back([w] { w->run(); });
@@ -3736,6 +4251,7 @@ static void worlds() {
         bad += !ok;
     }
     check("every world stays finite", bad == 0, bad);
+    check("the wind of a small cold planet does not jump (m/s)", small.gust < 120, small.gust);
     check("an Earth without water has no cloud", desert.report.white < 1e-3, desert.report.white);
     check("and no rain", desert.report.rain < 1e-3, desert.report.rain);
     check("half of the light: the Earth freezes", frozen.report.ground < 250, frozen.report.ground);
@@ -3755,8 +4271,10 @@ static void worlds() {
     // The storms of a giant come from its jets, and the picture holds only the difference to the mean of each
     // circle of latitude. A map that is the same everywhere would mean that the model found no vortices.
     for (const BandRun &g : giants) {
-        printf("        %-8s %2d bands, jet %3.0f m/s, spread %d\n", g.name, g.bands, g.jet, g.spread);
+        printf("        %-8s rotation %.0f: %2d bands, jet %3.0f m/s, spread %d\n", g.name, g.spin, g.bands,
+               g.jet, g.spread);
         check("the model finds vortices in the bands", g.spread > 10, g.spread);
+        check("the wind of a giant does not grow without an end", g.jet < 250, g.jet);
     }
     check("Jupiter has more than 8 bands of wind", giants[0].bands > 8, giants[0].bands);
     bool giantsFit = true;
@@ -3767,10 +4285,11 @@ static void worlds() {
     check("the picture of the Earth has the size that it reports, at each quality", earthFits);
     check("the Earth has 256 or 512 pixels around it",
           widths[0] == 256 && widths[1] == 512 && widths[2] == 256, widths[1]);
-    for (const char *name : {"Venus", "Titan"}) { // thick haze: a model would cost time and show nothing
+    // Thick haze, or air that is 100 000 times thinner than ours: a model would cost time and show nothing.
+    for (const char *name : {"Venus", "Titan", "Pluto"}) {
         cloudy = 1;
         airOf(name, *infoFor(name), 5, cloudy);
-        check("no model runs below thick haze", cloudy == 0, cloudy);
+        check("no model runs where no cloud is visible", cloudy == 0, cloudy);
     }
 
     // 6. The surface of the Sun. The cells of convection (granulation) carry a difference of
@@ -3834,6 +4353,17 @@ static void handles() {
         {"water 1.4", [](AirSetup &a, StarLight &) { a.water = std::min(1., a.water * 1.4); }},
         {"thin air 0.1", [](AirSetup &a, StarLight &) { a.airDensity *= .1; }},
         {"thick air 6", [](AirSetup &a, StarLight &) { a.airDensity *= 6; }},
+        // The Sun with 0.55 of its mass: the orbit of the Earth then reaches from 1 to 8.6 au. The year has
+        // the light of the mean distance, 4.8 au. At the near point the Earth gets 23 times as much.
+        {"a long narrow orbit, near",
+         [](AirSetup &, StarLight &s) { s.flux /= 23, s.light = 22.7, s.yearSeconds *= 14.2; }},
+        {"a long narrow orbit, far",
+         [](AirSetup &, StarLight &s) { s.flux /= 23, s.light = .31, s.yearSeconds *= 14.2; }},
+        {"a cold world at 7 au",
+         [](AirSetup &a, StarLight &s) {
+             a.climate = nullptr, a.meanT = 75, a.poleDrop = 135; // its poles would have less than 0 K
+             a.flux = s.flux = 340.25 / 49, s.yearSeconds *= 18.5;
+         }},
         {"rotation 0", [](AirSetup &a, StarLight &) { a.spin = 0; }},
         {"rotation 2.6", [](AirSetup &a, StarLight &) { a.spin *= 2.6; }},
         {"rotation 8", [](AirSetup &a, StarLight &) { a.spin *= 8; }},
@@ -3875,7 +4405,9 @@ static void handles() {
     int bad = 0;
     double strongest = 0;
     for (const WorldRun &w : run) {
-        const bool ok = w.finite && w.jet < 175;
+        // A wind of 170 m/s is only the value of the brake: the model then gives no answer (see findWinds()).
+        // No ground is colder than 20 K.
+        const bool ok = w.finite && w.jet < 160 && w.report.ground >= 20;
         printf(
             "        %-22s ground %3.0f K, jet %3.0f m/s, rain %5.2f mm, hurricanes %d up to %3.0f m/s, %s\n",
             w.name.c_str(), w.report.ground, w.jet, w.report.rain, w.report.hurricanes, w.storm,
@@ -4728,6 +5260,8 @@ int main(int argc, char **argv) {
                                                {"weather", weather},
                                                {"earth", earthWeather},
                                                {"cloudlook", shaderCloud},
+                                               {"shapes", shapes},
+                                               {"ink", inkMaps},
                                                {"worlds", worlds},
                                                {"handles", handles},
                                                {"live", liveWeather},

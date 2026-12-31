@@ -238,6 +238,20 @@ StarLight starLight(dvec3 toStar, dvec3 velocity, double mu, const dmat3 &axes, 
     return s;
 }
 
+StarLight realEarth(double yearPart) {
+    // The Earth is nearest to the Sun on 4 January. From there it goes round almost evenly; the equation of
+    // the centre gives the small difference, because the orbit is not quite a circle (e = 0.0167).
+    const double e = .0167, even = 2 * k::pi * (yearPart - 3 / 365.2422);
+    const double angle = even + 2 * e * std::sin(even) + 1.25 * e * e * std::sin(2 * even);
+    const double closer = (1 + e * std::cos(angle)) / (1 - e * e); // half axis over distance
+    StarLight s; // the other values with which this struct starts are the ones of the Earth
+    s.yearPart = yearPart;
+    s.season =
+        std::remainder(angle + 282.94 * k::pi / 180, 2 * k::pi); // from the spring equinox to this point
+    s.light = closer * closer;
+    return s;
+}
+
 // ---- Weather: one front for both kinds of air --------------------------------------------------------
 
 // The two models are only named in the header, thus the file that knows them must make and destroy them.
@@ -294,6 +308,8 @@ void Weather::paint() {
         wide = high = 0;
     }
 }
+
+InkPicture Weather::ink() { return done && land ? land->inkPicture() : InkPicture{}; }
 
 WeatherReport Weather::report() const {
     WeatherReport r;
@@ -585,11 +601,13 @@ AirSetup airOf(const std::string &name, const BodyInfo &b, double gravity, float
         if (f->spinDays > 0) a.spin = 2 * k::pi / (f->spinDays * k::day);
     } else {
         // A body that the table does not hold. A thick atmosphere carries the heat to the pole and
-        // makes the difference small; a thin one lets the pole become very cold.
+        // makes the difference small; a thin one lets the pole become very cold. A small body gets no
+        // weather, because nothing of it would be visible: the air of Pluto is 100 000 times thinner than
+        // ours.
         a.poleDrop = std::clamp(60 / (1 + b.airDensity), 3., 80.);
         a.water = b.tempK > 250 && b.tempK < 330 ? .5 : 0;
-        cloudy = b.radius > 20000 ? 1.f : .45f;
         a.banded = b.radius > 20000;
+        cloudy = a.banded ? 1.f : 0.f;
         if (a.banded) a.gasConstant = 3700;
         // A body whose table holds no rotation always shows the same side to its planet. Ten days is
         // then a fair guess for the turn: most large moons need between two and twenty.

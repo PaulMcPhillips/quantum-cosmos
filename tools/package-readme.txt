@@ -22,7 +22,8 @@ YOU NEED
 
 MAPS OF THE PLANETS
   This package holds no maps, because they need 220 MB. The program starts
-  without them, but the planets get invented surfaces.
+  without them, but the planets get invented surfaces. Their weather works
+  without the maps too.
   Get them in one step: open QuantumCosmos-{VERSION}-maps.zip into this folder.
   Or build them again from the original files with Python 3:
       python tools/fetch_data.py textures maps

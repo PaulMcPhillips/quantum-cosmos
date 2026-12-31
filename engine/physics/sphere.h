@@ -56,6 +56,12 @@ inline double latOf(int j, int ny) { return k::pi / 2 - (j + .5) * k::pi / ny; }
 
 inline double lonOf(int i, int nx) { return -k::pi + (i + .5) * 2 * k::pi / nx; }
 
+// How much a latitude belongs to the belt of the storms, 0 = tropics, 1 = storms.
+inline double stormBelt(double lat) {
+    const double x = std::min(std::max((std::fabs(lat) * 180 / k::pi - 15) / 18, 0.), 1.);
+    return x * x * (3 - 2 * x);
+}
+
 // ---- Reading between the cells ---------------------------------------------------------------------
 //
 // The models move their fields with the wind in this way: each cell looks back along the wind to the

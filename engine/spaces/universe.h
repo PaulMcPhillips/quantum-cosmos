@@ -37,6 +37,7 @@ public:
     std::vector<Body> bodies;
     int known = 0;
     std::vector<CustomBody> custom;
+    int made = 0; // objects that the player has made so far. The next one gets the next number
     std::optional<CustomBody> toAdd; // update() adds this object when the calculation is ready
     std::vector<Moon> moons;
     std::vector<SmallBody> asteroids, comets;

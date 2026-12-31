@@ -275,16 +275,22 @@ void PlanetPainter::draw(Renderer &r, const PlanetLook &p) {
     s.set("uStorms", sim ? p.cyclones : 0);
     if (sim) {
         s.set("uSimTime", p.cloudTime);
-        s.set("uFlow", p.cloudFlow);
-        s.set("uFlowShift", p.cloudShift2);
         s.set("uPerMetre", p.cloudPerMetre);
+        s.set("uInkMaps", p.inkMaps);
+        if (p.inkMaps) {
+            s.set("uInkFrom", p.inkFrom);
+            s.set("uInkTime", p.inkTime);
+            s.set("uInkMap", p.inkMap, p.inkMaps);
+        }
         s.set("uWork", p.cloudWork);
         if (p.cyclones) {
             s.set("uStorm", p.cyclone, p.cyclones);
             s.set("uStormNow", p.cycloneNow, p.cyclones);
+            s.set("uStormWay", p.cycloneWay, p.cyclones);
+            s.set("uShieldOut", p.shieldOut);
         }
     }
-    const GLuint tex[10] = {p.day,
+    const GLuint tex[11] = {p.day,
                             p.night,
                             p.cloudMap,
                             p.ringMap,
@@ -293,8 +299,9 @@ void PlanetPainter::draw(Renderer &r, const PlanetLook &p) {
                             moving ? p.plateData : 0,
                             p.cloudSim,
                             p.cloudWind,
-                            p.cloudGrain};
-    glBindTextures(0, 10, tex);
+                            p.cloudShapes,
+                            p.cloudInk};
+    glBindTextures(0, 11, tex);
     if (!vao) glCreateVertexArrays(1, &vao);
     r.blend(1);
     glBindVertexArray(vao);

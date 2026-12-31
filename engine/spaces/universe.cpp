@@ -222,6 +222,7 @@ void UniverseSpace::addCustom(const CustomBody &c) {
     bodies.push_back(b);
     host.push_back(-1);
     custom.push_back(c);
+    custom.back().id = ++made;
 }
 
 // The plate tectonics can ask for a different date or speed of the calendar.
@@ -753,7 +754,8 @@ void UniverseSpace::drawBody(const View &v, const std::string &nm, dvec3 pos, do
     // The weather. It only runs for a body that is large on the screen, because a storm that is smaller
     // than some pixels cannot be seen. The plate tectonics uses the same cloud layer, thus it comes first.
     const float pixels = engine.onScreen(v, rad, dist);
-    if (showClouds && !(tect.on && tect.body == nm) && weather.wants(nm, pixels)) {
+    const int id = cb ? cb->id : 0;
+    if (showClouds && !(tect.on && tect.body == nm) && weather.wants(nm, id, pixels)) {
         const BodyInfo *info = cb ? nullptr : b ? b : infoFor(nm);
         // The body that goes round the star: a moon has the year of its planet.
         int orbiter = cb ? 0 : bodyIndex(moon >= 0 ? moons[moon].parent : nm);
@@ -761,17 +763,23 @@ void UniverseSpace::drawBody(const View &v, const std::string &nm, dvec3 pos, do
             if (own(i) == cb) orbiter = i;
         const int star = sky.first.index;
         if ((cb || (info && info->airDensity > 0)) && orbiter > 0 && orbiter != star && sky.first.light > 0) {
+            // Where the star stands and how strong it is. This gives the climate, the season and the day. The
+            // user can change the strength of gravity (gScale); the orbits then follow the new law, thus the
+            // weather must too.
+            const StarLight light =
+                starLight(R[star] - R[orbiter], V[orbiter] - V[star],
+                          (gms[star] + gms[orbiter]) * grav.gScale, dmat3(p.rot), sky.first.light, jd);
             // The gravity at the surface, g = GM / r^2. It sets the height of the air.
-            const double gm = moon >= 0 ? moons[moon].gm : gms[orbiter]; // km^3/s^2
+            const double gm = (moon >= 0 ? moons[moon].gm : gms[orbiter]) * grav.gScale; // km^3/s^2
             const double radius = cb ? cb->radiusKm : info->radius, gravity = gm * 1e3 / (radius * radius);
             float cloudy = 0; // stays 0 when this body has no weather
-            const AirSetup air =
-                cb ? airOf(p, radius, gravity, sky.first.light, cloudy) : airOf(nm, *info, gravity, cloudy);
-            // Where the star stands and how strong it is. This gives the climate, the season and the day.
-            const StarLight light = starLight(R[star] - R[orbiter], V[orbiter] - V[star],
-                                              gms[star] + gms[orbiter], dmat3(p.rot), sky.first.light, jd);
+            // The climate of a made planet follows from the light at the mean distance of its orbit (1 = the
+            // light at the Earth). With the light of this moment, the climate would depend on the day on
+            // which the weather starts.
+            const AirSetup air = cb ? airOf(p, radius, gravity, light.flux * 4 / 1361, cloudy)
+                                    : airOf(nm, *info, gravity, cloudy);
             weather.setLevel(engine.quality.level);
-            weather.apply(p, nm, air, cloudy, pixels, (jd - weatherJd) * k::day, engine.wall, light);
+            weather.apply(p, nm, id, air, cloudy, pixels, (jd - weatherJd) * k::day, light);
         }
     }
     planet.draw(r, p);
@@ -819,6 +827,7 @@ void UniverseSpace::draw(const View &v) {
     auto &r = engine.r;
     r.ao = 0;
     tect.prepare(engine.ov.plates);
+    weather.tick(engine.wall);
     meter(v);
     r.exposure = float(1.12 * eye.exposure);
     r.bloom = float(glm::mix(.06, .012, eye.dark)); // little glow: space has no air that scatters light

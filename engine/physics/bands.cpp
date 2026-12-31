@@ -56,7 +56,16 @@ void BandedAir::reset(const AirSetup &s, int nx, int ny, const std::atomic<bool>
     for (int n = 0; n < 432 && !(stop && *stop); ++n) step(1800);
 }
 
-void BandedAir::step(double dt) {
+// The longest waves of the planet go round it in one of its days. This model takes simple steps forward, and
+// such a step must be short against the day, or these waves grow without an end. Half an hour is just short
+// enough for Jupiter, which turns in 10 hours. When the user lets a giant turn faster, the step has some
+// parts.
+void BandedAir::step(double seconds) {
+    const int parts = std::clamp(int(std::ceil(seconds * set.spin / .32)), 1, 24);
+    for (int n = 0; n < parts; ++n) advance(seconds / parts);
+}
+
+void BandedAir::advance(double dt) {
     const int nx = vort.nx, ny = vort.ny;
     const double a = set.radius, dphi = k::pi / ny, dlam = 2 * k::pi / nx, c2 = wave * wave;
     if (std::fabs(dt - helmDt) > helmDt * .01) { // the half-implicit step needs a solver for this dt

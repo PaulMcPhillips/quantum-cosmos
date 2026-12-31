@@ -27,16 +27,21 @@ layout(binding = 4) uniform sampler2D uHeight;
 // in each second. The shader always holds two of them, the one before this moment and the one after it.
 layout(binding = 7) uniform sampler2DArray uSky;   // low cloud, ice cloud, how broken it is, thunder
 layout(binding = 8) uniform sampler2DArray uWinds; // low wind to the east and north, high wind to the east and north
-layout(binding = 9) uniform sampler3D uGrain;      // noise for the small shapes: round heaps, soft veils
+layout(binding = 9) uniform sampler2D uShapes;     // how the water is shared out inside a field of cloud, see shareAt()
+layout(binding = 10) uniform sampler2DArray uInk;  // the maps that say where the air stood before, see inkAt()
 uniform int uSim;
-uniform int uWork;        // 0 = least work, 1 = relief and shadow of the small shapes, 2 = smaller shapes too
+uniform int uWork;        // 0 = least work, 1 = relief, shadow and lightning, 2 = the smallest heaps too
 uniform float uSimMix;    // 0 = only the cloud map of the body, 1 = only the model
 uniform float uPerMetre;  // radians of arc for each metre along the ground, = 1 / radius
 uniform vec4 uSimTime;    // place between the pictures (0 to 1), s since the first, s until the second, first layer
-uniform vec4 uFlow;       // the two times of the small shapes in s, weight of the first, blocks of noise per radius
-uniform vec2 uFlowShift;  // the place in the noise from which each of the two readings starts
-uniform vec4 uStorm[6], uStormNow[6]; // hurricanes: direction, radius | strength, turn in 1/s, twist, radius of the eye
+uniform int uInkMaps;     // the number of maps of the ink, 0 to 2
+uniform float uInkFrom;   // layer of the newest map in the first picture, -1 = it did not exist yet
+uniform vec3 uInkTime;    // s since the first picture (or since the newest map started), s until the second, place
+uniform vec4 uInkMap[2];  // age in hours | where it reads the photo: movement along the equator, upside down | layer
+// Hurricanes: direction, radius | strength, turn of the shield (1/s), r0 of the shield, radius of the eye
+uniform vec4 uStorm[10], uStormNow[10], uStormWay[10];
 uniform int uStorms;
+uniform float uShieldOut; // the wind out of a hurricane over the wind round it, Atmosphere::kShieldOut
 
 // ---- Moving plates. Two cube maps hold the crust of one moment in geological time.
 layout(binding = 5) uniform usamplerCube uPlateId;  // number of the crust piece
@@ -127,6 +132,23 @@ vec4 smoothMap(sampler2DArray t, vec2 uv, float layer) {
                mix(textureLod(t, vec3(b.x, a.y, layer), 0.), textureLod(t, vec3(a, layer), 0.), s.x), s.y);
 }
 
+// The same curve from 16 single readings with exact weights. The filter of the graphics card knows only 256 steps
+// between two pixels. On the ink maps one step is 300 m wide. When the camera is near, a pixel of the screen is not much
+// larger, and these steps would give smooth cloud a grain like sand.
+vec4 exactMap(sampler2DArray t, vec2 uv, float layer) {
+    ivec2 size = textureSize(t, 0).xy;
+    vec2 x = uv * vec2(size) - .5, f = fract(x), g = 1. - f;
+    ivec2 first = ivec2(floor(x)) - 1;
+    vec2 w0 = g * g * g / 6., w1 = 2. / 3. - f * f * (2. - f) * .5, w2 = 2. / 3. - g * g * (2. - g) * .5, w3 = f * f * f / 6.;
+    vec4 wx = vec4(w0.x, w1.x, w2.x, w3.x), wy = vec4(w0.y, w1.y, w2.y, w3.y), sum = vec4(0);
+    for (int j = 0; j < 4; ++j) {
+        int row = clamp(first.y + j, 0, size.y - 1);
+        for (int i = 0; i < 4; ++i) // the width is a power of two, thus & goes round the planet
+            sum += wx[i] * wy[j] * texelFetch(t, ivec3((first.x + i) & (size.x - 1), row, int(layer + .5)), 0);
+    }
+    return sum;
+}
+
 // The picture of the weather at this moment. `way` is the movement on the map in one second of wind. The
 // cloud of the first picture has moved on since then, and the cloud of the second one is not here yet, thus
 // both are read at the place where this air was, or will be. Without this, a fast cloud would fade out at
@@ -136,74 +158,206 @@ vec4 skyAt(vec2 uv, vec2 way) {
                smoothMap(uSky, uv + way * uSimTime.z, 1. - uSimTime.w), uSimTime.x);
 }
 
-// Turns a point back round the eye of a hurricane that is near. The small shapes that were round then lie
-// along the arms of the storm: an arm winds inward by the same angle everywhere (a logarithmic spiral), and
-// the whole storm turns, against the clock in the north and with it in the south.
-vec3 unwind(vec3 p, float t) {
-    for (int i = 0; i < uStorms; ++i) {
-        vec3 c = uStorm[i].xyz;
-        float r = length(p - c) / uStorm[i].w; // 1 = the edge of its shield of cloud
-        if (r > 1.6) continue;
-        vec4 now = uStormNow[i];
-        float a = -(now.z * log(1.6 / max(r, .06)) + now.y * t) * now.x * smoothstep(1.6, .7, r);
-        p = p * cos(a) + cross(c, p) * sin(a) + c * dot(c, p) * (1. - cos(a));
-    }
-    return p;
-}
+vec3 turn(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); } // rotation
 
-// The shapes that are smaller than a pixel of the model. Two numbers with the mean 0 and the width 1: heaps
-// for the low cloud and veils for the ice. `low` and `high` are the winds in radians for each second. The
-// noise is read two times and the readings fade into each other, see WeatherMaps::send.
+// ---- The ink. Read engine/physics/ink.h first: it explains the idea.
 //
-// The wind high up pulls the ice into long streaks. A mean of some readings along the wind does the same with
-// the noise: what lies along the wind stays, what lies across it is averaged away. `pull` says how strong
-// this is, 0 = round shapes. The distance between the readings is smaller than the shapes of the smaller copy
-// of the noise (lod 1), or the eye would see the single readings as the teeth of a comb.
-float streaks(vec3 b, vec3 along, float pull, float lod) {
-    float sum = textureLod(uGrain, b, lod).g - .5;
-    if (pull <= 0.) return sum;
-    int n = uWork > 0 ? 3 : 1;
-    float all = 1.;
-    for (int i = 1; i <= n; ++i) {
-        float w = 1. - float(i) / float(n + 1);
-        sum += w * (textureLod(uGrain, b + along * float(i), lod).g + textureLod(uGrain, b - along * float(i), lod).g - 1.);
-        all += 2. * w;
-    }
-    return sum / all * (1. + .8 * pull); // the mean is flatter than one reading
+// The model gives two maps. Each one says where the air of a place stood when that map started. The shader follows
+// them back, from the newest map to the older one. At the old place it reads the small shapes of the clouds from a table
+// that comes from a photo of the real Earth (engine/physics/cloudshapes.h). Two pixels that are neighbours now can have
+// old places far from each other, and this is what pulls the shapes into threads and folds.
+
+const float kShareMost = 64.;         // the largest share in the table, the same as in engine/physics/cloudshapes.h
+const float kInkEach = 10.;           // hours from one map to the next one, InkMaps::kEach
+const vec2 kTakeOver = vec2(2.5, 7.5); // a new map takes over at this age in hours, at each place at another time ...
+const float kTakeTime = 1.5;          // ... and the change needs two times this long
+const vec2 kPull = vec2(3., 14.);     // how far the wind must pull a shape until it begins to fade, and until it is gone
+const float kSharpen = .7;            // reads the photo a little sharper than the graphics card would do it
+// A hurricane: streaks in its shield that are narrower than this many radii (25 km) are blurred, and the relief of
+// the shield is this many times stronger.
+const float kStormBlur = .004, kStormRidge = 3.;
+
+// Where the air of the place p stood when the map in this layer started. The map holds the way to there. It has two
+// more rows behind each pole, thus the smooth curve can read over the pole. `exact` chooses exactMap().
+vec3 oldPlace(vec3 p, float layer, bool exact) {
+    vec2 uv = uvOf(p);
+    float rows = float(textureSize(uInk, 0).y);
+    uv.y = (uv.y * (rows - 4.) + 2.) / rows;
+    vec4 way = uWork == 0 ? textureLod(uInk, vec3(uv, layer), 0.)
+               : exact    ? exactMap(uInk, uv, layer)
+                          : smoothMap(uInk, uv, layer);
+    return normalize(p + 2. * way.xyz);
 }
 
-vec2 grain(vec3 p, vec3 low, vec3 high, float pull, float lod) {
-    vec2 sum = vec2(0);
-    vec3 along = normalize(high + 1e-12) * .062 * pull;
-    for (int k = 0; k < 2; ++k) {
-        float t = uFlow[k];
-        vec3 q = unwind(p, t), start = uFlowShift[k] * vec3(7.3, 3.1, 5.7), a = (q - low * t) * uFlow.w + start;
-        float heap = textureLod(uGrain, a, lod).r - .5;
-        // Shapes that are seven times smaller. They appear when the camera is near.
-        if (uWork > 1 && lod < 1.) heap = (heap + .55 * (textureLod(uGrain, a * 7.1, lod + 2.83).r - .5)) / 1.14;
-        float veil = streaks((q - high * t) * uFlow.w + start.zxy, along, pull, max(lod, pull));
-        sum += (k == 0 ? uFlow.z : 1. - uFlow.z) * vec2(heap, veil);
+// The share of the water at the old place y: 1 = the mean of the neighbourhood, 0 = a gap. Each map reads the photo at
+// another longitude (place.x), and each second one reads it upside down (place.y). ex and ey are the steps from this
+// pixel to the next ones, seen at the old place.
+float shareAt(vec3 y, vec2 place, vec3 ex, vec3 ey) {
+    vec2 uv = uvOf(y), dx = mapStep(y, ex) * kSharpen, dy = mapStep(y, ey) * kSharpen;
+    uv.x += place.x;
+    if (place.y > .5) { // upside down: the steps to the neighbours turn over too
+        uv.y = 1. - uv.y;
+        dx.y = -dx.y;
+        dy.y = -dy.y;
     }
-    // The mean of two patterns is flatter than one of them. This root gives the full width back. The noise
-    // itself is .18 wide (kCloudNoiseWidth in physics/cloudnoise.h).
-    return sum / (.18 * sqrt(uFlow.z * uFlow.z + (1. - uFlow.z) * (1. - uFlow.z)));
+    float r = textureGrad(uShapes, uv, dx, dy).r; // the cube root of the share
+    return kShareMost * r * r * r;
 }
 
-// Optical depth of the low cloud and of the ice. `s` is the picture of the model and `n` the small shapes.
+// Heaps and gaps that are smaller than a pixel of the photo (5 km on the Earth). Only a near camera can see them. `most`
+// is the size of a screen pixel at the old place, in radii. A size of noise that is smaller than three pixels is left out.
+float heapsAt(vec3 y, float most) {
+    float sum = 0., var = 0., f = 800., part = 3.;
+    for (int o = 0; o < 4; ++o) {
+        float w = part * (1. - smoothstep(.15, .4, f * most));
+        if (w <= 0.) break;
+        sum += w * (noise(y * f + float(o) * 19.7) - .5);
+        var += w * w * .034; // the variance of noise()
+        f *= 2.13;
+        part *= .8;
+    }
+    return exp(sum - .5 * var); // its mean is 1, thus it adds no water
+}
+
+// A young hurricane is not a closed shield. It is a group of thunderstorms that stand apart, and they grow together when
+// the storm becomes stronger. `young` = 1 for such a group and 0 for a closed shield. The result is how the water is
+// shared out in it: heaps of 280 to 30 km, with the mean 1. y is the old place, thus the wind pulls the heaps too.
+float groupAt(vec3 y, float young) {
+    float sum = 0., f = 45., part = 4.5 * young;
+    for (int o = 0; o < 4; ++o) {
+        sum += part * (noise(y * f + float(o) * 7.3) - .5) - .5 * part * part * .034; // .034 = the variance of noise()
+        f *= 2.13;
+        part *= .85;
+    }
+    return exp(sum);
+}
+
+// The way back through one map. Map 0 is the newest one, and it still changes: the air of the place y stood at
+// y - wind * uInkTime.x when the first picture was made, and it will stand at y + wind * uInkTime.y in the second one.
+vec3 wayBack(vec3 y, int m, vec3 wind, bool exact) {
+    float layer = uInkMap[m].w;
+    if (m > 0) return oldPlace(y, layer, exact);
+    vec3 was = normalize(y - wind * uInkTime.x), will = normalize(y + wind * uInkTime.y);
+    if (uInkFrom >= 0.) was = oldPlace(was, uInkFrom, exact);
+    return normalize(mix(was, oldPlace(will, layer, exact), uInkTime.z));
+}
+
+// The share of the water at the place c now. `lit` gets the same for a place that lies a small step nearer to the Sun.
+//   wind     moves the ink, in radians for each second
+//   ex, ey   the steps from this pixel to its neighbours along the ground
+//   soft     shapes that are smaller than this are blurred, in radii
+//   young    above 0 inside a young hurricane, see groupAt()
+//   rim      the pixel beside this one can lie in the sky
+//   sheet    how the water is shared out in the shield of a hurricane, at c and at the sunny side of it
+float inkAt(vec3 c, vec3 wind, vec3 ex, vec3 ey, vec3 sunward, float soft, float young, bool rim, out float lit,
+            out vec2 sheet) {
+    // How the maps stretch the space decides which copy of the photo is right. The graphics card knows how each number
+    // changes from one pixel to the next one (dFdx, dFdy). A step on the ground is a sum of these two pixel steps, and
+    // its parts come from two equations. The same parts then give the step at the old place.
+    vec3 px = dFdx(c), py = dFdy(c);
+    float xx = dot(px, px), xy = dot(px, py), yy = dot(py, py), per = 1. / max(xx * yy - xy * xy, 1e-30);
+    vec2 a = vec2(dot(ex, px) * yy - dot(ex, py) * xy, dot(ex, py) * xx - dot(ex, px) * xy) * per,
+         b = vec2(dot(ey, px) * yy - dot(ey, py) * xy, dot(ey, py) * xx - dot(ey, px) * xy) * per;
+    // y and z follow the way back, from this place and from the sunny side of it. The ridges of a smooth shield are
+    // broad, thus the step to the Sun is longer there. Only y needs the exact way, because dFdx() reads its small steps.
+    vec3 y = c, z = normalize(c + sunward * max(1., .3 * soft / max(length(sunward), 1e-9)));
+    float sum = 0., sumLit = 0., all = 0.;
+    vec2 group = vec2(0);
+    // Without this, all clouds of the planet would change at the same moment.
+    float when = mix(kTakeOver.x, kTakeOver.y, smoothstep(.25, .75, noise(c * 6.)));
+    for (int m = 0; m < uInkMaps; ++m) {
+        vec4 map = uInkMap[m];
+        float w = smoothstep(when - kTakeTime, when + kTakeTime, map.x) *
+                  (1. - smoothstep(when + kInkEach - kTakeTime, when + kInkEach + kTakeTime, map.x));
+        // Where the newer map has taken over completely, the last map adds nothing. This is the case for 4 of 10 pixels.
+        if (w <= 0. && m + 1 == uInkMaps) break;
+        y = wayBack(y, m, wind, true);
+        if (uWork > 0) z = wayBack(z, m, wind, false);
+        vec3 qx = dFdx(y), qy = dFdy(y), ja = qx * a.x + qy * a.y, jb = qx * b.x + qy * b.y;
+        if (rim) { // here dFdx has no meaning
+            ja = ex;
+            jb = ey;
+        }
+        if (w > 0.) {
+            // How far the wind has pulled this air, 1 = not at all. Threads that are too thin mix with the air beside
+            // them, and only their mean stays.
+            float pulled = sqrt(.5 * (dot(ja, ja) / dot(ex, ex) + dot(jb, jb) / dot(ey, ey))),
+                  mixed = smoothstep(kPull.x, kPull.y, pulled);
+            ja *= max(1., soft / max(length(ja), 1e-9));
+            jb *= max(1., soft / max(length(jb), 1e-9));
+            float here = shareAt(y, map.yz, ja, jb), there = uWork > 0 ? shareAt(z, map.yz, ja, jb) : here;
+            if (uWork > 1) {
+                float most = sqrt(max(dot(ja, ja), dot(jb, jb)));
+                here *= heapsAt(y, most);
+                there *= heapsAt(z, most);
+            }
+            sum += w * mix(here, 1., mixed);
+            sumLit += w * mix(there, 1., mixed);
+            if (young > 0.) group += w * vec2(groupAt(y, young), uWork > 0 ? groupAt(z, young) : 1.);
+            all += w;
+        }
+    }
+    sheet = vec2(1);
+    if (all < 1e-4) { // there are no maps: the water is spread evenly
+        lit = 1.;
+        return 1.;
+    }
+    if (young > 0.) sheet = group / all;
+    lit = sumLit / all;
+    return sum / all;
+}
+
+// The thicker a field of cloud is, the fewer gaps it has. `depth` is the optical depth of the whole cell. A group of
+// showers keeps its gaps (broken = 1). The function Atmosphere::evenOut() in physics/atmosphere.h holds the same
+// numbers; change the two together.
 //
-// The water inside a field of cloud follows a curve of Gauss in its logarithm (Cahalan and others, 1994),
-// thus the shapes go in as e to the power of the noise. Half of the square of the width goes out again: the
-// mean depth stays the one of the model. A narrow curve gives the smooth sheet of a front, and a wide one
-// gives single heaps with clear air between them. Cloud that is thinner than kThin evaporates. The function
-// Atmosphere::shown() in physics/atmosphere.h holds the same numbers; change the two together.
+// `closed` is above 0 in the shield of a hurricane: the air streams outward from the wall of the eye and spreads the
+// cloud, thus the shield is smooth in the middle, and it breaks up toward its edge. `sheet` is 1 for a strong storm; for
+// a young one it comes from groupAt().
+const float kFill = .6, kFull = 30.;
+
+float evenOut(float share, float depth, float broken, float closed, float sheet) {
+    float even = 1. - kFill * depth / (depth + kFull) * (1. - broken);
+    return mix(pow(share, even) * (1.5 - .5 * even), sheet, .5 * closed);
+}
+
+// Optical depth of the low cloud and of the ice at one point. `s` is the picture of the model and `share` the number
+// from above. Cloud that is thinner than kThin evaporates. Atmosphere::shown() holds the same number.
 const float kThin = .3;
 
-vec2 depths(vec4 s, vec2 n) {
-    vec2 wide = mix(vec2(.6, .75), vec2(1.3, .95), s.z);
-    return max(s.xy * s.xy * kDepthMax * exp(wide * n - .5 * wide * wide) - kThin, 0.);
-}
+vec2 depths(vec4 s, float share) { return max(s.xy * s.xy * kDepthMax * share - kThin, 0.); }
 
-vec3 turn(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); } // rotation
+// What the hurricanes change at the place c. They are too small for the maps of the model, thus the program sends each
+// one as an object. The function changes `wind` to the wind of their shields: with the storm, round the eye like a slow
+// wheel, and outward. Atmosphere::shieldTurn() explains the formula. `s` is the picture of the model.
+struct Storms {
+    float soft;   // see inkAt()
+    float closed; // see evenOut()
+    float young;  // see groupAt()
+    float eye;    // the distance from the middle of a storm, 1 = the edge of its eye
+};
+
+Storms stormsAt(vec3 c, inout vec3 wind, inout vec4 s) {
+    Storms o = Storms(0., 0., 0., 1e9);
+    for (int i = 0; i < uStorms; ++i) {
+        vec3 mid = uStorm[i].xyz, away = c - mid;
+        float r = length(away), size = uStorm[i].w, part = r / size, strength = uStormNow[i].x, q = r / uStormNow[i].z;
+        if (part > 1.6) continue;
+        away = normalize(away - c * dot(c, away) + 1e-9); // along the ground
+        wind = mix(wind, uStormWay[i].xyz, strength * smoothstep(1.2, .5, part));
+        wind += uStormNow[i].y * r / (1. + q * q) * min((1.6 - part) / .6, 1.) *
+                (cross(c, away) * sign(mid.z) + away * uShieldOut);
+        o.soft = max(o.soft, kStormBlur * strength * smoothstep(1.2, .5, part));
+        float closed = strength * smoothstep(.9, .1, part);
+        if (closed > o.closed) {
+            o.closed = closed;
+            o.young = 1. - smoothstep(.35, .8, strength); // the shield closes while the wind grows from 22 to 33 m/s
+        }
+        s.z *= 1. - .8 * smoothstep(1.5, .5, part) * strength; // the shield is one sheet and not a group of showers
+        if (uStormNow[i].w > 0.) o.eye = min(o.eye, r / uStormNow[i].w);
+    }
+    return o;
+}
 
 // Direction in the cube maps. The cells of the force model have equal angles, thus they need a correction.
 vec3 mapDir(vec3 p) {
@@ -670,6 +824,7 @@ void main() {
             vec3 sunward = normalize(sun - c * dot(sun, c) + 1e-6) *
                            clamp(.0008 * sqrt(1. - mu * mu) / max(mu, .1), 1.4 * foot, .008);
             vec2 here = vec2(0), there = vec2(0), at = uvOf(c);
+            float ridge = 1.; // how much the relief of the cloud shows
             if (uSimMix < 1. && uEarth == 1) {
                 // Far away: the satellite map. Its grey says how thick the cloud is: solid white is a deep
                 // cloud that hides the ground, thin grey is a veil that does not.
@@ -684,33 +839,40 @@ void main() {
                               textureLod(uWinds, vec3(at, 1. - uSimTime.w), 0.), uSimTime.x) * 255. - 128.) * .75;
                 vec3 low = (ea * w.x + no * w.y) * uPerMetre, high = (ea * w.z + no * w.w) * uPerMetre;
                 vec4 s = skyAt(at, mapStep(c, .5 * (low + high)));
-                // How many cells of the noise fall into one pixel of the screen
-                float lod = log2(max(sqrt(foot * slant) * uFlow.w * 64., 1e-3)) - .5;
-                // The streaks need a fast wind.
-                float pull = clamp(length(w.zw) / 30. - .15, 0., 1.);
-                // A hurricane has a shield of dense cloud with a few broad arms, thus the small shapes go. In
-                // its eye the air sinks, and the sky is clear.
-                for (int i = 0; i < uStorms; ++i) {
-                    float r = length(c - uStorm[i].xyz), in_ = smoothstep(1.5, .5, r / uStorm[i].w) * uStormNow[i].x;
-                    pull *= 1. - in_;
-                    lod = mix(lod, max(lod, 2.), in_);
-                    s.z *= 1. - .8 * in_;
-                    if (uStormNow[i].w > 0.) s.xy *= smoothstep(.7, 1.3, r / uStormNow[i].w);
-                }
-                vec2 a = depths(s, grain(c, low, high, pull, lod));
-                vec2 b = uWork > 0 ? depths(s, grain(c + sunward, low, high, pull, lod)) : a;
+                // The ink moves with the low wind in the tropics and with the mean of both layers in the belts of the
+                // storms (InkMaps::move does the same). `lift` is the part of the high wind.
+                float lift = .5 * smoothstep(15., 33., degrees(asin(min(abs(c.z), 1.))));
+                vec3 wind = low + lift * (high - low);
+                Storms storm = stormsAt(c, wind, s);
+                vec2 sheet;
+                float lit, own = inkAt(c, wind, across * foot, along * slant, sunward, storm.soft, storm.young,
+                                       1. - side < 2.5 * t * pix, lit, sheet), full = dot(s.xy, s.xy) * kDepthMax;
+                own = evenOut(own, full, s.z, storm.closed, sheet.x);
+                lit = evenOut(lit, full, s.z, storm.closed, sheet.y);
+                ridge = 1. + (kStormRidge - 1.) * storm.closed;
+                // In the eye the air sinks and the cloud dries out. The wall round it leans outward, thus the cloud
+                // becomes thick over 25 km and not at once.
+                if (storm.eye < 9.) s.xy *= exp(-2.3 * clamp((1.7 - storm.eye * (.8 + .2 * own)) / 1.1, 0., 1.4));
+                vec2 a = depths(s, own), b = uWork > 0 ? depths(s, lit) : a;
                 // On the Earth the map of the satellites changes into the cloud of the model. The other worlds
                 // have no such map; their change comes below.
                 float part = uEarth == 1 ? uSimMix : 1.;
                 here = mix(here, a, part);
                 there = mix(there, b, part);
-                // Lightning. A flash lights one tower from inside, thus it shows on the night side. The number
-                // of flashes follows the thunder of the model.
-                if (uWork > 0 && s.w > .02 && nl < .04) {
-                    vec3 cell = floor(c * 70.);
-                    float tick = mod(floor(uRes.w * 9.), 997.);
-                    vec3 r = hash3(cell + tick * vec3(1.31, 2.17, .73)), d = c * 70. - cell - .25 - .5 * r.zxy;
-                    flash = step(1. - .05 * s.w * uSimMix, r.x) * exp(-dot(d, d) * 14.) * smoothstep(.04, -.04, nl);
+                // Lightning. A flash lights one tower from inside, thus it shows on the night side. The number of
+                // flashes follows the thunder of the model. Space is cut into cubes, and nine times in each second every
+                // cube gets new random numbers. The first one decides if there is a flash, and the others say where. The
+                // light ends inside the cube, thus no flash is cut off at a wall.
+                if (uWork > 0 && nl < .04) {
+                    vec3 cube = floor(c * 70.), r = hash3(cube + mod(floor(uRes.w * 9.), 997.) * vec3(1.31, 2.17, .73));
+                    if (r.x > .95) {
+                        vec3 mid = cube + .35 + .3 * vec3(r.zy, fract(r.y * 7.));
+                        float thunder = skyAt(uvOf(normalize(mid)), vec2(0)).w;
+                        // The cloud spreads the light: a bright core and a wide, weak glow. Each flash has its own power.
+                        float glow_ = max(1. - length(c * 70. - mid) / .35, 0.);
+                        flash = step(1. - .05 * thunder * uSimMix, r.x) * smoothstep(.04, -.04, nl) * (.25 + .75 * r.y) *
+                                1.6 * glow_ * glow_ * (.25 + .75 * glow_ * glow_);
+                    }
                 }
             }
             // From depth to light. The ice comes first, because the Sun meets it first: what it lets through
@@ -718,11 +880,12 @@ void main() {
             float aIce = albedoOf(here.y, .78, mu); // crystals throw forward less than drops do
             float aLow = albedoOf(here.x, .85, mu), down = 1. - aIce;
             cloud = (aIce + down * aLow * down) * uCloudy;
-            // A cloud throws a little more light forward than back. The curve above is for a single drop.
-            // Inside a cloud the light turns many times and its sharp peak is gone, thus a much weaker g and
-            // a limit stand here.
-            float glint = min(forward(dot(sun, -rd), .45), 2.5);
-            float relief = .2 * clamp(log2((here.x + here.y + .7) / (there.x + there.y + .7)), -1.2, 1.);
+            // A field of cloud is brighter than its mean in two directions. Toward the Sun, because each drop throws
+            // light forward. And with the Sun behind the camera, because each heap then hides its own shadow. The curve
+            // above is for a single drop. Inside a cloud the light turns many times and the sharp peak is gone, thus a
+            // much weaker g and a limit stand here.
+            float glint = min(forward(abs(dot(sun, rd)), .45), 2.5);
+            float relief = .2 * ridge * clamp(log2((here.x + here.y + .7) / (there.x + there.y + .7)), -1.2 / ridge, 1. / ridge);
             cloudLight = mu * (1. + .14 * (glint - 1.)) * (1. + relief);
             cloudShade = 1. - albedoOf(there.x + there.y, .84, mu) * uCloudy;
         }
@@ -795,7 +958,7 @@ void main() {
         // already lost the light the cloud kept, in cloudShade, so nothing is counted twice.
         lit = mix(lit, cloudCol, cloud);
         if (uEarth == 1) glow *= smoothstep(.02, -.14, nl) * cloudShade;
-        glow += vec3(.62, .74, 1.) * flash * (.2 + cloud);
+        glow += vec3(.62, .74, 1.) * flash * (.05 + 1.15 * cloud * cloud); // thick cloud shines, a gap stays dark
 
         // 5. Weak light on the night side: from a near planet, from the bright ring, or fill light of the menu
         lit += base * uShine * max(dot(bump, inv * uShineDir), 0.);

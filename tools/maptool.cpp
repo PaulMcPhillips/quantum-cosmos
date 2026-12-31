@@ -7,6 +7,8 @@
 //   maptool colour OUT.jpg WIDTH HEIGHT IN [shift=.5] [fill=1] [sat=.5] [gain=1] [gamma=1] [ramp=r,g,b,...]
 //       shift = part of the width by which the map must turn, so that longitude 0 is in the centre.
 //       fill = paint the areas that no spacecraft photographed. ramp = colours for dark to bright pixels.
+//   maptool grey OUT.jpg WIDTH HEIGHT IN [quality=85]
+//       A smaller copy without colours. Each new pixel is the mean of the old pixels below it.
 //
 // All maps have the same projection: each pixel column is one longitude, each row is one latitude.
 #include <algorithm>
@@ -393,6 +395,21 @@ static int colour(const std::string &out, int w, int h, const std::string &in,
     return 0;
 }
 
+static int grey(const std::string &out, int w, int h, const std::string &in, int quality) {
+    int sw, sh, sn;
+    stbi_uc *d = stbi_load(in.c_str(), &sw, &sh, &sn, 1);
+    if (!d) stop("cannot read " + in);
+    const Image im = shrink(sw, sh, 1, w, h, [&](int y, float *o) {
+        for (int x = 0; x < sw; ++x) o[x] = d[size_t(y) * sw + x];
+    });
+    stbi_image_free(d);
+    std::vector<uint8_t> o(im.v.size());
+    for (size_t i = 0; i < o.size(); ++i) o[i] = uint8_t(std::lround(im.v[i]));
+    if (!stbi_write_jpg(out.c_str(), w, h, 1, o.data(), quality)) stop("cannot write " + out);
+    printf("%s: %d x %d\n", out.c_str(), w, h);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     std::vector<std::string> a(argv + 1, argv + argc);
     if (a.size() >= 5 && (std::atoi(a[2].c_str()) < 2 || std::atoi(a[3].c_str()) < 2))
@@ -412,7 +429,11 @@ int main(int argc, char **argv) {
         }
         return colour(a[1], std::atoi(a[2].c_str()), std::atoi(a[3].c_str()), a[4], opt);
     }
+    if (a.size() >= 5 && a[0] == "grey")
+        return grey(a[1], std::atoi(a[2].c_str()), std::atoi(a[3].c_str()), a[4],
+                    a.size() > 5 ? std::atoi(a[5].c_str()) : 85);
     fprintf(stderr, "Use: maptool height OUT.png W H le|be|tif|nc IN [scale]\n"
-                    "     maptool colour OUT.jpg W H IN [shift=] [fill=] [sat=] [gain=] [gamma=] [ramp=]\n");
+                    "     maptool colour OUT.jpg W H IN [shift=] [fill=] [sat=] [gain=] [gamma=] [ramp=]\n"
+                    "     maptool grey OUT.jpg W H IN [quality]\n");
     return 1;
 }

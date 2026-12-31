@@ -3,26 +3,33 @@ section: Maths
 order: 22
 summary: How the light of a star makes wind, storms, rain and cloud on the planets of this program.
 see: scene-universe, data-sources, maths-plates, quality
-tags: weather, cloud, rain, storm, hurricane, monsoon, lightning, air, climate
+tags: weather, cloud, rain, storm, hurricane, typhoon, monsoon, lightning, air, climate, ink, eddy, satellite
 
 The light of the star, the rotation of the planet, its ground and its water go into the model. Wind, storms,
 rain and cloud come out. The result is typical weather for the date. It is not the real weather of that day.
+
+Three parts make the clouds, and each part has one job:
+
+1. **The model of the air** says where a cloud is and how much water it holds.
+2. **The wind** moves the cloud, pulls it into threads and folds it, like white ink in clear water.
+3. **A photo of the satellites** gives the small shapes, which no model can calculate beside a game.
 
 ## When the weather appears
 
 You cannot see a storm that is only some pixels wide. Therefore the model starts when the radius of the
 planet on the screen reaches 150 pixels. For the Earth, it first calculates 17 days of weather. This takes 3
-to 5 seconds. From 190 to 300 pixels, the cloud of the model becomes visible and replaces the still picture.
+to 5 seconds, and a small planet needs a little longer. From 190 to 300 pixels, the cloud of the model becomes
+visible and replaces the still picture.
 **Clouds and haze** must be on, and the plate tectonics of the planet must be off.
 
 | Planet | Model | What you see |
 |---|---|---|
 | Earth | air, ground and water | storms, fronts, hurricanes and lightning |
 | Mars | air, ground and very little water | fast wind, a few thin clouds, almost no rain |
-| Pluto | air and ground | no cloud, because the model gives it no water |
 | Your own worlds with seas and clear air | air, ground and water | their own climate and storms |
 | Jupiter, Saturn, Uranus, Neptune | one layer of gas | whirls between the bands |
 | Venus, Titan | no model | thick haze, which hides everything below it |
+| Pluto | no model | its thin air holds no cloud |
 
 ## The climate
 
@@ -113,7 +120,7 @@ place of a low or the shape of a front.
 
 In summer the land becomes warmer than the sea. Air rises above the land, and wet air comes in from the sea.
 This wind and its rain are the **monsoon**. In the model, the lower wind over the south of India blows from
-the east at 3 m/s in January. In July it blows from the sea in the west at 1 m/s. The rain of the tropics
+the east at 3 m/s in January. In July it blows from the sea in the west at 1 to 2 m/s. The rain of the tropics
 moves 9 degrees north from January to July.
 
 ## Hurricanes and lightning
@@ -128,8 +135,74 @@ the model carries each hurricane as an object with a place, a wind and a size.
 - **End.** Land slows a wind of 50 m/s to 19 m/s in 18 hours. A sea below about 22 degrees C feeds nothing. The
   storm then loses up to 5 % of its wind in each hour, thus it is weak after a day.
 
+The fastest wind blows near the sea. The white **shield** of cloud lies about ten kilometres higher, and it turns
+much slower. Near the eye it turns nearly like a wheel. Farther out it turns slower and slower:
+
+```
+wind of the shield = turn r / (1 + (r / r0)^2)
+```
+
+r is the distance from the eye. In a storm with a wind of 60 m/s, the middle of the shield needs 14 hours for one
+turn. A part of the air also streams outward, thus the arms open outward. The shield travels with its storm. It is
+closed and smooth in the middle, and it breaks into single clouds at its edge. A strong storm throws some clouds out
+beyond this edge. A young storm has no shield yet: it is a group of thunderstorms, and they grow together later.
+
 Lightning follows the rain of the tall clouds and the energy of the air that rises. A cloud over the sea makes
 ten times fewer flashes than one over land. You see them on the night side, but not at the level Lowest.
+
+## Why a cloud looks like ink in water
+
+Put a drop of white ink into clear water, and stir the water once. The water turns in eddies, large ones and small
+ones. They pull the drop into a thread, fold the thread and roll it up. The air does the same with a cloud.
+
+The model above cannot show this. Its cells of air are 310 km wide, and an eddy needs several cells. Two more parts
+add what is missing. The file `engine/physics/ink.h` explains them.
+
+**The small eddies.** They are about 620 to 240 km wide on the Earth. One field, psi, holds all of them: a hill in psi
+turns one way, and a hollow turns the other way. The wind of the eddies is
+
+```
+u = -d(psi)/dy        v = d(psi)/dx
+```
+
+u is the wind to the east, and v is the wind to the north. Such a wind never flows together and never spreads out, as
+in water. The large wind carries the eddies along. They fade in 20 hours, and new ones appear, most of them in the
+storms of the middle latitudes.
+
+**The way back.** The program does not move the ink itself. It moves the answer to a question: where did this air stand
+some hours ago? Each cell of a map M holds this old place. The wind moves the map like every other field:
+
+```
+M(x)  <-  M(x - wind dt)
+```
+
+One map is smooth. Therefore a new map starts each ten hours, and the program follows the last two maps, one after the
+other. Together they have folds that are finer than a cell. This is the characteristic mapping method (Mercier, Yin
+and Nave 2020).
+
+## The small shapes of the clouds
+
+One cell of water is 80 km wide. A real field of cloud holds heaps of 5 to 40 km, rows and thin bands. The satellites
+have photographed them. From one photo of all clouds of the Earth ([[data-sources]]), the program calculates how the
+water is shared out inside a field of cloud:
+
+```
+share = water at a place / mean water of the places round it
+```
+
+The places round it reach about 700 km far. The share is large in the middle of a heap and zero in a gap. Its mean is
+1, thus the photo adds shapes but no water. The graphics card then makes the cloud:
+
+```
+depth of the cloud = water of the model x share at the old place of the air
+```
+
+- **Old shapes go.** After about 15 hours the wind has pulled the shapes into very thin threads. A real cloud does not
+  live that long. Therefore each place changes over to the younger map at some time, and a new cloud grows there.
+- **Thick cloud closes.** A thick field of cloud has fewer gaps than a thin one. A group of showers keeps its gaps.
+- **Near the ground**, noise adds heaps that are smaller than a pixel of the photo (5 km).
+- **No twins.** Somebody retouched the photo, and a few clouds stand in it two or three times. The program leaves out
+  the copies that the eye would find.
 
 ## The bands of the giant planets
 
@@ -151,9 +224,7 @@ g says how strongly a drop throws light forward: 0.85 for drops, 0.78 for ice. m
 between the Sun and the point overhead. For drops with the Sun overhead, depth 2 sends back 13 % of the light,
 depth 15 sends back 53 %, and depth 150 sends back 92 %. Thus only a very thick cloud looks white.
 
-A block of noise adds the small shapes, on the Earth 160 to 20 km wide: heaps for low cloud, veils for ice.
-Cloud that is thinner than a depth of 0.3 then goes away. In a front the noise is weaker, and the cloud is
-smoother. In showers, clear gaps open.
+Cloud that is thinner than a depth of 0.3 goes away. Thus the sky between two heaps is clear.
 
 ## How the program stays fast
 
@@ -161,6 +232,7 @@ smoother. In showers, clear gaps open.
 - The thread keeps one picture ready ahead. The screen mixes the pictures before and after this moment.
 - One real second normally shows 15 minutes to 8 hours of weather. When the clock of the game stands still,
   the cloud goes on with 15 minutes in each second.
+- The graphics card follows the way back only for the pixels that it draws.
 - The lower levels of [[quality]] have a coarser map of the water and fewer small shapes.
 
 ## The Earth in numbers
@@ -174,36 +246,40 @@ number. The rules for rain and cloud also hold numbers that were set once for th
 |---|---|---|
 | Mean temperature of ground and sea | 286 and 289 K | 285 to 289 K |
 | Mean rain in one day | 2.8 and 2.4 mm | 2.7 mm |
-| Rain of India in one day | 0.9 and 5.2 mm | 0.5 and 9.8 mm |
-| Rain of North Australia in one day | 11.6 and 0.0 mm | 8.9 and 0.2 mm |
+| Rain of India in one day | 0.9 and 4.5 mm | 0.5 and 9.8 mm |
+| Rain of North Australia in one day | 11.7 and 0.1 mm | 8.9 and 0.2 mm |
 | Vapour above each square metre | 26 and 28 kg | 25 kg |
-| Fastest wind of the jet stream | 67 and 46 m/s | 40 to 80 m/s |
+| Fastest wind of the jet stream | 66 and 46 m/s | 40 to 80 m/s |
 | Lows of the middle latitudes | 15 and 10 | 5 to 20 |
 | Part of the planet with clear sky | 52 and 53 % | 37 % |
-| Mean brightness of the cloud | 0.13 and 0.11 | 0.21 |
+| Mean brightness of the cloud | 0.11 and 0.10 | 0.21 |
 | Hurricanes in one year | 63 and 115 (mean 89), set once | 85 |
-| Flashes of lightning in one minute | 4900 and 2940, set once | 2640 |
+| Flashes of lightning in one minute | 4900 and 2950, set once | 2640 |
 
 ## What the model leaves out
 
 - A thunderstorm and the eye of a hurricane are smaller than a cell. Thus thunderstorms and hurricanes follow
   rules and chance, not the equations.
-- The middle latitudes are too dry, most of all in July. The monsoon of India brings only half of its rain.
-- The cloud is too dark, and too much of the sky is clear.
+- The middle latitudes are too dry, most of all in July.
+- The wind of the monsoon is too weak, and India gets only half of its rain.
+- The mean cloud is too dark, and too much of the sky is clear.
+- The small shapes come from one photo, and the small eddies appear at random places. How strong these eddies are was
+  set by eye, beside pictures of the satellites.
 - Measurements of the temperature and the rain go into the model of the Earth. Thus its mean temperature and
   the rain over its land are not independent results.
 - The sea and the ground do not answer to the weather. There is no snow: all water that falls counts as rain.
-- Only the Earth has its real mountains and coasts in the model. The ground of Mars and Pluto is invented.
+- Only the Earth has its real mountains and coasts in the model. The ground of Mars is invented.
 - The mean wind of a band on a giant planet is at most 150 m/s. The real winds of Saturn, Uranus and Neptune
   are faster.
 
 ## The publications
 
 - **Climate:** Budyko 1969; North 1975; North, Cahalan and Coakley 1981.
-- **Wind:** Eady 1949; Rhines 1975; Held and Suarez 1978 (the equations of the two layers); Gill 1980.
+- **Wind:** Eady 1949; Hide 1969; Rhines 1975; Held and Suarez 1978 (the equations of the two layers); Gill 1980;
+  Suarez and Duffy 1992.
 - **Hurricanes:** DeMaria and Kaplan 1994; Kaplan and DeMaria 1995; Emanuel and Nolan 2004; DeMaria 2009.
 - **Rain and lightning:** Kessler 1969; Betts and Miller 1986; Christian and others 2003; Romps and others 2014.
 - **Cloud and light:** Henyey and Greenstein 1941; Klein and Hartmann 1993; Cahalan and others 1994.
-- **Small shapes:** Perlin 1985; Worley 1996; Neyret 2003; Sigg and Hadwiger 2005.
+- **Eddies and small shapes:** Nastrom and Gage 1985; Perlin 1985; Sigg and Hadwiger 2005; Mercier, Yin and Nave 2020.
 
 > Go near the Earth until it fills the window. Set **Sunlight** to 0.50 under **Weather**. Most cloud goes away.

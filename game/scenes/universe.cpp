@@ -257,11 +257,14 @@ public:
         ImGui::Dummy({0, 6 * u});
         ui::heading("Weather");
         const WeatherMaps::Shown now = weather.shown();
-        if (now.name.empty())
+        if (!showClouds)
+            ui::note("No weather runs, because the switch \"Clouds and haze\" is off.");
+        else if (now.name.empty())
             ui::note("Go nearer to a planet with air to see its weather. Far away the planet shows a still "
                      "map of its cloud, which costs almost no work. Venus and Titan show only haze.");
         else if (!now.ready)
-            ui::note("The model builds the first two weeks of weather. This takes about three seconds.");
+            ui::note("The model builds the first two weeks of weather. This takes about three seconds, and "
+                     "longer for a small planet.");
         else {
             const WeatherReport &w = now.report;
             // The program puts "own: " before the name of an object that the player made.

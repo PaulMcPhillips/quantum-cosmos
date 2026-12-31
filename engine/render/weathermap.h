@@ -25,15 +25,21 @@ public:
     WeatherMaps();
     ~WeatherMaps();
 
+    // Call it at the start of each picture, also when no body with air is on the screen. `wall` is the real
+    // time in seconds. A body that nobody drew for half a second is not on the screen, and after some seconds
+    // its weather ends.
+    void tick(double wall);
+
     // True when apply() has something to do for this body: it is near, or its weather still fades out. It
-    // saves the work of collecting the numbers for the many bodies that are far away.
-    bool wants(const std::string &name, float pixels);
+    // saves the work of collecting the numbers for the many bodies that are far away. `made` is the number of
+    // an object that the player made, and 0 for a real body. Two such objects can have the same name.
+    bool wants(const std::string &name, int made, float pixels);
 
     // Runs the air of this body and fills in the cloud of `p`. `pixels` is the radius of the body on the
-    // screen, `seconds` the time of the simulation since the last frame, `wall` the real time in seconds,
-    // and `star` the star as this body sees it now.
-    void apply(PlanetLook &p, const std::string &name, const AirSetup &air, float cloudy, float pixels,
-               double seconds, double wall, const StarLight &star);
+    // screen, `seconds` the time of the simulation since the last frame, and `star` the star as this body
+    // sees it now.
+    void apply(PlanetLook &p, const std::string &name, int made, const AirSetup &air, float cloudy,
+               float pixels, double seconds, const StarLight &star);
 
     // How much work the weather is worth, 0 to 4 (see core/quality.h). It changes how fine the
     // picture is and how much the shader does. The weather runs on: no storm is lost.
@@ -84,7 +90,7 @@ public:
 private:
     struct Slot;
 
-    Slot *find(const std::string &name);
+    Slot *find(const std::string &name, int made);
     std::unique_ptr<LiveWeather> make(Slot &s, const AirSetup &air, const StarLight &star) const;
     void retire(std::unique_ptr<LiveWeather> w); // ends a thread without waiting for it
     void drop(size_t index);
@@ -93,9 +99,9 @@ private:
     std::vector<std::unique_ptr<Slot>> slots;
     std::vector<std::unique_ptr<LiveWeather>> ending; // threads that were told to end
     Tweak was;                                        // the handles as they stood at the last frame
-    double settle = 0;                                // real time at which to build again, 0 = nothing waits
-    double clock =
-        0; // the real time of the last call. A body that nobody drew since then is not on the screen
+    double settle = 0;                                // the clock at which to build again, 0 = nothing waits
+    double clock = 0;                                 // real time in which this scene was drawn, s
+    double last = 0;                                  // `wall` of the last picture
     int version = 1; // counts the changes of the handles
     int level = 3;
 };

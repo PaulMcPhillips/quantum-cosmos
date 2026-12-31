@@ -109,9 +109,11 @@ void SunClimate::make(const AirSetup &s, const StarLight &sun) {
     seaNow = push / std::hypot(loss, w * sea) * std::sin(sun.season - std::atan2(w * sea, loss));
     // An orbit that is not a circle makes the whole planet warmer when it is near the star. For the Earth
     // this is small; Mars gets 45 % more light at its nearest point than at its farthest.
-    const double near_ = T0 * power * (sun.light - 1) * B;
-    landNear = near_ / std::hypot(B, w * land);
+    const double near_ = T0 * (std::pow(sun.light, power) - 1) * B;
     seaNear = near_ / std::hypot(B, w * sea);
+    // The land follows much faster than the sea. On a long, narrow orbit the difference would become 100 K,
+    // but the wind that such a difference starts carries the heat across the coast.
+    landNear = seaNear + std::clamp(near_ / std::hypot(B, w * land) - seaNear, -30., 30.);
 }
 
 double SunClimate::land(double x, double height) const {
@@ -119,7 +121,7 @@ double SunClimate::land(double x, double height) const {
     // the mean of the year is below about -10 degrees C, thus on Greenland, on Antarctica and on high
     // mountains.
     const double year = yearMean(x), frozen = std::clamp((267 - (year - lapse * height)) / 8, 0., 1.);
-    return year - ice * frozen + landNow * (1 - .5 * frozen) * x + landNear;
+    return std::max(year - ice * frozen + landNow * (1 - .5 * frozen) * x + landNear, kColdest);
 }
 
 // ---- Tables ----------------------------------------------------------------------------------------
@@ -247,17 +249,14 @@ void Atmosphere::ground(Field &s, Field &h, int nx, int ny) const {
 // The temperature of the sea. The Earth has measurements; every other world takes the climate of its star.
 void Atmosphere::readSea(Field &f, const StarLight &sun) const {
     const bool measured = set.climate && set.climate->ready();
-    // The measurements hold for the real Earth. When the user gives it more light, another tilt or another
-    // mean temperature, the sea must follow. The model works out the climate of both worlds, and the
-    // difference between the two goes on top of the measured value.
+    // The measurements hold for the real Earth. When the user gives it more light, another tilt, another
+    // orbit or another mean temperature, the sea must follow. The model works out the climate of both worlds
+    // on this date, and the difference between the two goes on top of the measured value.
     SunClimate real;
     if (measured) {
         AirSetup earth; // the values with which this struct starts are the ones of the Earth
         earth.flux = 1361. / 4;
-        StarLight today = sun;
-        today.flux = earth.flux;
-        today.tilt = earth.tilt;
-        real.make(earth, today);
+        real.make(earth, realEarth(sun.yearPart));
     }
     std::vector<uint8_t> empty(f.v.size(), 0);
     for (int j = 0; j < f.ny; ++j) {
@@ -353,13 +352,17 @@ void Atmosphere::reset(const AirSetup &s, const StarLight &sun, int fine, const 
     // Light that evaporates water: 3 mm in one day use 87 W/m^2, a quarter of the light of the Earth.
     evapMost = 3 * std::clamp(sun.flux / 341, .05, 4.);
     // The longest step that follows the fastest wave of the planet. This wave goes round in one day.
-    inner = std::clamp(int(std::ceil(kStep * omega / .35)), 1, 12);
+    // On a small planet the cells are narrow. In one long step the wind then crosses too much of a cell: it
+    // jumps to 300 m/s and falls back to zero, again and again. Three short steps hold it still. The limit
+    // was found by test.
+    const double least = a < 2.5e6 ? 3 : 1;
+    inner = std::clamp(int(std::ceil(std::max(kStep * omega / .35, least))), 1, 12);
     dt = kStep / inner;
     makeParcels();
     // The heat of the rain works against the stability S: air that rises brings its vapour with it, and
     // the rain warms it. If this heat is larger than S, the rise feeds itself and never stops. In nature
     // this cannot last. The tall clouds of a warm wet world leave air behind that follows the wet curve,
-    // and such air is more stable. The Earth stays below this limit (21 K against 24 K).
+    // and such air is more stable. The Earth already uses this second value: 27 K, and dry air has 24 K.
     if (s.water > .1) {
         const double equator = std::min(climate.yearMean(0), T0 + 20);
         S = std::max(S, std::min(1.4 * latent * hold(equator - drop), 8 * S));
@@ -494,6 +497,10 @@ void Atmosphere::refine(int fine) {
                      &cIn, &fThin, &fSeaT, &fSoil})
         f->make(wx, wy);
     cUsed = false;
+    if (m > 1)
+        flow.resize(wx, wy);
+    else
+        flow.reset(a, omega, dice.s * 31 + 5); // the cells are too wide for the small eddies
     ground(fSea, fHigh, wx, wy);
     for (size_t n = 0; n < fThin.v.size(); ++n) fThin.v[n] = float(std::exp(-fHigh.v[n] / iceHeight));
     seaYear = -1; // the maps of the sea must be read again
@@ -519,10 +526,10 @@ void Atmosphere::step(const StarLight &sun) {
             }
         warmer = area > 0 ? std::max(0., sum / area - kTropics) : 0;
     }
-    for (int n = 0; n < inner; ++n) advance(sun);
+    for (int n = 0; n < inner; ++n) advance(sun, n == 0);
 }
 
-void Atmosphere::advance(const StarLight &sun) {
+void Atmosphere::advance(const StarLight &sun, bool stir) {
     findWinds();
     convect(sun);
     if (set.water > .1) moveCyclones();
@@ -534,6 +541,17 @@ void Atmosphere::advance(const StarLight &sun) {
     spreadOut(T, fT, false);
     spreadOut(shower, fShower, false);
     addCycloneWinds();
+    // The small eddies. They live for many hours, thus one step of them in each half hour is enough, also on
+    // a planet that turns fast and needs shorter steps. From here on the water feels their wind too.
+    if (stir) flow.move(kStep, fu1, fv1, fu2, fv2, z1, z2);
+    for (const Gust &g : gusts) { // now the water gets the full wind of the hurricanes
+        fu1.v[g.n] += g.u1;
+        fv1.v[g.n] += g.v1;
+        fu2.v[g.n] += g.u2;
+        fv2.v[g.n] += g.v2;
+    }
+    flow.addWind(fu1, fv1);
+    flow.addWind(fu2, fv2);
     moveWater(sun);
     sowPattern();
     moveAir(sun);
@@ -587,6 +605,7 @@ void Atmosphere::findWinds() {
         for (Field *f : {&W, &ice, &liquid, &crowd})
             for (float &x : f->v) x = x > -1e6f && x < 1e6f ? x : 0.f;
         storm.clear();
+        evapPart = 1;
         first = true;
     } else if (fast > kMostWind) {
         for (Field *f : {&z1, &z2, &D, &u1, &v1, &u2, &v2})
@@ -720,12 +739,6 @@ void Atmosphere::convect(const StarLight &sun) {
     flashNow = lightning * 1.3e-11 * .45 * 60;
 }
 
-// How much a latitude belongs to the belt of the storms, 0 = tropics, 1 = storms.
-static double stormBelt(double lat) {
-    const double x = std::clamp((std::fabs(lat) * 180 / k::pi - 15) / 18, 0., 1.);
-    return x * x * (3 - 2 * x);
-}
-
 // How long a patch of the moving pattern lives at this latitude, s
 static double crowdLife(double lat) { return kCrowdTime + (kStreakTime - kCrowdTime) * stormBelt(lat); }
 
@@ -831,13 +844,14 @@ void Atmosphere::moveCyclones() {
         }
     }
     birthRate = total * .055 * (a / 6.371e6) * (a / 6.371e6);
-    if (total > 0 && storm.size() < 8 && dice.uniform() < birthRate * dt / (365.25 * k::day)) {
+    if (total > 0 && storm.size() < kMostCyclones && dice.uniform() < birthRate * dt / (365.25 * k::day)) {
         const double pick = dice.uniform() * total;
         for (size_t n = 0; n < part.size(); ++n)
             if (part[n] > 0 && part[n] >= pick) {
                 const double lon = lonOf(int(n % kWide), kWide), lat = latOf(int(n / kWide), kHigh);
                 bool close = false; // two storms cannot share the same sea
-                for (const Cyclone &c : storm) close |= std::hypot(c.lat - lat, c.lon - lon) < .25;
+                for (const Cyclone &c : storm)
+                    close |= std::hypot(c.lat - lat, std::remainder(c.lon - lon, 2 * k::pi)) < .25;
                 if (!close) addCyclone(lon, lat, 14);
                 break;
             }
@@ -851,6 +865,8 @@ void Atmosphere::moveCyclones() {
         const double u = .4 * u1.where(c.lon, c.lat) + .6 * u2.where(c.lon, c.lat) - 1.2;
         const double v = .4 * v1.where(c.lon, c.lat) + .6 * v2.where(c.lon, c.lat) + side * 2.2;
         const double shear = shearAt(c.lon, c.lat), hours = dt / kHour;
+        c.east = u;
+        c.north = v;
         c.lat += v * dt / a;
         c.lon += u * dt / (a * std::cos(c.lat));
         c.lon -= std::floor((c.lon + k::pi) / (2 * k::pi)) * 2 * k::pi;
@@ -886,6 +902,7 @@ void Atmosphere::addCycloneWinds() {
         for (Field *f : {&cRain, &cOwn, &cIn}) std::fill(f->v.begin(), f->v.end(), 0.f);
         cUsed = false;
     }
+    gusts.clear();
     const double dp = k::pi / wy, dl = 2 * k::pi / wx;
     for (const Cyclone &c : storm) {
         cUsed = true;
@@ -912,8 +929,9 @@ void Atmosphere::addCycloneWinds() {
                     std::pow(std::sin(dy / 2), 2) + r.cos * cosLat * std::pow(std::sin(dx / 2), 2);
                 const double dist = 2 * a * std::asin(std::min(1., std::sqrt(h)));
                 if (dist > 1.6 * c.size) continue;
-                // The direction from the middle of the storm to this cell, as parts to the east and to
-                // the north at the cell.
+                // The direction from the middle of the storm to this cell, as parts to the east and to the
+                // north in the middle. At the cell north points a little to another side, by 3 degrees at 600
+                // km on 30 degrees north.
                 double east = r.cos * std::sin(dx), north = r.sin * cosLat - r.cos * sinLat * std::cos(dx);
                 const double len = std::max(1e-9, std::hypot(east, north));
                 east /= len;
@@ -922,10 +940,29 @@ void Atmosphere::addCycloneWinds() {
                 const size_t n = size_t(j) * wx + size_t(i & crowd.mask);
                 // Round the middle against the clock in the north, with the clock in the south. The low
                 // wind also goes in, and the high wind goes out.
-                fu2.v[n] += float(-north * side * V - east * in);
-                fv2.v[n] += float(east * side * V - north * in);
-                fu1.v[n] += float(-north * side * V * .55 + east * out);
-                fv1.v[n] += float(east * side * V * .55 + north * out);
+                const float u1_ = float(-north * side * V * .55 + east * out),
+                            v1_ = float(east * side * V * .55 + north * out),
+                            u2_ = float(-north * side * V - east * in),
+                            v2_ = float(east * side * V - north * in);
+                // The maps get only the wind of the shield, because the ink moves with it. advance() then
+                // adds the rest, which waits in `gusts`. Read shieldTurn() in the header.
+                const double part = dist / (kShieldWide * c.size),
+                             turn = shieldTurn(c.wind) * dist / (1 + part * part) *
+                                    std::clamp((1.6 * c.size - dist) / (.6 * c.size), 0., 1.);
+                // What carries the ink here without the storm, see InkMaps::move()
+                const float lift = .5f * float(stormBelt(r.lat)),
+                            hold = float(shieldHold(c.strength(), dist / c.size));
+                const float uInk = fu2.v[n] + lift * (fu1.v[n] - fu2.v[n]),
+                            vInk = fv2.v[n] + lift * (fv1.v[n] - fv2.v[n]);
+                const float us = hold * (float(c.east) - uInk) +
+                                 float(turn * (-north * side + east * kShieldOut)),
+                            vs = hold * (float(c.north) - vInk) +
+                                 float(turn * (east * side + north * kShieldOut));
+                fu1.v[n] += us;
+                fv1.v[n] += vs;
+                fu2.v[n] += us;
+                fv2.v[n] += vs;
+                gusts.push_back({n, u1_ - us, v1_ - vs, u2_ - us, v2_ - vs});
                 // How fast the low air comes together here, 1/s: it brings the water for the rain.
                 const double step = 10e3, wide = std::max(dist, 60e3);
                 cIn.v[n] +=
@@ -937,7 +974,9 @@ void Atmosphere::addCycloneWinds() {
                     2.);
                 const double middle = std::exp(-std::pow(dist / (.33 * c.size), 2.)),
                              rest = std::exp(-b * b) * (1 - middle);
-                cRain.v[n] += float(power * (110 * middle + 55 * rest * arm) / 86400);
+                // A strong storm also throws cloud outward: its arms go on beyond the edge of the shield.
+                const double cast = 1 + power * glm::smoothstep(.6, 1.1, b);
+                cRain.v[n] += float(power * (110 * middle + 55 * rest * arm * cast) / 86400);
                 cOwn.v[n] = std::max(cOwn.v[n], float(std::min(1., 1.3 * std::exp(-b * b))));
             }
         }
@@ -1015,7 +1054,8 @@ void Atmosphere::moveWater(const StarLight &sun) {
                     const float always = std::min(std::max((267 - (year - cold * height)) * .125f, 0.f), 1.f);
                     const float land = year - frost * always + season * (1 - .5f * always) + near_ -
                                        cold * height + swing * (std::max(up0 + up1 * hour[i], 0.f) - dayMean);
-                    const float warmth = water * fSeaT.v[n] + (1 - water) * land;
+                    const float warmth =
+                        std::max(water * fSeaT.v[n] + (1 - water) * land, float(SunClimate::kColdest));
                     // The most water that this column can hold, and the part of it that is there.
                     const float full = lookUp(holdTable, air) * thin, part = w / std::max(full, 1e-6f);
 
@@ -1260,14 +1300,22 @@ void Atmosphere::moveAir(const StarLight &sun) {
     }
     helmholtz.solve(rhs, D.v);
     for (int j = 0; j < kHigh; ++j) {
-        const float f = float(2 * omega * airRow[j].sin);
+        // Nothing pushes the air over the equator to the east, thus it cannot go round much faster than the
+        // ground below it (Hide, 1969). A model with only two layers does not know this (Suarez and Duffy,
+        // 1992): on a planet with a large tilt it makes a jet of 170 m/s there. Where the high wind passes 40
+        // m/s, the low layer takes it over. The wind over the equator of the Earth never comes near this
+        // value.
+        const float f = float(2 * omega * airRow[j].sin), y = airRow[j].lat / .25f, near0 = std::exp(-y * y);
         for (int i = 0; i < kWide; ++i) {
             const size_t n = size_t(j) * kWide + i;
             T.v[n] = nT.v[n] - step * float(S) * D.v[n]; // rising air cools, sinking air warms
             float high_ = n1.v[n] - step * f * D.v[n];
             float low = (n2.v[n] + step * f * D.v[n]) / (1 + step * rough.v[n] / float(kRubTime));
             // Tall clouds carry the wind of one layer into the other.
-            const float mix = .5f * (high_ - low) * std::min(.5f, step / float(kMixTime) * tall.v[n] / 10);
+            const float over = near0 * std::max(u1.v[n] - 40, 0.f) / 10;
+            const float mix =
+                .5f * (high_ - low) *
+                std::min(.5f, step / float(kMixTime) * tall.v[n] / 10 + step / float(k::day) * over);
             z1.v[n] = high_ - mix;
             z2.v[n] = low + mix;
         }
@@ -1407,14 +1455,9 @@ float Atmosphere::brokenAt(int i, int j) const {
 }
 
 float Atmosphere::seen(float lowDepth, float iceDepth, float broken) {
-    // The noise follows a curve of Gauss with the width 1. Three values of it with these weights give the
-    // mean of a smooth function (the rule of Gauss and Hermite).
-    static constexpr float at[3] = {-1.7320508f, 0, 1.7320508f}, weight[3] = {1 / 6.f, 2 / 3.f, 1 / 6.f};
     float sum = 0;
-    for (int p = 0; p < 3; ++p)
-        for (int q = 0; q < 3; ++q)
-            sum += weight[p] * weight[q] * shown(lowDepth, iceDepth, broken, at[p], at[q]);
-    return sum;
+    for (float share : kShares) sum += shown(lowDepth, iceDepth, broken, share);
+    return sum / std::size(kShares);
 }
 
 WeatherReport Atmosphere::report() const {

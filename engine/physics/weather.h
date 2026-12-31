@@ -11,6 +11,7 @@
 // The model of the star is a short form of Rayleigh-Benard convection: hot plasma rises, spreads out at
 // the surface, cools and sinks again in dark lanes.
 #pragma once
+#include "ink.h"
 #include "solar.h" // BodyInfo: the measured values of a real body
 #include "sphere.h"
 #include <atomic>
@@ -148,6 +149,10 @@ struct StarLight {
 //   jd        the Julian date
 StarLight starLight(dvec3 toStar, dvec3 velocity, double mu, const dmat3 &axes, double sunlight, double jd);
 
+// The Sun over the real Earth on a date (0 = 1 January, 1 = 31 December). The measured sea belongs to this
+// orbit, also when the user has moved the Earth to another one.
+StarLight realEarth(double yearPart);
+
 // What the weather is like now, for the panel and for the tests.
 struct WeatherReport {
     double cloudy = 0;  // part of the planet that a satellite would count as cloudy, 0 to 1
@@ -207,6 +212,9 @@ public:
     int windHeight() const { return high; }
 
     static constexpr double kWindUnit = .75; // m/s for one step of a byte, thus 95 m/s fits
+
+    // The maps that say where the air of each place stood before (see ink.h). Empty for a planet with bands.
+    InkPicture ink();
 
     // The largest optical depth that the picture can hold. A byte holds the square root of the depth
     // over this number, which spends most of its steps on thin cloud, where the eye can tell one from

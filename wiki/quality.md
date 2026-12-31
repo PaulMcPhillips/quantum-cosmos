@@ -14,14 +14,15 @@ The program keeps one number, the **level**, from Lowest to Highest. Two things 
 
 | Level | Pixels along each side | Weather of a planet |
 |---|---|---|
-| Lowest | 50 % | 256 x 128 cells, soft small shapes |
-| Low | 70 % | also relief and shadow of the small shapes, and lightning |
-| Medium | 85 % | 512 x 256 cells |
-| High | 100 % | also shapes that are seven times smaller, when the camera is near |
+| Lowest | 50 % | 256 x 128 cells |
+| Low | 70 % | also relief and shadow of the clouds, and lightning |
+| Medium | 85 % | 512 x 256 cells, thus also smaller eddies |
+| High | 100 % | also heaps of cloud that are smaller than 5 km, when the camera is near |
 | Highest | 100 % | the same as High |
 
-On the computer of the author, the Earth on a very large picture (5120 x 2880) needs 22 ms at High, 17 ms at
-Medium, 12 ms at Low and 7 ms at Lowest.
+On the computer of the author, the Earth with a typhoon needs 7 ms for a picture of 2560 x 1080 at High. A very
+large picture (5120 x 2880) needs 36 ms at High, 24 ms at Medium, 16 ms at Low and 9 ms at Lowest. For 60 pictures
+in one second, a picture may need 16 ms.
 
 A change of the level does not stop the weather. The storms stay where they are.
 

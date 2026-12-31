@@ -45,21 +45,28 @@ struct PlanetLook {
     // with bands keeps the bands of its map and the model adds only the vortices that move.
     GLuint cloudSim = 0;   // two pictures of the weather, one before the present moment and one after it
     GLuint cloudWind = 0;  // the wind at the same two moments
-    GLuint cloudGrain = 0; // a block of noise for the small shapes
+    GLuint cloudShapes = 0; // the small shapes of the clouds, see physics/cloudshapes.h
     float cloudMix = 0;
     vec4 cloudTime{0};       // x = how far the moment is between the two pictures, 0 to 1. y = seconds since
                              // the first one, z = seconds until the second one, w = layer of the first one
-    vec4 cloudFlow{0};       // the small shapes travel with the wind: two times in seconds, their weight,
-                             // and how often the noise fits on one radius of the planet
-    vec2 cloudShift2{0};     // moves the noise after each round, thus no shape comes back
     float cloudPerMetre = 0; // radians of arc for each metre along the ground, = 1 / radius
+    // The ink (see physics/ink.h): two maps that say where the air of each place stood before. They are
+    // layers of one texture. The first one is the newest.
+    GLuint cloudInk = 0;
+    int inkMaps = 0;
+    float inkFrom = -1; // layer of the newest map in the first of the two pictures. -1 = it did not exist yet
+    vec3 inkTime{0}; // x = seconds since the first picture, or since the start of the newest map. y = seconds
+                     // until the second picture. z = place between the two, 0 to 1
+    vec4 inkMap[2];  // age in hours | how it reads the photo: movement, upside down | layer
     bool simBands = false;
-    int cloudWork = 2; // 0 = least work, 2 = with the smallest shapes, relief and shadow
-    // Hurricanes: direction in the axes of the body and radius in radians. For each one: its strength
-    // (0 to 1), how fast it turns (radians per second, above zero = against the clock), how tightly its
-    // arms wind, and the radius of its eye in radians
-    vec4 cyclone[6], cycloneNow[6];
+    int cloudWork = 2; // 0 = least work, 1 = with relief, shadow and lightning, 2 = with the smallest heaps
+    // Hurricanes: direction in the axes of the body and radius in radians. For each one: its strength (0 to
+    // 1), how fast its shield turns (1/s), the width of the part that turns like a wheel (radians), and the
+    // radius of its eye. The third list says how it travels, in radians for each second along the ground.
+    static constexpr int kCyclones = 10; // the model holds up to 8, and a dying one needs a place too
+    vec4 cyclone[kCyclones], cycloneNow[kCyclones], cycloneWay[kCyclones];
     int cyclones = 0;
+    float shieldOut = 0; // the wind out of a hurricane, as a part of the wind round it
     float relief = 0; // planet radii for each metre of height
     bool earth = false;
 

@@ -1,6 +1,6 @@
 // Runs the weather of one planet on a thread of its own, thus the game never waits for it.
 //
-// One step of the weather takes about 17 ms. A picture of the game must be ready after 16 ms, thus the
+// One step of the weather takes about 30 ms. A picture of the game must be ready after 16 ms, thus the
 // weather may never run in the same thread as the picture. It also need not hurry: a step moves the air on
 // by half an hour, and on the screen this takes about two seconds.
 //
@@ -22,6 +22,7 @@ struct WeatherPicture {
     int width = 0, height = 0; // size of `sky`, see Weather::picture()
     int wide = 0, high = 0;    // size of `winds`, see Weather::windPicture()
     std::vector<uint8_t> sky, winds;
+    InkPicture ink; // the way of the air, see ink.h
     std::vector<Cyclone> storms;
     WeatherReport report;
 };
@@ -70,7 +71,7 @@ public:
 
 private:
     void work(AirSetup s, StarLight sun, int fine); // the thread
-    void hand(const Weather &w);                    // gives a finished picture to the game
+    void hand(Weather &w);                          // gives a finished picture to the game
 
     // Only the thread of the game uses these.
     std::unique_ptr<WeatherPicture> before, after;

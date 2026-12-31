@@ -13,7 +13,7 @@ Sources
     HYG database v4.1    positions, colours and velocities of 100 000+ stars (CC BY-SA 4.0)
     PubChem              periodic table
     IAEA AME2020         measured masses of all known nuclei
-    Solar System Scope   planet textures (CC BY 4.0)
+    Solar System Scope   planet textures, and the small photo of the clouds (CC BY 4.0)
     NASA PDS             heights of the Moon (LRO LOLA) and Mars (MGS MOLA) (public domain)
     USGS Astrogeology    heights of Mercury and Venus, maps of the large moons (public domain)
     NOAA ETOPO1          heights of the Earth and its sea floor (public domain)
@@ -360,6 +360,14 @@ def maps():
     os.makedirs(RAW, exist_ok=True)
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         list(pool.map(one, MAPS))
+
+    # A small copy of the cloud photo. The weather takes the shapes of its clouds from it when the map pack is not there.
+    photo, small = os.path.join(TEX, "8k_earth_clouds.jpg"), os.path.join(DATA, "earth_clouds.jpg")
+    if os.path.exists(photo) and not os.path.exists(small):
+        part = os.path.join(DATA, "earth_clouds.part.jpg")
+        subprocess.run([tool, "grey", part, "4096", "2048", photo, "75"], check=True, stdout=subprocess.DEVNULL)
+        os.replace(part, small)
+        print("small copy of the cloud photo", flush=True)
 
 
 PLATES = "https://repo.gplates.org/webdav/pmm/muller2022/"
