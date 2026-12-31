@@ -159,8 +159,10 @@ public:
     std::vector<LineInstance> lines;
     std::vector<PointInstance> points;
 
+    // `width` is in pixels of the window. A less sharp picture has fewer pixels, thus the line gets fewer of
+    // them too.
     void line(vec3 a, vec3 b, vec4 ca, vec4 cb, float width = 1.5f) {
-        lines.push_back({a, width, b, 0, ca, cb});
+        lines.push_back({a, width * renderScale, b, 0, ca, cb});
     }
 
     void flush();         // draws the four lists above and makes them empty

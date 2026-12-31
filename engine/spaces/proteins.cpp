@@ -484,7 +484,7 @@ void ProteinSpace::drawKit(const View &v) {
     if (engine.ov.labels && !kit.equal)
         for (size_t i = 0; i < b.size(); ++i) {
             const auto &k = kit.kinds[kit.kindOf[i]];
-            const float px = v.pixels(k.solid, glm::distance(v.eye, dvec3(b[i].pos)));
+            const float px = engine.onScreen(v, k.solid, glm::distance(v.eye, dvec3(b[i].pos)));
             if (px < 26) continue;
             std::string n = k.name.substr(0, k.name.find('('));
             engine.label(v, b[i].pos, n, ink(225, 235, 250, 190));

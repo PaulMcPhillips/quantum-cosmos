@@ -660,7 +660,7 @@ void CellSpace::draw(const View &v) {
             const int k = int(b.kind & 0xffff);
             if (!group[parts[k].group] || away(b.pos)) continue;
             const double d = glm::distance(v.eye, dvec3(b.pos));
-            const float px = v.pixels(biomolecule(parts[k].molecule).solid, d);
+            const float px = engine.onScreen(v, biomolecule(parts[k].molecule).solid, d);
             if (now_.id[i] == selected)
                 big.push_back({1e9f, i});
             else if (px > 46 && plane.w - glm::dot(b.pos, vec3(plane)) < 14)
