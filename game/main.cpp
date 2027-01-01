@@ -52,21 +52,14 @@ struct SceneName {
     const char *button, *option;
 };
 
-static const SceneName sceneNames[] = {{"Nucleus", "nucleus"},
-                                       {"Atom", "atom"},
-                                       {"Wave", "wave"},
-                                       {"Molecules", "molecules"},
-                                       {"Proteins", "proteins"},
-                                       {"Life", "life"},
-                                       {"Cell", "cell"},
-                                       {"Tissue", "tissue"},
-                                       {"Worm", "worm"},
-                                       {"Forge", "forge"},
-                                       {"Planet formation", "formation"},
-                                       {"Universe", "universe"},
-                                       {"Black hole", "blackhole"},
-                                       {"Galaxies", "galaxies"},
-                                       {"Sandbox", "sandbox"}};
+static const SceneName sceneNames[] = {{"Nucleus", "nucleus"},   {"Atom", "atom"},
+                                       {"Wave", "wave"},         {"Molecules", "molecules"},
+                                       {"Proteins", "proteins"}, {"Life", "life"},
+                                       {"Cell", "cell"},         {"Tissue", "tissue"},
+                                       {"Worm", "worm"},         {"Evolution", "evolution"},
+                                       {"Forge", "forge"},       {"Planet formation", "formation"},
+                                       {"Universe", "universe"}, {"Black hole", "blackhole"},
+                                       {"Galaxies", "galaxies"}, {"Sandbox", "sandbox"}};
 static_assert(std::size(sceneNames) == SceneCount);
 
 // Changes "universe" or "7" to the number of the scene.
@@ -188,10 +181,10 @@ int main(int argc, char **argv) {
         addMissionSystems();
         ScenePtr scenes[SceneCount],
             otherMethod; // the scene "Planet formation" has two methods, thus two scenes
-        ScenePtr (*make[SceneCount])(App &) = {makeNucleus,   makeAtom,   makeWave,      makeMolecules,
-                                               makeProteins,  makeLife,   makeCell,      makeTissue,
-                                               makeWorm,      makeForge,  makeFormation, makeUniverse,
-                                               makeBlackHole, makeMerger, makeBuild};
+        ScenePtr (*make[SceneCount])(App &) = {makeNucleus,  makeAtom,      makeWave,   makeMolecules,
+                                               makeProteins, makeLife,      makeCell,   makeTissue,
+                                               makeWorm,     makeEvolution, makeForge,  makeFormation,
+                                               makeUniverse, makeBlackHole, makeMerger, makeBuild};
         int cur = o.scene;
         float fade = 1;
         bool ui = !o.noUi, help = false;
@@ -332,10 +325,14 @@ int main(int argc, char **argv) {
             }
             ImGui::NewFrame();
             app.labels.clear();
+            app.texts.clear();
             // The pixels of the picture for each pixel of the window: what the user asked for, times what the
             // level of the quality allows. All that goes from the window to the picture uses this number.
             ren.renderScale = float(std::clamp(sharp, .5, 2.) * app.quality.sharpness());
             ren.resize(int(ww * ren.renderScale), int(wh * ren.renderScale));
+            // The menus cover the edges of the window: the info box on the left, the panel on the right, and
+            // the two bars.
+            app.covered = ui ? vec4(320, 60, 350, 90) * float(sx) : vec4(0);
             s.cam.smooth(dt);
             s.paceByZoom(); // the speed of the clock follows the zoom, when the user asked for it
             s.update(dt);
@@ -359,7 +356,7 @@ int main(int argc, char **argv) {
                     drag = true;
                     press = {io.MousePos.x, io.MousePos.y};
                 }
-                if (wheel != 0) {
+                if (wheel != 0 && !s.wheel(v, mouse, wheel, io.KeyCtrl)) {
                     double f = std::exp(-wheel * .17), nd = s.cam.wantDist * f;
                     bool in = nd<s.cam.minDist, out = nd> s.cam.maxDist;
                     s.cam.wantDist = nd;
@@ -436,6 +433,7 @@ int main(int argc, char **argv) {
             ren.contrast *= float(contrast);
             ren.saturation *= float(saturation);
             ren.finish(ww, wh, win.target);
+            ui::drawTexts(ImGui::GetBackgroundDrawList(), app.texts, {0, 0}, 1 / ren.renderScale);
             ui::drawLabels(ImGui::GetBackgroundDrawList(), app.labels, {0, 0}, 1 / ren.renderScale);
             if (ui) {
                 float W = float(ww), H = float(wh), pad = 10 * sx;

@@ -223,6 +223,14 @@ public:
     // ---- The mouse. All positions are in pixels of the picture.
     virtual void click(const View &, vec2) {}
 
+    // True for a space that shows a flat page. It has no third dimension, thus a grid and a ruler have no
+    // meaning.
+    virtual bool flat() const { return false; }
+
+    // The wheel of the mouse. A space that shows a page scrolls it and returns true. Then the camera does not
+    // move. `zoomKey` = the user holds Ctrl.
+    virtual bool wheel(const View &, vec2, double /*turns*/, bool /*zoomKey*/) { return false; }
+
     // The mouse as a tool of the space. If press() returns true for the left button, the camera does not
     // turn. The space then gets pull() for each picture until the user releases the button.
     virtual bool press(const View &, vec2) { return false; }

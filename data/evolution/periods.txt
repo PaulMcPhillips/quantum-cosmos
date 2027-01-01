@@ -1,0 +1,29 @@
+# The bands of the page "Evolution", from old to young.
+#
+# A period:  name | from | to | what happens | colour
+#   The ages are in millions of years. They come from the International Chronostratigraphic Chart, version 2024/12
+#   (International Commission on Stratigraphy, https://stratigraphy.org/chart). The colours are those of the chart.
+# An event:  ! name | age | what happens
+Hadean and Archean|4567|2500|The Earth cools down, and the sea forms. Life begins early, and it stays one cell for a very long time|f0047f
+!The air gets oxygen|2400|Blue-green bacteria fill the air with oxygen. For most other life this gas is a poison
+Proterozoic|2500|635|Cells move into other cells, and the first large cells appear|f73563
+!The Earth is a ball of ice|700|Two times, ice covers nearly all land and sea
+Ediacaran|635|538.8|Soft animals lie on the sea floor. There are no hunters with teeth yet|fed96a
+Cambrian|538.8|486.85|In about 20 million years nearly all basic forms of animals appear: eyes, armour, legs and claws|7fa056
+Ordovician|486.85|443.1|The sea is full of life. The first plants climb onto the land|009270
+!First large extinction|445|A short ice age. About 85 of 100 kinds in the sea die out
+Silurian|443.1|419.62|Jaws appear. Small plants make the wet edges of the land green|b3e1b6
+Devonian|419.62|358.86|The age of fish, and the first forests. At its end the first animals with four legs walk|cb8c37
+!Second large extinction|372|The sea loses its oxygen. Most large reefs are gone
+Carboniferous|358.86|298.9|Hot, wet forests become our coal. There is much oxygen, and insects grow very large|67a599
+Permian|298.9|251.902|All land is one dry continent. The relatives of the mammals rule|f04028
+!The worst extinction of all|252|Volcanoes in Siberia heat the Earth. Perhaps 9 of 10 kinds in the sea die out. The few that live on fill the world again
+Triassic|251.902|201.4|The survivors try many new forms. Dinosaurs and mammals begin, and both are small|812b92
+!Fourth large extinction|201|The continent breaks apart with lava. The dinosaurs get their chance
+Jurassic|201.4|143.1|Giants walk on the land. Feathers, first for warmth and show, become wings|34b2c9
+Cretaceous|143.1|66|Flowers, bees and ants. The largest hunters on two legs|7fc64e
+!An asteroid hits the Earth|66|A rock of 10 kilometres. About 3 of 4 kinds die out. One line of dinosaurs lives on: the birds
+Paleogene|66|23.04|Mammals take the empty places: in the air, in the sea and on the land|fd9a52
+Neogene|23.04|2.58|It becomes cooler and drier. Grass spreads, and some apes leave the trees|ffe619
+Quaternary|2.58|0|Ice ages come and go. People reach every continent, and the largest animals disappear|f9f97f
+Today|0|0|Each of these forms has the same age behind it: about 4 200 000 000 years without one break|fef2e0

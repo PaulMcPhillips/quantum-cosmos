@@ -25,6 +25,7 @@
     X(PFNGLPIXELSTOREIPROC, glPixelStorei)                                    \
     X(PFNGLDRAWARRAYSPROC, glDrawArrays)                                      \
     X(PFNGLDRAWARRAYSINSTANCEDPROC, glDrawArraysInstanced)                    \
+    X(PFNGLDRAWARRAYSINSTANCEDBASEINSTANCEPROC, glDrawArraysInstancedBaseInstance) \
     X(PFNGLDRAWARRAYSINDIRECTPROC, glDrawArraysIndirect)                      \
     X(PFNGLBINDBUFFERPROC, glBindBuffer)                                      \
     X(PFNGLDRAWELEMENTSPROC, glDrawElements)                                  \
@@ -93,7 +94,8 @@
     X(PFNGLGETTEXTUREIMAGEPROC, glGetTextureImage)                            \
     X(PFNGLNAMEDFRAMEBUFFERDRAWBUFFERSPROC, glNamedFramebufferDrawBuffers)    \
     X(PFNGLCLEARNAMEDFRAMEBUFFERUIVPROC, glClearNamedFramebufferuiv)          \
-    X(PFNGLCOPYIMAGESUBDATAPROC, glCopyImageSubData)
+    X(PFNGLCOPYIMAGESUBDATAPROC, glCopyImageSubData)                          \
+    X(PFNGLCLEARTEXIMAGEPROC, glClearTexImage)
 // clang-format on
 #define X(type, name) extern type name;
 QC_GL_FUNCTIONS(X)

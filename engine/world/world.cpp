@@ -3,6 +3,7 @@
 #include "../spaces/blackhole.h"
 #include "../spaces/cell.h"
 #include "../spaces/disc.h"
+#include "../spaces/evolution.h"
 #include "../spaces/forge.h"
 #include "../spaces/galaxies.h"
 #include "../spaces/gravity.h"
@@ -59,6 +60,8 @@ const std::vector<SpaceType> &spaceTypes() {
          [](Engine &e) { return SpacePtr(new TissueSpace(e)); }},
         {"worm", "Worm embryo", "Life", "The measured path of every cell of a worm embryo.",
          [](Engine &e) { return SpacePtr(new WormSpace(e)); }},
+        {"evolution", "Evolution", "Life", "The tree of life on one long page, from the first cell to today.",
+         [](Engine &e) { return SpacePtr(new EvolutionSpace(e)); }},
     };
     return list;
 }

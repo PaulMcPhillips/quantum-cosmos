@@ -2,7 +2,7 @@ title: Where the data come from
 section: Data
 order: 1
 summary: Every measurement in the program, its source and its licence, from JPL to the Protein Data Bank.
-see: start, scene-universe, scene-worm, maths-ephemeris, maths-weather, maths-snow
+see: scene-evolution, start, scene-universe, scene-worm, maths-ephemeris, maths-weather, maths-snow
 tags: data, sources, licence, jpl, pdb, nasa, credit
 
 The program invents as little as possible. Where a measurement exists, it uses the measurement.
@@ -27,6 +27,8 @@ The program invents as little as possible. Where a measurement exists, it uses t
 | Sea temperature of the Earth, by month | NOAA PSL, OISST v2, 1981-2010 mean | Public domain |
 | Rainfall of the Earth, by month | NOAA PSL, GPCP v2.3, 1981-2010 mean | Public domain |
 | Air temperature over land, by month | NOAA PSL, GHCN_CAMS, 1981-2010 mean | Public domain |
+| 288 outlines of life-forms, by more than 100 authors | PhyloPic (https://www.phylopic.org). The file `data/evolution/pictures.txt` names the author and the licence of each one | CC0, public domain, CC BY 4.0, CC BY 3.0 |
+| Names and ages of the geological periods | International Chronostratigraphic Chart v2024/12, International Commission on Stratigraphy | Facts, with the source |
 | Ice on the sea, by month | NOAA PSL, OISST v2, 1982-2010 mean | Public domain |
 | Rain and snow over land, by month | GPCC, Deutscher Wetterdienst, Precipitation Climatology 2022, 1981-2010 | CC BY 4.0 |
 | Rain in the mountains, and humidity, by month | CHELSA V2.1, Karger and others 2017, 1981-2010 | CC0 |
@@ -38,22 +40,26 @@ The program invents as little as possible. Where a measurement exists, it uses t
 ## The licences
 
 The code, the shaders and the tools are under the **MIT licence**. The data are not: each set keeps the
-licence of its source. Nine of them have a licence with conditions:
+licence of its source. Ten of them have a licence with conditions:
 
 - The star catalogue is **CC BY-SA 4.0**.
 - The plates of today are **ODC-By**.
+- 66 of the 288 drawings of life-forms are **CC BY 4.0** or **CC BY 3.0**. The other ones are free for all uses.
 - The planet maps, the photo of the clouds, the map of the lakes, the rain of GPCC, the plates of the last 1000
   million years, and the paths and the names of the cells of the worm are **CC BY 4.0**.
 
 The texts of the licences:
 
 - CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
 - CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
 - ODC-By 1.0: https://opendatacommons.org/licenses/by/1-0/
 
 The planet maps are not changed. The files in the folder `data` from sources with these licences are changed:
 the tools made them smaller, chose a part of them, or mixed them with other data. The star catalogue comes from
 The Astronomy Nexus (astronexus).
+
+The drawings are changed: the tool made them smaller, and the program paints them and gives them light.
 
 Name the source and the licence when you use them. A changed star catalogue must also keep its licence.
 

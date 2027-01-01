@@ -1,0 +1,37 @@
+# The page with the tree of life: wheel, keys, a click on a life-form, its line, the zoom and the end
+click Evolution
+ready
+# the sunny landscape: the sky is light, the soil is dark
+light 560 90 60 60: .3
+press 700 600
+release
+wheel -9
+wait 60
+click The dinosaurs
+wait 40
+wheel -4
+wait 60
+press 900 380
+release
+wait 20
+see The selected life-form
+click Earlier form
+wait 40
+click Later form
+wait 40
+set Size of the page 2
+wait 20
+set Size of the page 1
+wait 20
+key Escape
+wait 10
+unseen The selected life-form
+key End
+wait 60
+key Home
+wait 60
+click Play
+wait 30
+click Pause
+click Today
+wait 40

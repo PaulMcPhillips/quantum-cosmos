@@ -1,4 +1,5 @@
 // The 3D view of the editor: the picture of the space, the camera, the selection and the handles.
+#include "engine/ui/labels.h"
 #include "editor.h"
 #include <algorithm>
 
@@ -40,7 +41,7 @@ void Editor::viewport() {
     r.contrast = r.saturation = 1;
     r.begin(v, s->background());
     s->draw(v);
-    if (showGrid) {
+    if (showGrid && !s->flat()) {
         // A grid in the plane z = 0. Its width follows the camera, thus it always has about ten lines.
         const double step = std::pow(10., std::floor(std::log10(s->cam.dist * .4)));
         const dvec3 c = s->cam.target;
@@ -67,6 +68,9 @@ void Editor::viewport() {
     viewMouse = vec2((io.MousePos.x - at.x) * dpi, (io.MousePos.y - at.y) * dpi);
     // ---- the names of the objects, above the picture
     ImDrawList *d = ImGui::GetWindowDrawList();
+    d->PushClipRect(at, {at.x + size.x, at.y + size.y}, true);
+    ui::drawTexts(d, engine.texts, at, 1 / dpi); // the texts of a page, for example of the tree of life
+    d->PopClipRect();
     for (auto &l : engine.labels) {
         const ImVec2 p(at.x + l.at.x / dpi, at.y + l.at.y / dpi + l.dy);
         if (p.x < at.x || p.x > at.x + size.x || p.y < at.y || p.y > at.y + size.y) continue;
@@ -74,7 +78,7 @@ void Editor::viewport() {
     }
     // ---- the mouse
     if (viewHovered) {
-        if (io.MouseWheel != 0)
+        if (io.MouseWheel != 0 && !s->wheel(v, viewMouse, io.MouseWheel, io.KeyCtrl))
             s->cam.wantDist =
                 std::clamp(s->cam.wantDist * std::exp(-io.MouseWheel * .17), s->cam.minDist, s->cam.maxDist);
         if (ImGui::IsMouseClicked(0)) {
@@ -99,9 +103,11 @@ void Editor::viewport() {
     // ---- the information in the corner
     const std::string text = std::string(s->name()) + "   " + s->timeText(s->now());
     d->AddText({at.x + 12 * ui::unit(), at.y + 10 * ui::unit()}, ui::col::soft, text.c_str());
-    const std::string ruler = lengthText(s->cam.dist * s->metre());
-    d->AddText({at.x + 12 * ui::unit(), at.y + size.y - 24 * ui::unit()}, ui::col::faint,
-               ("width of the view: " + ruler).c_str());
+    if (!s->flat()) {
+        const std::string ruler = lengthText(s->cam.dist * s->metre());
+        d->AddText({at.x + 12 * ui::unit(), at.y + size.y - 24 * ui::unit()}, ui::col::faint,
+                   ("width of the view: " + ruler).c_str());
+    }
     if (s->busy())
         d->AddText({at.x + size.x - 110 * ui::unit(), at.y + 10 * ui::unit()}, ui::col::warn,
                    "calculating...");

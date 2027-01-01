@@ -47,6 +47,9 @@ const std::vector<Tour::Stop> &Tour::stops() {
         {SceneWorm, 4, 11, 1.2, .95, .5, 0, nullptr, "The young worm",
          "After 14 hours the worm leaves the egg. One cell became an animal with 558 cells, and each cell "
          "knows its place."},
+        {SceneEvolution, 0, 15, 1, 1, 0, 2.2, nullptr, "One tree of life",
+         "People, oaks and whales are one family. Follow the roots of the old oak down to the first cells. "
+         "All life comes from them."},
         {SceneUniverse, -1, 11, 1.6, .9, .6, 0, "Earth", "All of this lives here",
          "One planet with water, 150 million kilometres from its star. Its atoms come from old stars."},
         {SceneUniverse, -1, 12, 1, 2500, .4, 0, "Sun", "The solar system",
@@ -188,7 +191,8 @@ void Tour::draw(const Space &s, float w, float h, float scale) {
         d->AddText({mx - t2.x * .5f, line + 6 * scale}, ui::col::faint, m.name);
     }
     // The pointer: the width of the picture in metres. It follows the camera smoothly.
-    const double now = std::max(1e-18, s.cam.dist * s.metre());
+    // A flat page has no size in metres, thus the pointer then waits at the last size.
+    const double now = s.flat() && pointer > 0 ? pointer : std::max(1e-18, s.cam.dist * s.metre());
     pointer = pointer <= 0 ? now : std::exp(std::log(pointer) + (std::log(now) - std::log(pointer)) * .08);
     const float px = left + (right - left) * rulerAt(pointer);
     d->AddTriangleFilled({px, line - 9 * scale}, {px - 6 * scale, line - 20 * scale},

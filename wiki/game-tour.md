@@ -11,7 +11,7 @@ camera, waits at each stop, and shows a short text with the size of the thing th
 ## What it shows
 
 The tour follows the chain of the scales from the smallest to the largest: the nucleus, the atom,
-molecules, proteins, the first cells, a complete cell, tissue, the worm embryo, the Earth, the solar system and
+molecules, proteins, the first cells, a complete cell, tissue, the worm embryo, the tree of life, the Earth, the solar system and
 two galaxies.
 
 A **ruler** at the bottom of the picture names the width of the view at each stop, from femtometres to

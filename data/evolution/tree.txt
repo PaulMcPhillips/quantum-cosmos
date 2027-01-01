@@ -1,0 +1,359 @@
+# The tree of life of the scene "Evolution". The program reads this file when the scene opens.
+#
+# One line is one life-form:
+#   id | parent | age | name | scientific name | what is new | paint | picture
+#
+# parent   the form above it. The line between two forms means "this form is a near relative of the line that
+#          leads to the other one". It does not mean that the one fossil is the mother of the other.
+#          "a+b"  two cells joined: b moved into a.     "a?"  the place in the tree is not certain.
+# age      millions of years before today, of the fossil that the picture shows. "~" = estimated, 0 = alive today.
+# paint    kind and pattern, then three colours: back, belly, marks. Kinds: s skin, f fur, c scales, e feathers,
+#          a shell or armour, w water-clear body, l leaf, b bark, m cell. Patterns: 0 none, 1 stripes, 2 spots,
+#          3 bands, 4 dark back.
+# picture  the file in the folder "pictures". See pictures.txt for the authors.
+#
+# The order of brothers and sisters in this file is their order from left to right.
+
+# ---- The first cells (in the soil)
+first||~4300|The first copies|unknown molecules|Chains such as RNA copy themselves. Nobody knows the exact way yet|m0 8fb8c9 d6e6e2 4b7c92|own/rna
+luca|first|~4200|LUCA|last universal common ancestor|The cell from which all life of today comes. It was not the first cell, and not the only one|m2 d8a24a f6dfa0 8a5a1c|own/luca
+virus|luca?|~4000|Early viruses|Viruses|They copy themselves only inside a cell. Their origin is not known|a0 b0606c e6b8b4 5e2430|own/virus
+phage|virus|~3000|Virus with a tail|Caudoviricetes|It puts its DNA into bacteria, and it carries genes from one to the next|a0 7d6aa8 cfc4e4 3f3268|own/phage
+t4|phage|0|Phage T4|Escherichia virus T4|It hunts bacteria of the gut. There are more phages than all other life-forms together|a0 6d7fb8 c9d2ee 34427a|own/phage
+giant|virus|~1500|Giant viruses|Nucleocytoviricota|A virus as large as a small cell, with more than 1000 genes|a3 a0784c e0caa0 5f431f|own/giant
+mimi|giant|0|Mimivirus|Mimivirus|It lives in amoebas. People first thought that it was a bacterium|a3 a07c58 e0cfae 5f4a2c|own/giant
+corona|virus|0|Coronavirus|SARS-CoV-2|It changes from month to month. This is evolution that we can watch|a2 a8484e e2a29a d9b04c|own/corona
+strom|luca|3480|First bacteria|stromatolites|Mats of cells build layers of rock. The oldest lie in Australia|b3 9a8a70 cbbd9c 5d4f3a|own/stromatolite
+rod|strom|~3000|Rod with a tail|Bacteria|A turning motor of proteins moves the cell|m0 7fa65a d3e3a8 47682c|own/rod
+ecoli|rod|0|Gut bacterium|Escherichia coli|In one laboratory it has evolved for more than 80 000 generations|m0 86a85a d9e6b0 48692b|own/rod
+spiro|rod|0|Spirochaete|Spirochaetota|A cell like a corkscrew|m0 a66f8e e7c8da 6c3c58|own/spiro
+strep|rod|0|Soil bacterium|Streptomyces|It makes many of our antibiotics|m2 a8906a e4d6b4 69542f|own/strep
+cyano|strom|~2400|Blue-green bacteria|Cyanobacteria|They split water with light. Oxygen fills the air|m3 3f8f7c a9dcc4 1f5a4c|own/cyano
+nostoc|cyano|0|Blue-green bacterium|Nostoc|It still makes a large part of our oxygen|m3 3f9478 a9e0c0 1c5a46|own/cyano
+alpha|strom|~1900|Breathing bacterium|Alphaproteobacteria|It burns food with oxygen. Our cells still hold its children|m0 cc7a4a f3cda0 84401c|own/mito
+arch|luca|3460|First archaea|Archaea|They live without oxygen and make methane|m0 b0558a ecbcd6 6e2a52|own/coccus
+halo|arch|0|Salt archaeon|Haloarchaea|It lives in salt lakes and colours them pink|m0 cf7196 f6cada 873c5a|own/square
+metha|arch|0|Methane maker|Methanobacteriota|It lives in swamps and in the stomach of a cow|m0 9a6aa8 dec6e6 5a3468|own/coccus
+asgard|arch|~2200|Asgard archaea|Promethearchaeota|They have the first parts of a cell skeleton, and long arms|m0 c0686a f0c2b4 7a2f34|own/asgard
+
+# ---- Cells with a nucleus
+euk|asgard+alpha|1650|First cell with a nucleus|Eukaryota|A bacterium lives inside and becomes the power station of the cell|m2 6f95c0 d4e4f2 345a86|own/eukaryote
+testate|euk|~750|Amoeba with a house|Arcellinida|It builds a small vase around itself|a2 a88458 e0cda2 614522|own/testate
+amoeba|testate|0|Amoeba|Amoeba proteus|It flows around its food|m2 8aa9b4 d9e7e6 4b6c7a|own/amoeba
+plast|euk+cyano|~1500|Alga with a green guest|Archaeplastida|A blue-green bacterium lives inside and becomes the chloroplast|m2 5f9a4c c6e2a0 2f6224|own/alga
+cilia|plast?|0|Slipper animal|Paramecium|One cell with thousands of moving hairs|m2 9db07c e3ecc8 5a6e3a|own/paramecium
+diatom|plast?|190|Diatom|Bacillariophyta|An alga in a box of glass|a3 b08a3e ecd9a0 6c4f16|own/diatom
+diatom0|diatom|0|Diatom|Bacillariophyta|Together they make about a fifth of the oxygen of the Earth|a3 b6913f eedca4 6e5118|own/diatom
+kelp|diatom?|0|Kelp|Laminariales|A brown alga as long as a tree|l0 6f6528 a89a4c 403a12|kelp
+bangio|plast|1047|Red alga|Bangiomorpha|The oldest known life-form with two sexes|l3 a2424a e0a09a 5e1c26|own/bangio
+redalga|bangio|0|Red alga|Rhodophyta|People eat it with rice as nori|l0 a83c50 dd8c92 611a2a|redalga
+
+# ---- Plants
+proto|plast|1000|Green seaweed|Proterocladus|A small plant of many cells, found in China|l0 4f8f3c a8cf7c 2b5a1e|own/proterocladus
+ulva|proto|0|Sea lettuce|Ulva|A leaf of only two layers of cells|l0 64ab3c b6de82 34701c|ulva
+chara|proto|0|Stonewort|Charophyceae|The green algas near to all land plants|l0 5c8f4a aecf8c 2f5a24|chara
+spore|proto|470|First land plants|Embryophyta|Spores with a hard wall stay alive in dry air|l0 5b8c3a a9c878 335a1c|spore
+moss|spore|0|Moss|Bryophyta|It has no roots and no wood|l0 5f9636 b0d470 34611a|moss
+cook|spore|432|Cooksonia|Cooksonia|The first stems with pipes for water|l0 6d9440 b6cc84 3f5f22|cook
+lepi|cook|310|Scale tree|Lepidodendron|A club moss 30 metres high. Its forests became coal|l3 5c7a3c a4b880 4d3a26|lepi
+lyco|lepi|0|Club moss|Lycopodium|The small cousin of the scale trees|l0 5a8f38 a8cc78 33601c|lyco
+rhyn|cook|407|Rhynia|Rhynia|Fungi live in its stems and bring it minerals|l0 6f9a46 b8d08a 42642a|rhyn
+calam|rhyn|305|Giant horsetail|Calamites|A horsetail as high as a house|l3 6a8c48 b2c48a 4a4028|calam
+horset|calam|0|Horsetail|Equisetum|Its stem holds small grains of glass|l3 5c944c accf92 2f6030|horset
+fern0|rhyn|360|Early ferns|Polypodiopsida|Large leaves that unroll|l0 4f8838 a2c672 2b5620|fern0
+fern|fern0|0|Fern|Dryopteris|It still needs water for its swimming seed cells|l0 4c8c34 a0ca6c 29591c|fern
+archpt|rhyn|380|First large tree|Archaeopteris|Wood and deep roots make the first forests|l0 4d7a3a 9dba78 4c3a22|archpt
+seedf|archpt|320|First seeds|Medullosa|A seed carries its own food and needs no pond|l0 5b8640 aac584 4a3c22|seedf
+cycad|seedf|0|Cycad|Cycas|It lived beside the dinosaurs|l0 4f8038 a0bf70 4c3820|cycad
+ginkgo|seedf|0|Ginkgo|Ginkgo biloba|The last of its group. Its leaf has not changed in 170 million years|l0 a9a53a e0da86 66601c|ginkgo
+conif|seedf|300|First conifers|Walchia|Needles lose less water|l0 3f6f3c 8fb07a 4a3420|conif
+pine|conif|0|Scots pine|Pinus sylvestris|The tree of the north|l0 3c6c40 88ac80 7a4a2c|pine
+redw|conif|0|Giant redwood|Sequoiadendron|The heaviest tree of all|l0 3d6a38 88a874 7d4228|redw
+flower|seedf|125|First flowers|Archaefructus|Flowers, and later insects that carry the pollen|l2 5f9450 b2d09a d8a0b4|flower
+lily|flower|0|Water lily|Nymphaea|One of the oldest lines of flowers|l2 5f9a58 f0dce6 d478a0|lily
+grass|flower|0|Wheat|Triticum|Grass spread after the dinosaurs. People made wheat from it in 10 000 years|l0 c6a040 eed890 82641c|grass
+orchid|flower|0|Bee orchid|Ophrys|Its flower looks like a bee, thus a male bee comes|l2 a0608c efc6dc 5a2c4c|orchid
+sunfl|flower|0|Sunflower|Helianthus|One head holds more than 1000 small flowers|l0 d8a228 f5dc80 5a7c2c|sunfl
+apple|flower|0|Apple|Malus|Apples, roses and cherries are cousins|l2 5c8f44 c0d69a c8404c|apple
+oak|flower|0|Oak|Quercus robur|The tree of the first picture. The oldest oaks are 56 million years old|l0 56823a a8c478 5e4426|oak
+
+# ---- Fungi
+fung|euk|~900|First fungi|Ourasphaira|Threads that eat what other life leaves behind|w0 b09a78 e8dcc0 6c5638|own/hyphae
+yeast|fung|0|Yeast|Saccharomyces|It makes our bread and our beer|m0 cdb070 f4e6ba 86682c|own/yeast
+mush0|fung|115|Mushroom|Gondwanagaricites|The oldest fossil of a mushroom|s0 b08c60 ecdcba 6a4a28|mush0
+mush|mush0|0|Fly agaric|Amanita muscaria|Its threads feed the roots of trees, and the trees feed it|s2 c23a28 f2e6d0 f6f0e4|mush
+
+# ---- The first animals
+choano|euk|~900|Collar cells|Choanoflagellata|The one-celled cousins of all animals. Some of them live in balls|w0 8fa6c4 dfe8f2 4d6688|own/choano
+anim|choano|~650|First animals|Metazoa|Many cells, one body, and each cell has its work. Sponge or comb jelly: which came first is still open|w2 c2a07c eeddc0 7e5c38|own/blastula
+sponge0|anim|539|Early sponges|Porifera|No mouth and no nerves. Small hairs pull in the water|a2 c89a54 f0d9a4 80581f|sponge0
+sponge|sponge0|0|Sponge|Porifera|It can grow again from single cells|a2 d0954c f4dca4 875420|sponge
+comb0|anim|518|Early comb jellies|Ctenophora|Nerves and muscles|w1 7f9fc8 dbe8f4 c46a9a|comb0
+comb|comb0|0|Comb jelly|Ctenophora|Eight rows of moving combs shine in all colours|w1 86a8d0 e2eef8 cc74a4|comb
+charn|anim?|570|Charnia|Charnia|It looks like a sea pen, but it has no mouth. We do not know its place for certain|s3 a8788a e2c4ca 6a4454|charn
+dick|anim|558|Dickinsonia|Dickinsonia|Its fossil holds fat that only animals make|s3 b0846c e6cdb6 6e4a36|dick
+auro|anim|560|First hunters|Auroralumina|A relative of jellyfish and corals with stinging arms|w0 c08c9c eed4d8 7a4a5c|auro
+jelly|auro|505|Jellyfish|Burgessomedusa|It swims with a bell|w3 b48ab4 ecdcee 6e4a76|jelly
+jelly0|jelly|0|Moon jellyfish|Aurelia aurita|95 percent water, and no brain|w0 a5aed6 e8ecf8 5e66a0|jelly0
+coral0|auro|450|Horn corals|Rugosa|They build the first large reefs|a3 b08c74 e6d2bc 6c4c38|coral0
+coral|coral0|0|Stony coral|Acropora|Small algas live in it and feed it|a2 d0705c f6c6ae 88382a|coral
+
+# ---- Animals with a left and a right side
+ikar|anim|555|First animal with a front|Ikaria|A left side, a right side, a mouth and an end|s3 b08a6a e8d0b0 6c4c34|own/ikaria
+kimb|ikar|555|Kimberella|Kimberella|It scrapes its food from the sea floor, as snails do|a3 a88a60 e4d4b0 65502c|kimb
+ling|kimb|518|Lamp shells|Lingulata|Two shells on a stalk|a3 9a8a64 dcd0ac 5a4c2c|ling
+ling0|ling|0|Lamp shell|Lingula|Its shape is nearly the same as 500 million years ago|a3 7f8f62 cdd6ac 465430|ling0
+cana|kimb|508|Bristle worm|Canadia|A body of many equal rings|s3 a86a5c e8c0ac 66342c|cana
+earth|cana|0|Earthworm|Lumbricus|It makes the soil in which the oak stands|s3 b06a62 e6b8a8 6e342e|earth
+snail0|kimb|460|Sea snails|Maclurites|One foot and a shell that turns|a3 a07e5c e2ccaa 5c4024|snail0
+snail|snail0|0|Garden snail|Cornu aspersum|A snail that breathes air|a3 a8804a e8d4a4 5e3e1a|snail
+biv|kimb|515|First mussels|Fordilla|Two shells with a hinge|a3 8a8478 d8d2c0 4c483e|biv
+scal|biv|0|Scallop|Pecten|It swims, and it has 200 small eyes|a3 c8785c f2ceb4 7c3c28|scal
+plec|kimb|490|First squid-like animals|Plectronoceras|Rooms full of gas lift the shell|a3 b0906a e8d6b2 684c2a|plec
+endo|plec|460|Giant orthocone|Endoceras|A shell of 5 metres: the largest hunter of its time|a3 b47c50 efd2a8 6e3e1c|endo
+naut|endo|0|Nautilus|Nautilus|The last one with the old shell|a1 eedfc4 f8f0de a8502c|naut
+ammo|plec|390|Ammonites|Ammonoidea|The shell turns into a spiral. They die out with the dinosaurs|a3 a88c60 e8dab4 62481f|ammo
+parap|ammo|80|Giant ammonite|Parapuzosia|A shell of almost 2 metres|a3 9a7a54 e0caa2 563a1a|parap
+bele|plec|180|Belemnite|Belemnitida|The shell is now inside, thus it swims fast|s2 b87c6c efcfc0 703a30|bele
+squid|bele|0|Squid|Loligo|It changes its colour in less than one second|s2 cc8478 f6d8cc 86403a|squid
+octo|plec|0|Octopus|Octopus vulgaris|No shell, eight arms and a large brain|s2 b85a44 eebc9c 6c2618|octo
+
+# ---- Animals that change their skin
+trep|ikar|538|The digger|Treptichnus|The first deep tunnels in the sea floor. The Cambrian begins|s3 b47c62 ecc8ac 6c3e2a|trep
+nema|trep|0|Roundworm|Caenorhabditis elegans|The worm of the scene "Worm"|w0 c8bca0 f2ecda 86785a|nema
+hallu|trep|508|Hallucigenia|Hallucigenia|Legs and spines. People first drew it upside down|s3 9a7c96 dcc8da 543a52|own/hallucigenia
+velvet|hallu|0|Velvet worm|Onychophora|It catches insects with glue|s2 6a5a90 b8acd4 c87c4c|velvet
+tardi|hallu|0|Water bear|Tardigrada|It lives on after years without water|s3 a89878 e6dcc2 62543a|tardi
+anom|trep|518|Anomalocaris|Anomalocaris|The first large hunter, with eyes of 16 000 parts|a3 c05a3c f2c29c 742a18|anom
+opab|anom|508|Opabinia|Opabinia|Five eyes and a trunk|a3 9a7c54 e2d0a6 564020|opab
+trilo|trep|521|Trilobites|Olenellus|Hard armour, and the oldest good eyes among fossils|a3 8f7a5a d6c6a2 4c3c24|trilo
+phac|trilo|390|Trilobite|Phacops|It rolls up like a ball. The group lived for 270 million years|a3 7c6a58 c8b89c 3e3226|phac
+
+# spiders and their relatives
+molli|trep|508|First of the spiders|Mollisonia|Claws in front of the mouth, where others have feelers|a3 a08060 dfcca6 5a4226|own/mollisonia
+lunat|molli|445|Early horseshoe crab|Lunataspis|A helmet with a tail|a3 847250 cfc096 443820|lunat
+limu|lunat|0|Horseshoe crab|Limulus|Blue blood. We use it to test medicine|a3 8a6c46 d6bc8c 4a3418|limu
+euryp|molli|430|Sea scorpion|Eurypterus|Its later cousins grew longer than a man|a3 9c6a48 e0bc90 583318|euryp
+scorp|euryp?|0|Scorpion|Scorpiones|It glows under ultraviolet light|a3 5c4a34 b49a6c 2c2012|scorp
+atter|molli|385|First silk|Attercopus|It makes silk, but it cannot build a web yet|a2 8a6a50 d2b894 4a3220|atter
+spider|atter|0|Garden spider|Araneus diadematus|Its web of silk is stronger than steel of the same weight|a2 a06c3c e6ca98 f0e6cc|spider
+
+# crabs and insects
+wapt|trep|508|First of the crabs|Waptia|Feelers and jaws. It carries its eggs|a3 b87a58 f0cca8 6e3c24|wapt
+eocar|wapt|190|Early crab|Eocarcinus|The tail begins to fold under the body|a2 b06848 eabf98 642c18|eocar
+crab|eocar|0|Shore crab|Carcinus maenas|The shape of a crab came into being at least five separate times|a2 5f7a48 d8c088 32441f|crab
+lobst|eocar|0|Lobster|Homarus gammarus|It grows all its life|a2 34507c b47a5c d0743c|lobst
+krill|wapt|0|Krill|Euphausia superba|The food of the largest whales|w0 e08c74 fbdcca 8c3c2c|krill
+pneu|wapt|414|Early millipede|Pneumodesmus|The first animal with holes to breathe air|a3 7a5c44 c4a684 3c2818|pneu
+arthro|pneu|310|Arthropleura|Arthropleura|A millipede as long as a car. It lived in the coal forest|a3 8a5436 d8a87c 46220f|arthro
+centi|pneu|0|Centipede|Scolopendra|Its first legs became fangs|a3 a85a2c e8b07c 5e260c|centi
+rhyni|wapt|407|First six legs|Rhyniella|It lived in the oldest land garden that we know, in Scotland|a3 8a7a60 d6c8a8 463a26|rhyni
+megan|rhyni|302|Giant dragonfly|Meganeura|The first wings. This one is as wide as a crow|a1 7c8c6c d0d8b8 3e4a30|megan
+drag|megan|0|Dragonfly|Anisoptera|It catches 9 of 10 insects that it hunts|a1 3c84a4 a8d4e0 1c465c|drag
+roach|rhyni|310|Early cockroach|Archimylacris|It folds its wings flat on its back|a3 84603c cca878 42290f|roach
+mant|roach|0|Mantis|Mantis religiosa|A cousin of the cockroach that hunts|a0 7ea23c d2e0a0 48641a|mant
+beet0|rhyni|295|First beetles|Coleopsis|The front wings become a hard cover|a3 5c5030 a8946a 2a2210|beet0
+beet|beet0|0|Stag beetle|Lucanus cervus|Beetles are a quarter of all known animal kinds|a0 5a2c1c a8684a 1e0c06|beet
+fly|rhyni|0|Fruit fly|Drosophila|Two wings. The other two became small balls for balance|a3 b08448 e8cea0 5c3a14|fly
+moth0|rhyni|201|First moths|Lepidoptera|Scales on the wings, before there were flowers|e2 9a8468 dccbaa 54422c|moth0
+butt|moth0|0|Peacock butterfly|Aglais io|Its four eyes frighten a bird|e2 b04828 eeb46c 2c5c94|butt
+ant0|rhyni|99|First ants|Sphecomyrma|A wasp without wings that lives in a state|a0 8a4c28 d09c68 441c0a|ant0
+ant|ant0|0|Wood ant|Formica rufa|All ants together weigh more than all wild birds and mammals|a0 8c3c20 cc8458 2c120a|ant
+bee|rhyni|0|Honey bee|Apis mellifera|Bees are wasps that began to eat pollen|f3 d09a34 f4dc98 3c2810|bee
+
+# ---- Stars of the sea, and our own side
+cteno|ikar|505|Early echinoderms|Ctenocystis|Plates of lime in the skin|a3 a88c78 e2d2be 604a3a|cteno
+crin|cteno|480|Sea lilies|Crinoidea|Animals on a stalk that look like flowers|a3 c08a8c f0d0c8 74444a|crin
+crin0|crin|0|Feather star|Comatulida|It can let go and swim away|a3 c8583c f6bc94 7a2410|crin0
+star|cteno|479|First sea stars|Cantabrigiaster|Five arms|a2 b8744c efc498 6c381c|star
+star0|star|0|Sea star|Asterias rubens|It can grow a lost arm again|a2 d07a3c f8cc90 843c12|star0
+urch|cteno|0|Sea urchin|Echinoidea|Its larva has a left and a right side. The adult has five|a1 6c4680 bea2ca 361a46|urch
+grap|ikar|450|Graptolites|Graptolithina|Small states of animals that float in the open sea|a3 6a6a72 bcbcc2 34343a|grap
+acorn|grap|0|Acorn worm|Enteropneusta|It has gill slits as a fish has|s3 cc9a6c f6dcb6 84562e|acorn
+squirt|ikar|0|Sea squirt|Ciona|The larva swims and has a rod in its back. The adult sits on a stone|w3 88a4b0 e0ecec 46626e|squirt
+pika|ikar|508|Pikaia|Pikaia|A rod along the back: the start of our spine|w3 a8808c ead0d2 5e3a48|pika
+lance|pika|0|Lancelet|Branchiostoma|A small animal like a fish, without a skull|w3 b89c8c f0e0d2 6c5040|lance
+
+# ---- Fish
+haik|ikar|518|First fish|Haikouichthys|A head, gills and a simple skull. As long as a finger|w3 8a94a4 dde2e6 444e62|haik
+lamp|haik|0|Lamprey|Petromyzon|No jaw: a round mouth full of teeth|s2 6a7060 c6c6ac 343a2c|lamp
+saca|haik|455|Armoured fish|Sacabambaspis|Plates of bone protect its head|a2 7c8478 ccd0bc 3e463c|saca
+shena|saca|436|Early shark relative|Shenacanthus|Jaws and two pairs of fins|c0 7e8a94 d8dee0 3e4a56|shena
+clado|shena|370|Early shark|Cladoselache|A skeleton of cartilage, and teeth that grow all its life|s4 62727e cdd6da 2c3a46|clado
+helic|shena|280|Saw-tooth shark|Helicoprion|Its teeth stand in a spiral like a saw|s4 6c7c8c d4dce0 34424e|helic
+chim|helic|0|Ghost shark|Chimaera monstrosa|It lives deep in the dark sea|s2 8a7c70 dcd2c6 46382c|chim
+ray|clado|0|Ray|Batoidea|A shark that became flat|s2 8a7654 e6dcc2 4a3a20|ray
+megal|clado|10|Megalodon|Otodus megalodon|The largest hunting shark, up to 20 metres|s4 5c6a76 d2d8da 28343e|megal
+white|clado|0|Great white shark|Carcharodon carcharias|It feels the electric field of its food|s4 6a7884 e2e6e6 303c48|white
+entel|saca|425|First face|Entelognathus|Jaw bones such as ours|a2 8a7c64 d4c8aa 463a26|entel
+dunk|entel|365|Dunkleosteus|Dunkleosteus|Plates of bone as sharp as knives|a4 5f6c66 c2c8b6 2a342f|dunk
+guiyu|entel|424|First bony fish|Guiyu|Bone inside the body, and a bag of air|c0 a08a50 e8dcaa 584618|guiyu
+cheir|guiyu|388|Ray-finned fish|Cheirolepis|Fins on thin rays|c0 7c9098 dce4e0 3a4c56|cheir
+stur|cheir|0|Sturgeon|Acipenser|Its eggs are caviar|a3 707868 d2d2bc 363c2e|stur
+leeds|cheir|164|Leedsichthys|Leedsichthys|The largest bony fish of all time eats the smallest food|c4 5c7484 d0dadc 2a3e4c|leeds
+lepto|cheir|180|First modern fish|Leptolepis|Its mouth opens like a tube and sucks|c0 8c9ca0 ecf0ea 44565c|lepto
+cod|lepto|0|Cod|Gadus morhua|Heavy fishing made it smaller and faster to grow up|c2 8c8254 ece6c8 4c4422|cod
+horsef|lepto|0|Seahorse|Hippocampus|The male carries the young|a3 d0983c f6dea0 7e4e10|horsef
+stickl|lepto|0|Stickleback|Gasterosteus aculeatus|In lakes it lost its armour in some thousand years|c3 708c6c dcded0 344c34|stickl
+salm|lepto|0|Salmon|Salmo salar|It returns to the river of its birth|c2 7c8a98 f0ece4 364252|salm
+coel|guiyu|0|Coelacanth|Latimeria|People thought that it had died out. A net brought one up in 1938|c2 42608c a0b4cc d4dce6|coel
+dipt|guiyu|390|Early lungfish|Dipterus|Gills and lungs at the same time|c0 7c7452 ccc49c 403a22|dipt
+lung|dipt|0|Lungfish|Neoceratodus|Our nearest relative among all living fish|c0 6c7048 c8c698 383a1c|lung
+
+# ---- From the water to the land
+eust|guiyu|385|Eusthenopteron|Eusthenopteron|Bones of an upper arm and a lower arm in its fin|c2 6a7c5c cccfae 34422c|eust
+tikt|eust|375|Tiktaalik|Tiktaalik|A fish with a neck and a wrist. It can lift itself|c2 74804c d6d4a6 3a4220|tikt
+acan|tikt|365|Acanthostega|Acanthostega|Legs with eight toes, but still in the water|s2 6c7a48 ccd09c 353f1c|acan
+icht|acan|363|Ichthyostega|Ichthyostega|Strong ribs carry it on the land|s3 7a7448 d4cc9c 3e3a1c|icht
+peder|icht|348|Pederpes|Pederpes|Feet that point forward. It was found in Scotland|s2 7c6c48 d2c498 403418|peder
+eryo|peder|295|Eryops|Eryops|A heavy hunter between river and land|s2 6a6a44 c4bc8c 33331a|eryo
+diplo|peder|275|Diplocaulus|Diplocaulus|A head like a boomerang|s2 7c6a58 ccbaa0 3c3024|diplo
+gero|eryo|290|Gerobatrachus|Gerobatrachus|Half frog, half salamander|s2 78844c d0d2a0 3c4420|gero
+triad|gero|250|First frog|Triadobatrachus|Frog legs, but still a short tail|s2 6c8c44 ccd89c 34481c|triad
+frog|triad|0|Frog|Rana temporaria|From egg to frog, each one repeats the way from water to land|s2 7c9440 dce0a4 44501c|frog
+newt|gero|0|Newt|Triturus cristatus|It can grow a lost leg again|s2 4c4a44 e08c34 1e1c1a|newt
+
+# ---- The egg with a shell
+track|icht|356|Clawed tracks|first amniotes|Claws in mud from Australia. An egg with its own pond inside needs no water|c0 8c7c4c dcd09c 483c1a|track
+hylo|track|318|Hylonomus|Hylonomus|A small reptile that was caught in a hollow tree|c3 7c7a44 d2cc94 3c3a18|hylo
+mesos|hylo|278|Mesosaurus|Mesosaurus|The first reptile that went back to the water|c0 5f7c70 c2d0bc 2c4238|mesos
+scut|hylo|254|Scutosaurus|Scutosaurus|A plant eater in armour|a2 6c6a50 bcb894 343322|scut
+petro|hylo|302|Two holes in the skull|Petrolacosaurus|More room for the jaw muscles. Lizards and dinosaurs have it too|c3 8a7c44 dcd098 463a16|petro
+clevo|petro|210|Clevosaurus|Clevosaurus|Its cousins were as common as lizards today|c0 7c7c4a d0cc98 3c3c1c|clevo
+tuat|clevo|0|Tuatara|Sphenodon punctatus|The last of its group lives in New Zealand|c0 7a8258 ced0a4 3c4426|tuat
+megac|petro|241|First lizard|Megachirella|The oldest known relative of lizards and snakes|c2 8a8a48 dad89c 44441a|megac
+gecko|megac|0|Lizard|Podarcis|On one island its head grew larger in only 36 years|c2 6c8c3c d8dca0 344a18|gecko
+mosa|megac|70|Mosasaurus|Mosasaurus|A lizard as long as a bus that lived in the sea|c4 4c6474 c8d2d0 202f3a|mosa
+najash|megac|95|Snake with legs|Najash|The front legs are gone, the back legs are small|c3 8c6c3c dcc48c 462f12|najash
+titan|najash|60|Titanoboa|Titanoboa|A snake of 13 metres in a hot forest|c2 6c6238 c0b47c 2f2810|titan
+snake|najash|0|Adder|Vipera berus|Hollow teeth with poison|c1 8c7c60 d8ccac 2c2218|snake
+odon|petro|220|Half a shell|Odontochelys|A shell only under the belly, and teeth|a3 6c7c4c c8cc98 343f1e|odon
+arche|odon|75|Archelon|Archelon|A sea turtle as large as a car|a3 5c6c58 bcc6a8 29362a|arche
+turt|odon|0|Sea turtle|Chelonia mydas|The shell is made of its ribs|a2 5c7440 d2cc94 2b3c1a|turt
+tort|odon|0|Giant tortoise|Chelonoidis|On each Galapagos island the shell has a different form|a3 6a5c40 b8a880 302818|tort
+cymb|petro|246|First large sea reptile|Cymbospondylus|From land to sea in less than 10 million years|s4 4f6878 ccd6d8 22323e|cymb
+ichs|cymb|195|Ichthyosaurus|Ichthyosaurus|The same shape as a dolphin, but a reptile. The sea made both|s4 4a6070 d0d8d8 1e2c38|ichs
+notho|petro|240|Nothosaurus|Nothosaurus|Feet with skin between the toes|c3 6c7c68 ccd2b8 344234|notho
+elas|notho|80|Elasmosaurus|Elasmosaurus|A neck of 72 bones|s4 54707c ccd8d6 24363e|elas
+
+# ---- Crocodiles, pterosaurs and dinosaurs
+prots|petro|252|Proterosuchus|Proterosuchus|It lives on after the worst death of all|c3 7a7044 ccc090 3a3418|prots
+eupa|prots|245|Euparkeria|Euparkeria|It can run on two legs|c3 8a6c44 d8c094 463216|eupa
+hesp|eupa|220|Early crocodile|Hesperosuchus|A fast runner on long legs|c3 7c6a44 ccb88c 3c3016|hesp
+dein|hesp|78|Deinosuchus|Deinosuchus|It ate dinosaurs|a3 585c3c a8a880 24270f|dein
+croc|hesp|0|Crocodile|Crocodylus niloticus|Birds are its nearest living relatives|a3 6a6c40 c8c494 2f3118|croc
+eudi|eupa|208|First pterosaur|Eudimorphodon|One long finger carries the wing|f0 8c6c50 dcc4a4 46301c|eudi
+ptero|eudi|150|Pterodactylus|Pterodactylus|A short tail, and hair-like threads|f0 9a7850 e6cea4 50381c|ptero
+quetz|ptero|68|Quetzalcoatlus|Quetzalcoatlus|As high as a giraffe, and it could fly|f3 b09070 f0e2c8 7c2c20|quetz
+eora|eupa|231|First dinosaurs|Herrerasaurus|Its legs stand straight under the body|c3 9a6c3c e0c08c 4e300f|eora
+plate|eora|210|Plateosaurus|Plateosaurus|It reaches high leaves|c3 7c7c4c ccc894 3a3c1c|plate
+brach|plate|154|Brachiosaurus|Brachiosaurus|Air in its bones makes it light: only 40 tonnes|c4 7c8480 d0d2c4 3a4240|brach
+argen|brach|95|Argentinosaurus|Argentinosaurus|Perhaps the heaviest animal that ever walked|c4 8a7860 d6c8ac 44382a|argen
+heter|eora|199|Plant eater|Heterodontosaurus|Three kinds of teeth, and threads on the skin|f1 8c7440 dcc894 443614|heter
+steg|heter|150|Stegosaurus|Stegosaurus|Plates on the back show colour and give away heat|c3 7c7c44 d0c88c a04c28|steg
+anky|heter|67|Ankylosaurus|Ankylosaurus|Armour, and a club at the end of the tail|a3 7c6844 c8b484 3c2f14|anky
+igua|heter|125|Iguanodon|Iguanodon|A spike on its thumb|c3 6c7c4c c8cc98 333f1c|igua
+paras|igua|76|Parasaurolophus|Parasaurolophus|The tube on its head makes deep notes|c1 6c8068 d2d0a8 a0502c|paras
+trice|heter|67|Triceratops|Triceratops|One of the last dinosaurs|c2 84704c d4c298 7c3420|trice
+coelo|eora|215|Coelophysis|Coelophysis|A light hunter with hollow bones|c1 8c7844 e0cc90 46360f|coelo
+spino|coelo|97|Spinosaurus|Spinosaurus|A tail like a paddle. It hunted in rivers|c1 6c6c50 ccc498 7c3820|spino
+allo|coelo|150|Allosaurus|Allosaurus|The large hunter of the Jurassic|c1 8a6440 d8b888 40240f|allo
+trex|coelo|67|Tyrannosaurus|Tyrannosaurus rex|The strongest bite of all land animals|c3 6c5a3c c0a87c 2c200f|trex
+anch|coelo|160|Anchiornis|Anchiornis|Feathers on arms and legs. We know its real colours|e3 4a4a50 d4d4d4 b04c2c|anch
+micro|anch|120|Microraptor|Microraptor|Four wings, black and shining|e0 26303c 4c6070 0c141c|micro
+veloc|anch|74|Velociraptor|Velociraptor|As large as a turkey, with feathers|e3 8c6840 e4cc9c 40280f|veloc
+
+# ---- Birds
+arpt|anch|150|Archaeopteryx|Archaeopteryx|Wings of a bird, teeth and tail of a dinosaur|e3 34383c a8a8a0 dcdcd4|arpt
+confu|arpt|125|Confuciusornis|Confuciusornis|The first beak without teeth|e2 5c5450 d0c4b4 241f1c|confu
+ichor|confu|86|Ichthyornis|Ichthyornis|A strong flyer that still has teeth|e4 7c8890 f0f0ea 343e46|ichor
+ostr|ichor|0|Ostrich|Struthio camelus|The fastest runner on two legs|e0 2c2826 d8c4b0 f0ece4|ostr
+aster|ichor|68|First water birds|Vegavis|A cousin of the ducks, before the asteroid came|e2 8c7450 dccca4 403018|aster
+chick|aster|0|Chicken|Gallus gallus|The egg came first: see the end of the page|e0 a8481c ecb050 1c3c34|chick
+duck|aster|0|Duck|Anas platyrhynchos|Oil keeps its feathers dry|e3 6c6858 d2ccb8 1c5c40|duck
+waim|ichor|61|First penguin|Waimanu|Soon after the dinosaurs, a bird that dives|e4 3c444c ecebe2 181e24|waim
+peng|waim|0|Penguin|Aptenodytes|Its wings became fins|e4 2c343e f4f2e8 e8a830|peng
+phorus|ichor|15|Terror bird|Kelenken|A hunter of 3 metres that could not fly|e0 6c5840 ccb890 2c2012|phorus
+eagle|ichor|0|Golden eagle|Aquila chrysaetos|It sees a hare from 3 kilometres away|e3 6c4824 c09c64 2c1a0a|eagle
+owl|ichor|0|Owl|Strix aluco|Soft feathers: it flies without a sound|e2 8c6c48 e6d4b0 40280f|owl
+parrot|ichor|0|Parrot|Psittaciformes|It can learn words|e0 2c8c3c d8cc3c c02c24|parrot
+finch|ichor|0|Darwin's finch|Geospiza|In one dry year its beak became thicker|e2 4c4640 a8a090 1e1a16|finch
+
+# ---- The line of the mammals
+archth|track|306|Archaeothyris|Archaeothyris|One hole in the skull. Our own line begins|c3 8a7248 d8c698 463414|archth
+dime|archth|290|Dimetrodon|Dimetrodon|Not a dinosaur. It is nearer to us than to any reptile|c3 8c6440 d8b888 a03c20|dime
+inos|archth|254|Inostrancevia|Inostrancevia|The first long sabre teeth|s0 7c6450 ccb498 382618|inos
+procy|archth|257|Procynosuchus|Procynosuchus|A second roof in the mouth: it eats and breathes at once|f0 8a6c50 dcc4a0 432d1c|procy
+thri|procy|250|Thrinaxodon|Thrinaxodon|Perhaps whiskers and fur. It sleeps in a burrow|f3 8a6842 dcc298 40290f|thri
+morg|thri|205|Morganucodon|Morganucodon|Bones of the jaw become bones of the ear|f4 6c5844 ccb898 2f2116|morg
+stero|morg|105|Steropodon|Steropodon|It lays eggs and gives milk|f0 6c4c30 c4a074 2c1a0c|stero
+platy|stero|0|Platypus|Ornithorhynchus anatinus|A mammal that lays eggs|f0 5c3c24 b89468 281608|platy
+jura|morg|160|Juramaia|Juramaia|The young grow inside the mother|f4 7c6048 d8c4a4 352417|jura
+didel|jura|67|Didelphodon|Didelphodon|A relative of the pouched mammals, with a strong bite|f0 7c7060 d8ccb4 38302a|didel
+opos|didel|0|Opossum|Didelphis|It carries its young on its back|f0 9a948a ece6dc 444038|opos
+roo|didel|0|Kangaroo|Macropus|Its young is born as small as a bean|f0 a86c40 ecd0a8 54300f|roo
+eoma|jura|125|Eomaia|Eomaia|Its fossil still shows the fur|f4 7c5c3c dcc4a0 35220f|eoma
+
+# elephants, sloths
+moer|eoma|37|Moeritherium|Moeritherium|As large as a pig, it lived in the water|s0 7c7468 c4bcac 3a342e|moer
+pezo|eoma|48|Sea cow with legs|Pezosiren|A land animal goes into the sea|s0 7c7c74 c8c6ba 3a3a36|pezo
+mana|pezo|0|Manatee|Trichechus|Elephants are among its nearest relatives|s0 7c8284 ccd0cc 3a4042|mana
+gomph|moer|14|Gomphotherium|Gomphotherium|Four tusks and a trunk|s0 7c6c5c c4b4a0 382e24|gomph
+mamm|gomph|0.1|Woolly mammoth|Mammuthus primigenius|Three changes in its blood let it breathe in the cold|f0 6c4428 a87c50 2c180a|mamm
+eleph|gomph|0|Elephant|Loxodonta africana|Where people hunt, more elephants are born without tusks|s0 7c7670 bcb6ac 3a3632|eleph
+megat|eoma|0.1|Giant sloth|Megalonyx|A sloth as heavy as a horse|f0 7c5c38 c0a070 34220f|megat
+sloth|megat|0|Sloth|Bradypus|Green algas live in its fur|f0 8c8060 d4c8a4 44402a|sloth
+
+# mice, bats, hunters
+param|eoma|50|Early rodent|Paramys|Front teeth that never stop growing|f4 8a6840 e0c898 3c270f|param
+mouse|param|0|Mouse|Mus musculus|About nine tenths of its genes have a partner in ours|f0 8c7c6c dcd0c0 3c332c|mouse
+squir|param|0|Red squirrel|Sciurus vulgaris|It plants oaks when it forgets its acorns|f0 b0552c f2dcc0 5c200c|squir
+rabb|param?|0|Hare|Lepus|Rabbits and rodents have one common root|f0 9a7c54 ece0c8 4c3820|rabb
+icar|eoma|52|First bats|Icaronycteris|Skin between the long fingers|f0 6c4c38 c49c78 2c1a10|icar
+bat|icar|0|Bat|Chiroptera|It sees with its ears. Its wing holds the bones of our hand|f0 5c4434 b08c70 241610|bat
+miac|eoma|48|Early hunter|Miacis|As large as a weasel, it lives in trees|f3 8c6434 dcc08c 3c240c|miac
+smil|miac|0.5|Sabre-tooth cat|Smilodon|Teeth as long as a hand|f2 b0844c ecd8b0 5c3814|smil
+lion|miac|0|Lion|Panthera leo|The only cat that lives in groups|f0 c8944c f2deb4 6c3c14|lion
+cat|miac|0|Cat|Felis catus|It came to live with us when we stored grain and mice came|f1 9c8464 ece0cc 3c2c1c|cat
+hespc|miac|37|First dog|Hesperocyon|Small, with a long tail|f4 9a6c3c e8cc9c 462a0c|hespc
+wolf|hespc|0|Wolf and dog|Canis lupus|People chose the calm ones. In some thousand years wolves became dogs|f4 7c7870 e0dcd0 34322e|wolf
+bear|miac|0|Brown bear|Ursus arctos|Polar bears split from it less than one million years ago|f0 6c4628 a88050 2c180a|bear
+puij|miac|22|Seal with legs|Puijila|Skin between its toes|f0 6c5840 b89c78 2c2014|puij
+seal|puij|0|Grey seal|Halichoerus grypus|Its legs became fins, as those of the whales did|f2 7c8084 d4d6d4 3a3e42|seal
+
+# horses, whales, cattle
+sifr|eoma|55|First horse|Sifrhippus|As small as a cat, with four toes|f2 9a6c3c e4cc9c ecdcb8|sifr
+mesoh|sifr|35|Mesohippus|Mesohippus|Three toes. The forest becomes open land|f1 a07444 e8d0a4 50300f|mesoh
+mery|mesoh|15|Merychippus|Merychippus|High teeth for hard grass|f1 a8743c ecd09c 54300c|mery
+horse|mery|0|Horse|Equus ferus|It runs on one toe|f0 7c4420 b47c4c 1c0e06|horse
+paracer|sifr?|28|Paraceratherium|Paraceratherium|A rhinoceros without a horn: the largest land mammal|s0 7c7060 c4b8a4 383028|paracer
+rhino|paracer|0|Rhinoceros|Ceratotherium simum|Its horn is made of hair|s0 7c7a74 c0beb4 383734|rhino
+diac|eoma|54|First even toes|Diacodexis|As large as a hare, and fast|f2 a0743c ead2a4 f2e4c4|diac
+deer|diac|0|Red deer|Cervus elaphus|New antlers each year|f0 9c5c2c e0bc8c 46240c|deer
+giraf|diac|0|Giraffe|Giraffa|Seven bones in the neck, as many as in yours|f2 e4c890 f6ecd4 9c5820|giraf
+cow|diac|0|Cattle|Bos taurus|With cattle came milk, and some people changed: they can drink it as adults|f2 ece4d8 f6f0e6 5c3018|cow
+hippo|diac|0|Hippopotamus|Hippopotamus amphibius|The nearest living relative of the whales|s0 7c6468 cc9c94 3a2a30|hippo
+paki|diac|50|Pakicetus|Pakicetus|It has hooves, but the ear of a whale|f0 7c6248 ccb08c 382617|paki
+ambu|paki|48.5|Ambulocetus|Ambulocetus|It walks badly and swims well|f0 6c6454 c0b49c 302b22|ambu
+rodho|ambu|47|Rodhocetus|Rodhocetus|Large feet are its oars|s0 64686a bcc0bc 2c3032|rodho
+doru|rodho|38|Dorudon|Dorudon|The back legs are tiny. It never leaves the sea|s4 4c5c68 c8d0d0 1e2a34|doru
+livy|doru|9|Livyatan|Livyatan|A sperm whale that hunted other whales|s0 4c5258 a8acac 1e2226|livy
+blue|doru|0|Blue whale|Balaenoptera musculus|The largest animal of all time|s2 5c7c94 c0d0d8 9cb4c4|blue
+dolph|doru|0|Dolphin|Tursiops truncatus|It finds fish with sound|s4 5c6c7c dce2e4 2a3642|dolph
+
+# ---- Apes and people
+purg|eoma|66|Purgatorius|Purgatorius|A small climber after the asteroid. Our line goes into the trees|f4 7c5c3c dcc098 34200f|purg
+lemur|purg|0|Lemur|Lemur catta|It lives only on Madagascar|f3 8c8880 ece8e0 1e1c1a|lemur
+teil|purg|55|Archicebus|Archicebus|Eyes that look forward, and nails on its fingers|f0 8c6c40 e4cca0 3f2b0f|teil
+aegy|teil|30|Aegyptopithecus|Aegyptopithecus|It sees colours and lives by day|f0 8a6844 dcc098 3d270f|aegy
+monk|aegy|0|Monkey|Macaca|The tail stays|f0 8c7c5c dccca8 3e3420|monk
+proc|aegy|18|First apes|Ekembo|The tail is gone. One broken gene may be the reason|f0 7c5c40 ccac84 321f0f|proc
+goril|proc|0|Gorilla|Gorilla|It walks on its knuckles|f0 2c2a2a 6c6460 8c8a88|goril
+chimp|proc|0|Chimpanzee|Pan troglodytes|Our cousin, not our ancestor. We share a grandparent of 6 to 7 million years ago|f0 2c2624 8c6c58 100c0a|chimp
+sahel|proc|7|Sahelanthropus|Sahelanthropus|Perhaps it already walked on two legs|f0 4c382c a07c60 1e120c|sahel
+ardi|sahel|4.4|Ardipithecus|Ardipithecus|It walks upright and still climbs|f0 5c4030 b08868 24140c|ardi
+aust|ardi|3.2|Lucy|Australopithecus afarensis|She walked as we do, with the brain of an ape|f0 5c3c2a b08060 24140a|aust
+habil|aust|2.3|Homo habilis|Homo habilis|Tools of stone|s0 6c4430 b07c58 2c180c|habil
+erec|habil|1.8|Homo erectus|Homo erectus|Long legs, fire, and the way out of Africa|s0 7c5038 b88460 341c0f|erec
+nean|erec|0.06|Neanderthal|Homo neanderthalensis|Most people of today carry a small part of its genes|s0 c08c6c e8c4a4 5c3420|nean
+human|erec|0|Human|Homo sapiens|The oldest fossils are 300 000 years old. We can read this story, and we are still changing|s0 a87050 d8a884 4c2814|own/girls

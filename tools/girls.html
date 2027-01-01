@@ -1,0 +1,145 @@
+<!doctype html><meta charset="utf-8"><title>Three sisters read a book</title>
+<!-- The three girls under the oak: 7 years with red hair, 4 years with brown hair, 1 year with blonde hair.
+     tools/draw_life.ps1 saves this page as data/evolution/pictures/own/girls.png. The light comes from the upper left. -->
+<style>body{margin:0;background:transparent}canvas{display:block}</style><canvas id="c" width="1400" height="900"></canvas><script>
+const g = document.getElementById('c').getContext('2d'); g.lineCap = g.lineJoin = 'round';
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const PI = Math.PI;
+// Mixes two colours "#rrggbb"
+const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+const dark = (c, t = .35) => mix(c, '#2a1430', t), light = (c, t = .35) => mix(c, '#fff4d8', t);
+// A closed shape from a path text, with a colour that goes from light (upper left) to dark (lower right)
+function shape(d, c, opt = {}) {
+    const p = new Path2D(d), [x0, y0, x1, y1] = opt.box || [400, 200, 1000, 850];
+    const f = g.createLinearGradient(x0, y0, x1, y1); f.addColorStop(0, light(c, opt.li ?? .28)); f.addColorStop(.45, c); f.addColorStop(1, dark(c, opt.da ?? .38));
+    g.fillStyle = f; g.fill(p);
+    if (opt.edge !== 0) { g.strokeStyle = dark(c, .6); g.globalAlpha = .45; g.lineWidth = 2.2; g.stroke(p); g.globalAlpha = 1; }
+    return p;
+}
+// Draws inside a shape only
+function within(p, f) { g.save(); g.clip(p); f(); g.restore(); }
+const line = (d, c, w, a = 1) => { g.globalAlpha = a; g.strokeStyle = c; g.lineWidth = w; g.stroke(new Path2D(d)); g.globalAlpha = 1; };
+// An arm or a leg: a thick soft line with a light side
+function limb(d, w, c) { line(d, dark(c, .55), w + 4, .55); line(d, c, w); for (const [o, k, a] of [[.06, .74, .3], [.1, .52, .28], [.13, .3, .3]]) { g.save(); g.translate(-w * o, -w * o * 1.1); line(d, light(c, .32), w * k, a); g.restore(); } }
+const ell = (x, y, rx, ry, c, a = 0, al = 1) => { g.globalAlpha = al; g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, a, 0, 2 * PI); g.fill(); g.globalAlpha = 1; };
+const glow = (x, y, r, c, al) => { const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, c); f.addColorStop(1, c + '00'); g.globalAlpha = al; g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r); g.globalAlpha = 1; };
+// One lock of hair: many thin lines beside each other. a, b, c, d = the points of a curve
+function lock(a, b, c, d, n, wide, col, tip = .3) {
+    for (let i = 0; i < n; ++i) {
+        const t = rnd() * 2 - 1, o = t * wide, k = rnd();
+        g.strokeStyle = k < .3 ? dark(col, .15 + rnd() * .3) : k > .72 ? light(col, .1 + rnd() * .42) : col;
+        g.globalAlpha = .85; g.lineWidth = 1.5 + rnd() * 3;
+        g.beginPath(); g.moveTo(a[0] + o * .7, a[1] + Math.abs(t) * 4);
+        g.bezierCurveTo(b[0] + o, b[1], c[0] + o, c[1], d[0] + o * tip, d[1] + (rnd() - .5) * 16); g.stroke();
+    }
+    g.globalAlpha = 1;
+}
+// A face that looks down at the book. s = size, tilt = turn of the head
+function face(x, y, s, tilt, skin, o = {}) {
+    g.save(); g.translate(x, y); g.rotate(tilt); g.scale(s, s);
+    const f = g.createRadialGradient(-26, -24, 10, 0, 6, 112); f.addColorStop(0, light(skin, .5)); f.addColorStop(.6, skin); f.addColorStop(1, dark(skin, .32));
+    g.fillStyle = f; g.beginPath(); g.moveTo(-78, -20); g.bezierCurveTo(-82, 52, -44, 92, 0, 93); g.bezierCurveTo(44, 92, 82, 52, 78, -20); g.bezierCurveTo(74, -96, -74, -96, -78, -20); g.fill();
+    g.globalAlpha = .4; g.strokeStyle = dark(skin, .6); g.lineWidth = 2; g.stroke(); g.globalAlpha = 1;
+    for (const e of [-1, 1]) { // ears
+        ell(e * 79, 14, 12, 18, mix(skin, '#c8685a', .25)); ell(e * 79, 16, 6, 10, mix(skin, '#a8483a', .4));
+        glow(e * 43, 46, 30, '#f0705c', .55); // red cheeks
+        // The eyes look down: the lid, the lashes and a small part of the eye
+        ell(e * 31, 24, 15.5, 8.5, '#fffaf2'); ell(e * 31 + (o.look || 0), 27.5, 7.8, 6.8, o.eye || '#4a6a8a'); ell(e * 31 + (o.look || 0), 28.5, 4, 4.2, '#1a1418');
+        g.fillStyle = mix(skin, '#e09a80', .18); g.beginPath(); g.ellipse(e * 31, 19, 18, 10, 0, PI, 0); g.fill();
+        line(`M${e * 31 - 18} 21Q${e * 31} 15 ${e * 31 + 18} 21`, '#4a2c24', 3.6);
+        for (let k = -1; k < 3; ++k) line(`M${e * (35 + k * 5)} ${20 + Math.abs(k)}l${e * (3 + k)} -2`, '#4a2c24', 2);
+        line(`M${e * 31 - 17} ${-5 + (e > 0 ? 1 : 3)}Q${e * 32} -14 ${e * 31 + 17} ${-5 + (e > 0 ? 3 : 1)}`, o.brow || '#6a3a20', 4.6, .8);
+    }
+    line('M-5 42Q0 48 6 42', dark(skin, .45), 3.4, .8); ell(-3, 36, 5, 4, light(skin, .6), 0, .7);
+    if (o.open) { g.fillStyle = '#8c2f34'; g.beginPath(); g.moveTo(-17, 58); g.quadraticCurveTo(0, 62, 17, 58); g.quadraticCurveTo(12, 79, 0, 79); g.quadraticCurveTo(-12, 79, -17, 58); g.fill(); ell(0, 73, 9, 5, '#e07a78'); g.fillStyle = '#fff'; g.fillRect(-9, 59.5, 18, 4.5); }
+    else line('M-19 58Q0 74 19 58', '#a8443c', 4.2);
+    if (o.freckles) for (let i = 0; i < 22; ++i) { const e = i % 2 ? 1 : -1; ell(e * (16 + rnd() * 36), 32 + rnd() * 18, 1.6, 1.6, '#b5623a', 0, .6); }
+    g.restore();
+}
+const skin = '#f2c6a4';
+
+// The soft shadow on the grass
+g.save(); g.translate(705, 838); g.scale(1, .13); glow(0, 0, 560, '#10240c', .75); g.restore();
+
+// ---------------------------------------------------------------- the 7 year old, in the middle
+const red = '#c4501c', green = '#3f8a6a';
+lock([660, 262], [560, 330], [575, 470], [590, 600], 130, 44, red); lock([742, 262], [842, 330], [826, 470], [812, 596], 130, 44, red); // long hair behind
+shape('M622 418C590 470 588 590 582 700L824 700C816 590 812 470 778 418C740 396 660 396 622 418Z', green, { box: [580, 400, 830, 720] }); // dress
+shape('M560 690C440 690 400 760 430 800C470 842 640 838 700 826C760 838 930 842 972 800C1000 756 960 690 840 690Z', green, { box: [430, 660, 980, 860] }); // the skirt over crossed legs
+for (let i = 0; i < 11; ++i) line(`M${560 + i * 28} 700Q${520 + i * 36} 760 ${480 + i * 44} ${818 - Math.abs(i - 5) * 3}`, dark(green, .5), 3, .35); // folds
+for (let i = 0; i < 46; ++i) { const x = 470 + rnd() * 460, y = 712 + rnd() * 96; for (let k = 0; k < 5; ++k) ell(x + 4.6 * Math.cos(k * 1.257), y + 3.4 * Math.sin(k * 1.257), 2.9, 2.5, '#f6ead0', 0, .85); ell(x, y, 2, 2, '#e8b040'); }
+limb('M600 836Q680 850 770 842', 34, skin); limb('M800 838Q730 826 650 842', 34, skin); // the lower legs
+shape('M566 822C520 820 508 850 530 862C566 868 620 862 622 846Z', '#8a4a30', { box: [510, 815, 620, 870] }); shape('M836 822C884 820 896 850 872 862C838 868 782 862 782 846Z', '#8a4a30', { box: [790, 815, 890, 870] });
+shape('M668 380L732 380L738 428Q700 448 662 428Z', dark(skin, .12), { box: [660, 380, 740, 440], edge: 0 }); // neck
+shape('M646 414Q700 466 754 414L778 424Q704 500 622 424Z', '#f8f2e2', { box: [640, 410, 760, 480] }); // collar
+
+// ---------------------------------------------------------------- the 4 year old, on the right
+const brown = '#6a3e22', yellow = '#e6a83a';
+lock([905, 372], [842, 420], [846, 500], [858, 548], 90, 30, brown, .7); lock([965, 360], [1036, 400], [1040, 480], [1016, 546], 110, 32, brown, .7);
+shape('M892 520C856 590 862 700 850 780L1094 790C1090 690 1060 560 1006 512C970 494 920 498 892 520Z', yellow, { box: [850, 500, 1100, 800] });
+limb('M1040 838Q1110 850 1146 842', 40, skin);
+shape('M1136 818C1170 806 1196 822 1196 846C1190 866 1150 872 1134 862Z', '#b8384a', { box: [1130, 810, 1200, 870] });
+shape('M862 716C826 752 812 820 836 846Q960 884 1108 862C1146 846 1136 770 1082 712Z', yellow, { box: [820, 700, 1130, 880] });
+for (let i = 0; i < 7; ++i) line(`M${890 + i * 27} 560Q${884 + i * 31} 690 ${858 + i * 42} 856`, dark(yellow, .5), 3, .32);
+for (let y = 0; y < 2; ++y) line(`M${832} ${820 + y * 13}Q962 ${858 + y * 13} 1122 ${832 + y * 13}`, '#fff3d0', 4, .8);
+shape('M916 484L976 480L984 520Q950 540 912 524Z', dark(skin, .12), { box: [910, 480, 985, 530], edge: 0 });
+
+// ---------------------------------------------------------------- the 1 year old, on the left
+const blond = '#ecc468', blue = '#7fb0d8';
+shape('M424 586C380 640 372 740 392 800C430 846 540 850 576 806C592 730 580 640 540 588C506 568 456 568 424 586Z', blue, { box: [380, 570, 590, 850] });
+for (let i = 0; i < 16; ++i) ell(412 + rnd() * 150, 640 + rnd() * 160, 7, 7, '#f6f8ff', 0, .75);
+limb('M440 800Q410 826 392 846', 50, blue); limb('M530 806Q546 830 552 848', 50, blue);
+ell(382, 856, 29, 18, '#f0e6da', -.3); ell(560, 860, 29, 18, '#f0e6da', .2); ell(376, 851, 15, 8, '#fff', -.3, .6);
+shape('M456 560L516 560L520 592Q486 610 452 592Z', dark(skin, .1), { box: [450, 560, 525, 600], edge: 0 });
+shape('M440 584Q486 628 532 584L548 596Q486 660 424 596Z', '#fdf8ee', { box: [430, 580, 545, 640] });
+// her teddy bear
+g.save(); g.translate(350, 764); g.rotate(-.22);
+const bear = '#a8743e'; for (const e of [-1, 1]) { ell(e * 27, -70, 15, 15, dark(bear, .2)); ell(e * 27, -69, 8, 8, '#dcb07c'); limb(`M${e * 26} 10L${e * 52} ${e < 0 ? 26 : -8}`, 24, bear); limb(`M${e * 20} 54L${e * 42} 76`, 28, bear); }
+shape('M-38 -4C-50 40 -34 76 0 76C34 76 50 40 38 -4Z', bear, { box: [-50, -10, 50, 80] }); ell(0, 36, 22, 27, '#d6a871'); shape('M-40 -44C-40 -84 40 -84 40 -44C40 -8 -40 -8 -40 -44Z', bear, { box: [-40, -80, 40, 0] }); ell(0, -32, 18, 14, '#e0b886'); ell(0, -39, 6, 4.5, '#33201a'); ell(-16, -50, 4, 4.4, '#1e1412'); ell(16, -50, 4, 4.4, '#1e1412'); line('M-8 -27Q0 -20 8 -27', '#33201a', 2.6); shape('M-22 -10L0 0L22 -10L20 10L0 2L-20 10Z', '#c83c4c', { box: [-22, -10, 22, 10] });
+g.restore();
+
+// ---------------------------------------------------------------- the book on the lap
+shape('M520 612L700 648L882 606L894 700L700 748L508 704Z', '#9c3040', { box: [510, 600, 890, 750] }); // the cover
+for (let k = 0; k < 4; ++k) line(`M${524 - k} ${690 + k * 3}L700 ${732 + k * 3}L${880 + k} ${686 + k * 3}`, k % 2 ? '#d8ccb0' : '#fffaf0', 3.5);
+const pl = shape('M700 640C650 606 580 596 530 604L520 690C580 682 650 694 700 728Z', '#fbf3df', { box: [520, 600, 720, 730], li: .5, da: .2 });
+const pr = shape('M700 640C750 604 820 592 872 598L882 684C822 678 750 692 700 728Z', '#fbf3df', { box: [690, 590, 890, 730], li: .5, da: .16 });
+within(pl, () => { // a small tree of life is on the left page
+    line('M610 690Q614 660 612 630', '#5a7a34', 6); for (const [a, b] of [[-34, 622], [-18, 610], [20, 612], [36, 628]]) { line(`M612 ${b + 28}Q${612 + a * .4} ${b + 12} ${612 + a} ${b + 4}`, '#5a7a34', 4); ell(612 + a, b, 8, 7, ['#d05a3c', '#4a8cc0', '#e0a830', '#8a5aa8'][(a + 34) % 4]); }
+    for (let i = 0; i < 4; ++i) line(`M${650} ${636 + i * 12}L${688} ${652 + i * 13}`, '#8a7f70', 2.4, .7); });
+within(pr, () => { for (let i = 0; i < 6; ++i) line(`M${718} ${650 + i * 12}Q${780} ${622 + i * 12} ${i == 5 ? 800 : 858} ${612 + i * 12}`, '#8a7f70', 2.6, .7); ell(840, 664, 17, 11, '#4a8cc0', 0, .8); });
+line('M700 642L700 730', '#a08c68', 4, .7);
+
+// ---------------------------------------------------------------- arms over the book
+limb('M636 448C590 520 556 580 566 640', 46, green); limb('M566 640Q568 664 576 676', 30, skin); ell(580, 682, 18, 13, skin, .4); line('M572 690l22 2M576 684l24 0', dark(skin, .4), 2, .5);
+limb('M768 448C812 520 842 560 838 626', 46, green); limb('M838 626Q836 656 830 668', 30, skin); ell(826, 674, 18, 13, skin, -.4);
+limb('M900 546C868 592 836 618 808 636', 42, yellow); limb('M812 634Q790 642 776 650', 25, skin); ell(770, 653, 13, 10, skin, -.3); limb('M764 654L746 662', 8, skin); // she shows a picture
+limb('M1014 540C1068 600 1086 660 1050 712', 42, yellow); limb('M1050 712Q1036 734 1016 738', 26, skin); ell(1008, 738, 15, 11, skin);
+limb('M536 616C556 632 566 640 572 652', 40, blue); ell(588, 664, 16, 13, skin, .4); limb('M594 666L606 672', 8, skin);
+limb('M430 620C400 660 386 690 388 722', 40, blue); ell(388, 738, 15, 14, skin);
+
+// ---------------------------------------------------------------- the heads
+face(700, 300, 1.08, .05, skin, { freckles: 1, eye: '#3f7a5a', brow: '#a8481c', look: 2 });
+shape('M606 400C586 250 610 186 704 184C798 186 822 250 800 400C806 320 796 262 760 236C734 222 716 222 704 232C690 222 668 224 646 238C612 264 602 320 606 400Z', red, { box: [600, 180, 820, 420], edge: 0 });
+lock([704, 196], [612, 196], [596, 280], [602, 392], 120, 15, red, 1); lock([704, 196], [796, 196], [806, 280], [800, 392], 120, 15, red, 1);
+for (let i = 0; i < 9; ++i) { const t = i / 8; lock([704, 192], [680 - 30 * t, 206], [650 - 22 * t, 226 + 14 * t], [626 - 14 * t, 262 + 34 * t], 26, 12, red, 1); lock([704, 192], [728 + 30 * t, 206], [756 + 24 * t, 226 + 14 * t], [782 + 12 * t, 260 + 34 * t], 26, 12, red, 1); }
+for (let i = 0; i < 9; ++i) { const t = i / 8; lock([704, 194], [690 - 70 * t, 196], [640 - 24 * t, 214 + 20 * t], [612 - 4 * t, 262 + 22 * t], 20, 10, red, 1); lock([704, 194], [718 + 70 * t, 196], [764 + 26 * t, 212 + 20 * t], [790 + 6 * t, 258 + 24 * t], 20, 10, red, 1); }
+lock([602, 384], [570, 440], [622, 500], [594, 596], 90, 24, red, .5); lock([800, 384], [836, 440], [782, 500], [812, 592], 90, 24, red, .5); // waves before the shoulders
+line('M612 236Q700 158 790 234', '#3c7cb8', 13); line('M614 232Q700 156 788 230', '#9cc8ee', 4, .8); // a blue hair band
+
+face(934, 408, .99, -.2, skin, { open: 1, eye: '#6a4424', brow: '#4a2a16', look: -3 });
+shape('M846 440C834 340 858 302 924 300C1000 296 1030 344 1020 424C1012 380 996 352 966 346C926 344 884 356 862 384C850 404 848 420 846 440Z', brown, { box: [840, 296, 1030, 440], edge: 0 });
+for (let i = 0; i < 10; ++i) { const t = i / 9; lock([908, 312], [880 - 30 * t, 318], [846 - 2 * t, 346 + 10 * t], [850 - 4 * t, 366 + 70 * t], 22, 10, brown, 1); lock([908, 312], [960 + 40 * t, 300], [1008 + 8 * t, 330 + 14 * t], [1006 + 10 * t, 360 + 76 * t], 24, 11, brown, 1); }
+for (let i = 0; i < 9; ++i) lock([908, 310], [900 + i * 9 - 26, 318], [878 + i * 16, 340], [870 + i * 16.5, 376 - i * 2.4], 18, 7, brown, 1); // fringe
+for (const [x, y, a] of [[846, 440, 1], [1020, 416, -1]]) { lock([x, y], [x - a * 26, y + 30], [x - a * 24, y + 70], [x - a * 6, y + 112], 60, 15, brown, .5); ell(x, y, 13, 10, '#d84860', .3); ell(x - 3, y - 3, 5, 3, '#ffc0c8', .3); }
+
+face(484, 506, .9, .16, skin, { open: 1, eye: '#4a86b8', brow: '#c89a50', look: 3 });
+shape('M420 500C404 420 446 394 500 394C566 396 590 436 578 506C572 470 552 448 516 446C476 444 436 452 420 500Z', dark(blond, .12), { box: [410, 390, 590, 510], edge: 0 });
+for (let i = 0; i < 260; ++i) { // short curls
+    const a = PI * (1.02 + .98 * rnd()), r = 66 + rnd() * 20, x = 496 + Math.cos(a) * r * 1.02, y = 486 + Math.sin(a) * r * .98, s = 6 + rnd() * 9;
+    g.strokeStyle = [dark(blond, .18), blond, light(blond, .35), light(blond, .6)][rnd() * 4 | 0]; g.lineWidth = 3.2; g.globalAlpha = .9; g.beginPath(); g.arc(x, y, s, rnd() * 6, rnd() * 6 + 3.6); g.stroke();
+}
+g.globalAlpha = 1;
+for (let i = 0; i < 60; ++i) { const x = 440 + rnd() * 118, y = 424 + rnd() * 26 + Math.abs(x - 500) * .14; g.strokeStyle = [blond, light(blond, .45)][rnd() * 2 | 0]; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 6 + rnd() * 7, rnd() * 6, rnd() * 6 + 3); g.stroke(); }
+// grass in front
+for (let i = 0; i < 330; ++i) { const x = 300 + rnd() * 830, h = 12 + rnd() * 26, y = 888 - Math.abs(x - 705) * .03; g.strokeStyle = ['#4f7a2c', '#6a9638', '#3c6424', '#86ae4a'][rnd() * 4 | 0]; g.lineWidth = 2.6; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 2, y - h * .6, x + (rnd() - .5) * 18, y - h); g.stroke(); }
+</script>

@@ -1,0 +1,99 @@
+# The landscape at the top of the page "Evolution". The unit is the width of the landscape, and x = 0 is the oak.
+# y goes downward: 0 is the upper edge of the picture, and the horizon stands at 0.285.
+#
+# The land in front:  land | x | back edge | front edge | ground (0 grass, 1 rock, -1 sand)
+# A living thing:     picture | x | y | size | look | air | motion | paint
+#   y       "g0.3" = it stands on the land: 0 = back edge, 1 = front edge. A number = the middle of the picture
+#   size    its longer side      look  1 = as in the file, -1 = mirrored
+#   air     0 = near, 1 = so far away that the air hides it
+#   motion  still, sway (a plant in the wind), swim, fly
+#   paint   as in tree.txt
+land|-0.95|.20|.34|1
+land|-0.55|.285|.405|1
+land|-0.42|.335|.432|1
+land|-0.31|.376|.446|.55
+land|-0.22|.394|.452|.1
+land|-0.12|.390|.449|0
+land|0|.366|.443|0
+land|.07|.374|.444|0
+land|.115|.383|.448|-.25
+land|.15|.402|.456|-1
+land|.20|.434|.476|-1
+land|.28|.465|.508|-1
+land|.40|.485|.528|-.9
+land|.60|.500|.542|-.8
+land|.95|.505|.548|-.8
+# ---- the mountains
+spruce|-.560|g.05|.120|1|.16|still|l0 24401c 3c5c28 1a2c14
+spruce|-.505|g.08|.110|1|.14|still|l0 223e1c 3a5a28 1a2c14
+spruce|-.462|g.02|.094|-1|.14|still|l0 26441e 3e5e2a 1a2c14
+spruce|-.432|g.10|.104|1|.12|still|l0 223e1c 3a5a28 1a2c14
+spruce|-.372|g.03|.086|1|.12|still|l0 24421e 3c5c28 1a2c14
+spruce|-.352|g.14|.098|-1|.08|still|l0 223e1c 3a5a28 1a2c14
+pine|-.318|g.02|.082|1|.10|still|l0 2e4c24 486a30 5a3c24
+birch|-.262|g.02|.078|1|.08|still|l0 5c8a2c 8cb040 d8d4c8
+birch|-.236|g.05|.084|-1|.06|still|l0 54822a 84a83c d8d4c8
+ibex|-.400|g.26|.050|1|.04|still|f4 7a5c40 c8b496 3a2a1e
+ibex|-.446|g.34|.040|-1|.06|still|f4 84664a ccb89a 3a2a1e
+eagle|-.335|.135|.058|-1|.05|fly|e3 4a3220 8a6a44 e0c890
+bear|-.318|g.30|.050|1|.03|still|f0 5a3c26 8a6442 34241a
+wolf|-.352|g.72|.044|-1|0|still|f4 6c6860 c4bcae 3c3a38
+lynx|-.424|g.78|.036|1|0|still|f2 a87c50 e0ccb0 4a3424
+owl|-.087|.2535|.024|1|.02|still|e3 7c5c3c d0b48c 4a341f
+# ---- the plain
+deer|-.212|g.16|.060|1|.05|still|f0 94623a cfae86 5a3a22
+bison|-.268|g.62|.060|-1|0|still|f4 553a26 7c5a3c 2c1e16
+horse|-.138|g.34|.058|-1|.02|still|f4 7e4c2a b07c4c 2c1c12
+boar|-.196|g.66|.034|1|0|still|f1 4c3c30 7c6650 2a201a
+fox|-.136|g.78|.034|1|0|still|f4 b85a22 f0dcc4 3c2418
+badger|-.232|g.90|.028|1|0|still|f1 6c6a68 2a2826 e8e4dc
+rabb|-.085|g.86|.020|1|0|still|f0 9a7c58 dcc8a8 5c4630
+mouse|.062|g.82|.011|-1|0|still|f0 8a6c4c d8c4a8 4c3826
+hedgehog|-.060|g.66|.017|-1|0|still|f1 6c5238 b89c78 3a2a1c
+snail|.048|g.93|.011|1|0|still|a3 a87c48 d8c098 6a4826
+sheep|.092|g.16|.030|-1|.03|still|f0 d8d0c0 ece6da 4a4038
+flower|-.170|g.92|.026|1|0|sway|l0 d8607c 5c8a2c f0d060
+orchid|.080|g.95|.028|-1|0|sway|l0 b05ca0 4c7a2c e8c0dc
+fern|-.300|g.90|.040|1|0|sway|l0 3c6a24 6c9a38 2c4c1c
+fern|-.033|g.16|.022|-1|0|sway|l0 3c6a24 6c9a38 2c4c1c
+grass|.105|g.70|.034|1|0|sway|l0 7c8a34 a8a850 5c6824
+mush|.030|g.38|.013|1|0|still|s2 b83c28 e8dcc8 f4ece0
+mush|.038|g.50|.010|-1|0|still|s2 b04028 e8dcc8 f4ece0
+butt|-.100|.368|.014|1|0|fly|e2 d87c1c f0c040 2c1c14
+butt|.078|.350|.011|-1|0|fly|e2 3c78c0 8cb8e0 1c2438
+bee|-.130|.404|.009|1|0|fly|f3 c88c1c e8c060 2c2014
+swallow|.100|.170|.030|1|0|fly|e4 283858 d8c8b8 7c2c20
+swallow|.135|.145|.024|1|.05|fly|e4 283858 d8c8b8 7c2c20
+robin|-.072|.418|.012|1|0|still|e0 7c6448 d8602c 4c3c2c
+frog|.112|g.90|.015|-1|0|still|s2 5c8a2c c8d08c 34501c
+heron|.128|g.30|.046|1|.02|still|e4 7c8894 e0e0dc 2c343c
+# ---- the shore
+gull|.215|.235|.056|-1|0|fly|e4 a8b0b8 f4f4f0 2c2c30
+gull|.285|.190|.036|-1|.06|fly|e4 a8b0b8 f4f4f0 2c2c30
+gull|.170|.275|.028|1|.08|fly|e4 a8b0b8 f4f4f0 2c2c30
+puffin|.140|g.42|.019|1|0|still|e4 20242a f0ece4 e0641c
+puffin|.151|g.60|.019|-1|0|still|e4 20242a f0ece4 e0641c
+seal|.168|g.55|.044|1|0|still|s2 7c7870 c0b8a8 4c4840
+turt|.187|g.72|.030|1|0|still|c2 6c6c3c c4b87c 3c4024
+crab|.160|g.90|.015|1|0|still|a0 c0542c e8a878 7c2c18
+# ---- the sea
+dolph|.262|.414|.052|-1|0|swim|s4 5c6c7c d0d8dc 34404c
+humpback|.395|.447|.118|-1|.10|swim|s4 34424e b8c4c8 1e2830
+cod|.245|.447|.024|1|.05|swim|c2 7c7448 d8d0b0 4c4828
+mackerel|.290|.441|.022|-1|.08|swim|c1 3c7c80 d8e0dc 1c3c44
+mackerel|.305|.449|.022|-1|.10|swim|c1 3c7c80 d8e0dc 1c3c44
+mackerel|.283|.455|.021|-1|.10|swim|c1 3c7c80 d8e0dc 1c3c44
+jelly0|.338|.442|.026|1|.05|swim|w0 d890b0 f0d8e4 b85c88
+squid|.355|.470|.030|1|.08|swim|s2 c0705c e8c0a8 7c3428
+orca|.560|.450|.095|-1|.12|swim|s4 1c2228 e8ecec 0c1014
+ray|.452|.492|.050|1|.06|swim|s2 6c6450 c8c0a8 3c3828
+octo|.318|g.55|.030|1|.02|still|s2 b85c3c e0a884 6c2c1c
+horsef|.236|.470|.016|1|.02|swim|s3 d0a040 f0dc98 7c5418
+star0|.262|g.66|.013|1|0|still|s2 d86830 f0b070 8c3414
+urch|.282|g.72|.012|1|0|still|a0 5c3468 9c70a8 30183c
+lobst|.345|g.72|.028|-1|0|still|a0 34486c 7c88a0 c0603c
+coral|.372|g.62|.030|1|.02|still|a2 d87c6c f4c8b0 a8443c
+wrack|.222|g.40|.034|1|.02|sway|l0 6c6020 a09034 403814
+kelp|.300|g.30|.048|-1|.06|sway|l0 5c5c1c 948c30 34340f
+kelp|.415|g.34|.056|1|.10|sway|l0 5c5c1c 948c30 34340f
+wrack|.432|g.55|.034|-1|.04|sway|l0 6c6020 a09034 403814

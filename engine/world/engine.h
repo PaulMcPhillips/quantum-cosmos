@@ -38,6 +38,17 @@ struct Label {
     float dy; // more distance downward, in pixels of the screen
 };
 
+// A longer text in the picture, for example on the page of the scene "Evolution": a headline, a small line
+// and a text that fills its width. As with the names, the program draws it. See ui/labels.h.
+struct PageText {
+    vec2 at;         // the upper left corner, pixels of the picture
+    float width = 0; // the text starts a new line here
+    float size = 0;  // height of the font, pixels of the picture
+    std::string head, small, body;
+    Ink ink = 0, soft = 0, halo = 0; // the colours of the text, of the small line and of the soft edge
+    bool centre = false;
+};
+
 struct Engine {
     Renderer &r;
     AtomData &atoms;
@@ -46,6 +57,10 @@ struct Engine {
     double wall = 0;           // real time since the start of the program, s
     std::string focus;         // name of the object in the centre of the first picture. "" = the usual one
     std::vector<Label> labels; // the names of this picture
+    std::vector<PageText> texts; // the longer texts of this picture
+    // The edges of the window that menus cover: left, top, right, bottom, in pixels of the window. A space
+    // that shows a page with text keeps its text away from them.
+    vec4 covered{0};
 
     Engine(Renderer &r_, AtomData &a) : r(r_), atoms(a) {}
 

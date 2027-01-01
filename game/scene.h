@@ -20,6 +20,7 @@ enum SceneId {
     SceneCell,
     SceneTissue,
     SceneWorm,
+    SceneEvolution,
     SceneForge,
     SceneFormation,
     SceneUniverse,
@@ -109,6 +110,7 @@ ScenePtr makeLife(App &);
 ScenePtr makeCell(App &);
 ScenePtr makeTissue(App &);
 ScenePtr makeWorm(App &);
+ScenePtr makeEvolution(App &);
 ScenePtr makeForge(App &);
 ScenePtr makeFormation(App &);
 ScenePtr makeUniverse(App &);

@@ -23,6 +23,7 @@
 #include "engine/platform/processor.h"
 #include "engine/physics/pacing.h"
 #include "engine/physics/flatearth.h"
+#include "engine/physics/lifetree.h"
 #include "engine/physics/seasons.h"
 #include "engine/physics/folding.h"
 #include "engine/physics/tissue.h"
@@ -6536,6 +6537,88 @@ static void flatEarth() {
     check("a time that is not ready gives the last frame", m.now.time < 1e6, m.now.time);
 }
 
+// The tree of life: its data and its places on the page
+static void evolution() {
+    LifeTree t;
+    const bool loaded = t.load(findPath("data/evolution"));
+    check("the files of the tree have no fault", loaded, 0);
+    if (!loaded) {
+        printf("%s\n", t.fault.c_str());
+        return;
+    }
+    check("the page shows many life-forms", t.forms.size() > 250, double(t.forms.size()));
+    // ---- the family
+    int early = 0, lost = 0, noAuthor = 0, living = 0;
+    for (size_t i = 0; i < t.forms.size(); ++i) {
+        const auto &q = t.forms[i];
+        living += q.alive();
+        if (i && q.parent < 0) ++lost;
+        for (int p : {q.parent, q.guest})
+            if (p >= 0 && t.forms[p].age < q.age) {
+                ++early;
+                printf("%s is older than its parent\n", q.id.c_str());
+            }
+        // Each drawing has an author and a licence, or it is our own.
+        const auto *d = t.picture(q.picture);
+        if (q.picture.rfind("own/", 0) != 0 && (!d || d->author.empty() || d->licence.empty())) ++noAuthor;
+    }
+    check("no form is older than its parent", early == 0, early);
+    check("all life has one first form", lost == 0, lost);
+    check("each drawing names its author and its licence", noAuthor == 0, noAuthor);
+    check("many forms live today", living > 80, living);
+    check("the first form is the grandparent of all living ones", t.forms[0].leaves == living,
+          t.forms[0].leaves);
+    for (auto &d : t.pictures)
+        if (d.licence.find("NC") != std::string::npos || d.licence.find("SA") != std::string::npos)
+            check(("the licence of " + d.file + " lets us use it").c_str(), false, 0);
+    // ---- the line to us
+    const auto line = t.line(t.find("human"));
+    auto on = [&](const char *id) { return std::find(line.begin(), line.end(), t.find(id)) != line.end(); };
+    check("our line goes over a fish, the first egg on land and an ape",
+          on("haik") && on("track") && on("proc"), double(line.size()));
+    check("but not over a dinosaur or a chimpanzee", !on("eora") && !on("chimp"));
+    check("the birds come from the dinosaurs", [&] {
+        const auto b = t.line(t.find("finch"));
+        return std::find(b.begin(), b.end(), t.find("eora")) != b.end();
+    }());
+    // ---- the page: no card covers another one, and time never goes back
+    int cover = 0, out = 0, up = 0, wrongBand = 0;
+    for (size_t i = 0; i < t.forms.size(); ++i) {
+        const auto &a = t.forms[i];
+        if (a.x - a.cardW / 2 < -.002f || a.x + a.cardW / 2 > 1.002f || a.y < 0 || a.y + a.cardH > t.length)
+            ++out;
+        const LifeBand *b = t.bandAt(a.y);
+        if (!b || a.age > b->from + 1e-6 || a.age < b->to - 1e-6) {
+            ++wrongBand;
+            printf("%s (%.4g) stands in %s\n", a.id.c_str(), a.age, b ? b->name.c_str() : "nothing");
+        }
+        for (size_t j = 0; j < i; ++j) {
+            const auto &c = t.forms[j];
+            if (std::abs(a.x - c.x) < (a.cardW + c.cardW) / 2 - .002f && a.y < c.y + c.cardH - .001f &&
+                c.y < a.y + a.cardH - .001f)
+                ++cover;
+            if (!a.alive() && !c.alive() && (a.age - c.age) * (a.y - c.y) > 1e-4f) ++up;
+        }
+    }
+    check("no life-form covers another one", cover == 0, cover);
+    check("all of them are inside of the page", out == 0, out);
+    check("an older form never stands below a younger one", up == 0, up);
+    check("each form stands in its own period", wrongBand == 0, wrongBand);
+    bool falls = true;
+    for (float y = 0; y < t.length; y += .01f) falls = falls && t.ageAt(y + .01f) <= t.ageAt(y) + 1e-9;
+    check("on the way down the time only goes on", falls);
+    near("the end of the dinosaurs has its place (million years)", t.ageAt(t.heightOf(66)), 66, .01);
+    for (size_t i = 0; i < t.ending.size(); ++i)
+        for (size_t j = 0; j < i; ++j) {
+            const auto &a = t.ending[i], &b = t.ending[j];
+            if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h)
+                check("the texts at the end stand apart", false, double(i));
+        }
+    check("an age as a text", lifeAge(66) == "66 million years ago" &&
+                                  lifeAge(4200, true) == "about 4.2 billion years ago" &&
+                                  lifeAge(0) == "today" && lifeAge(.06) == "60 000 years ago");
+}
+
 int main(int argc, char **argv) {
     addMissionSystems(); // the tests also use the start systems of the game
     std::pair<const char *, void (*)()> g[] = {{"orbits", orbits},       {"relativity", relativity},
@@ -6564,7 +6647,7 @@ int main(int argc, char **argv) {
                                                {"live", liveWeather},    {"lifecycle", lifecycle},
                                                {"wormparts", wormParts}, {"pacing", pacing},
                                                {"steady", steady},       {"quality", quality},
-                                               {"flat", flatEarth}};
+                                               {"flat", flatEarth},      {"evolution", evolution}};
     for (auto &[n, f] : g)
         if (argc < 2 || !strcmp(argv[1], n)) {
             printf("--- %s\n", n);

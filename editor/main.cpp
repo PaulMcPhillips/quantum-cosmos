@@ -436,6 +436,7 @@ int main(int argc, char **argv) {
         }
         ImGui::NewFrame();
         engine.labels.clear();
+        engine.texts.clear();
         ren.textures.pump();
         // ---- the space that runs now
         Space *s = ed.space();

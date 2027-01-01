@@ -134,6 +134,7 @@ different scene.
 | Cell | 10⁻⁷ m | A complete living cell at true scale: the bacterium JCVI-syn3A with 493 genes. 40 000 molecules move because of heat, the DNA is copied, and the cell grows and divides each 105 minutes. |
 | Tissue | 10⁻⁴ m | Cells follow three rules about their neighbours. From these rules come a ball, a hollow ball, a tube, the first gut and the spinal cord. One cell can forget the rules: then a tumour grows. |
 | Worm | 10⁻⁴ m | The measured embryo of the worm *C. elegans*: every one of its 1332 cells on its real path, with its family and its work in the animal. |
+| Evolution | 4000 million years | One tall page. It starts with a landscape and an old oak. Its roots go down through the soil with the first cells, and then the tree of life leads to today: 304 life-forms with their age and with what was new. Click on one to see its line. |
 | Forge | 10⁴ to 10¹⁰ m | Select the elements and the mass. The equations decide if you get an asteroid, a planet, a star, a white dwarf, a neutron star or a black hole. The distance from the Sun decides about seas, ice and clouds. |
 | Planet formation | 10¹² m | A disc of rocks, ice and gas becomes a planetary system in some minutes. Send its planets to the Forge, and from there into the solar system. |
 | Universe | 10⁶ to 10²¹ m | The real solar system, 109 400 real stars and the Milky Way. This scene also has the plate tectonics, the weather, and the seasons with their snow and ice. |
@@ -144,7 +145,7 @@ different scene.
 ## The guided tour
 
 The button **Tour** in the time bar starts a film of about three minutes. It goes from the quark to
-the galaxy in 16 stops. At each stop the camera moves slowly, a caption explains the picture, and a ruler at
+the galaxy in 17 stops. At each stop the camera moves slowly, a caption explains the picture, and a ruler at
 the lower edge shows the size of the picture, from 10⁻¹⁵ metres to 10²² metres. The menus stay away while the
 film runs.
 
@@ -301,6 +302,20 @@ Something unknown holds it. Then press "Let gravity act".
 
 The article "The flat Earth and its fall" in the wiki explains the equations and the limits of the model.
 
+## Evolution
+
+Open the scene Evolution and turn the mouse wheel. One tall page leads from a landscape of today, down the roots of an
+old oak, to the first cells, and from there through 4 billion years back to today.
+
+![The start of the page with the tree of life](docs/evolution.jpg)
+*The start of the page. The roots of the oak lead down to the first cells.*
+
+- **304 life-forms.** Each one has its name, its age and what was new. The ages follow fossils and public studies.
+- **Your own line.** Click on a life-form, or select "To you: the human" in the menu. The page shows the line back to the first cell.
+- **What we do not know.** The end of the page explains theory and fact, the open questions, and how mutations work.
+
+The article "Scene: Evolution" in the wiki explains how to read the page.
+
 ## Sandbox
 
 1. Select a type of object on the page "Launch", for example a rocky planet, a star or a ring of debris.
@@ -337,7 +352,7 @@ read the numbers.
 | Panel | What it does |
 |---|---|
 | World | The tree of the spaces and their objects. Click an object to select it. |
-| Library | All 16 kinds of space, and the objects that the active space can hold |
+| Library | All 17 kinds of space, and the objects that the active space can hold |
 | View | The picture. Left button selects, right button turns, wheel zooms. The selected object has three arrows for its place and one arrow for its speed. |
 | Inspector | Every setting and every measurement of the space or of the object. The editor builds this panel from `describe()`, thus a new space needs no menu code. |
 | Time line | The clock of the space, and the list of the changes. Move the clock to a time, change a setting: the change belongs to this time. After a new start, the simulation repeats it. |
@@ -425,7 +440,7 @@ The program is `QuantumCosmos.exe` in the build folder.
 
 | Option | Effect |
 |---|---|
-| `--scene NAME` | Start in a scene: nucleus, atom, wave, molecules, proteins, life, cell, tissue, worm, forge, formation, universe, blackhole, galaxies, sandbox |
+| `--scene NAME` | Start in a scene: nucleus, atom, wave, molecules, proteins, life, cell, tissue, worm, evolution, forge, formation, universe, blackhole, galaxies, sandbox |
 | `--preset N` | Start with experiment or system number N |
 | `--focus NAME` | Look at an object, for example Saturn |
 | `--time T`, `--rate R`, `--simulate S` | Set the time and the speed, or calculate S seconds before the first picture |
@@ -507,7 +522,7 @@ The code has three layers. A layer uses only the layers above it in this table.
 | `engine/platform` | `qc_engine` | Window, input, the test robot |
 | `engine/ui` | `qc_engine` | The controls: theme, widgets and the inspector that builds a menu from `describe()` |
 | `engine/world` | `qc_engine` | `Space`: one simulation with its own clock, its own camera and its own settings. `World` holds the spaces of a file. |
-| `engine/spaces` | `qc_engine` | The 16 kinds of space: nucleus, atom, wave, molecules, proteins, membrane, cell, tissue, worm, gravity, rocks, disc, forge, blackhole, galaxies, universe |
+| `engine/spaces` | `qc_engine` | The 17 kinds of space: nucleus, atom, wave, molecules, proteins, membrane, cell, tissue, worm, evolution, gravity, rocks, disc, forge, blackhole, galaxies, universe |
 | `game` | `QuantumCosmos` | The game: the scenes, the top bar, the missions, the story and the guided tour (`game/tour.h`) |
 | `editor` | `CosmosEditor` | The editor: panels, 3D view with handles, time line, charts |
 | `shaders` | | GLSL. F5 loads them again while the program runs. |
@@ -585,6 +600,8 @@ the HYG database, thus they are also under CC BY-SA 4.0.
 | Genome of the cell JCVI-syn3A (CP016816.2) | GenBank, NCBI | Public domain |
 | Paths of the 1332 cells of the worm embryo | Christensen, Moyle, Shroff and Hirsch 2022, for Moyle and others 2021, [Zenodo 6460375](https://zenodo.org/records/6460375) | CC BY 4.0 |
 | Names and work of the cells of the worm | WormBase anatomy (WBbt) | CC BY 4.0 |
+| 288 outlines of life-forms, `data/evolution/pictures`: made smaller, and the program paints them | [PhyloPic](https://www.phylopic.org). [pictures.txt](data/evolution/pictures.txt) names the author and the licence of each one | 222 CC0 or public domain, 36 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 30 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| Names and ages of the geological periods | International Commission on Stratigraphy, [International Chronostratigraphic Chart v2024/12](https://stratigraphy.org/chart) | Facts, with the source |
 
 Libraries: [GLFW](https://www.glfw.org) (zlib), [GLM](https://github.com/g-truc/glm) (MIT),
 [Dear ImGui](https://github.com/ocornut/imgui) (MIT), [stb](https://github.com/nothings/stb) (public domain or
