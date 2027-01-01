@@ -159,12 +159,18 @@ void SeasonMap::send(int layer, int date, double days) {
             still[n] = year->places[n / nx * nx + (n % nx + nx / 2) % nx];
         glTextureSubImage3D(tex, 0, 0, 0, 2, nx, ny, 1, GL_RGB, GL_FLOAT, still.data());
     }
-    static std::vector<float> cells, before; // only the thread of the picture comes here
+    static std::vector<float> cells, before, beside; // only the thread of the picture comes here
     year->picture(date, days, cells);
     if (old && fade < 1) {
         // The dates count from the point of the orbit that is nearest to the star, and the old year can have
-        // another orbit. Thus its picture comes from the date with the nearest season.
-        old->picture(old->dateAt(year->angleOf(date)), days, before);
+        // another orbit. Then its picture comes from the two dates on both sides of this season. The nearest
+        // date alone would move the snow by up to five days at the start of the change.
+        const SnowYear::Between two = old->between(year->angleOf(date));
+        old->picture(two.nearest, days, before);
+        if (two.part > 0) {
+            old->picture(two.beyond, days, beside);
+            for (size_t n = 0; n < before.size(); ++n) before[n] += (beside[n] - before[n]) * float(two.part);
+        }
         const float f = float(fade * fade * (3 - 2 * fade));
         for (size_t n = 0; n < cells.size(); ++n) cells[n] = before[n] + (cells[n] - before[n]) * f;
     }
@@ -287,20 +293,18 @@ void SeasonMap::apply(PlanetLook &p, const AirSetup &air, const StarLight &sun, 
     p.seasonPart = float(strength);
     p.seasonMix = float(part + (.5 - part) * calm);
     p.seasonFirst = float(first & 1);
-    // Each date has a number, and the storms of the date follow from it. The shader needs small numbers, thus
-    // they start again after 64 dates. No two winters have the same storms, because a year does not have a
-    // whole number of these rounds. A fast clock keeps the last two numbers, because its storms would only
-    // flicker.
-    const double count = counted.at(first, time, days, yearDays);
+    // The storms. The shader needs small numbers, thus they start again after 64 rounds. No two winters have
+    // the same storms, because a year does not have a whole number of these rounds. Under a fast clock they
+    // stand still, because they would only flicker.
+    const double rounds = storms.at(days, yearDays);
     if (calm <= 0) {
-        const double number = count - 64 * std::floor(count / 64);
         // The tongues of the ice edge change slowly, in about one month. Their noise starts again after 256
         // months.
-        const double months = days / 30;
-        dates = {float(number), float(std::fmod(number + 1, 64.)),
-                 float(months - 256 * std::floor(months / 256))};
+        const double months = days / 30, number = std::floor(rounds);
+        ages = {float(number - 64 * std::floor(number / 64)), float(rounds - number),
+                float(months - 256 * std::floor(months / 256))};
     }
-    p.seasonDay = dates;
+    p.seasonAges = ages;
 }
 
 bool SeasonMap::building() const {

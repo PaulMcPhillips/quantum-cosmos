@@ -52,7 +52,7 @@ layout(binding = 13) uniform sampler2D uGround;   // the ground below the painte
 layout(binding = 14) uniform sampler2D uPack;     // pack ice: the order in which it opens, and its brightness
 layout(binding = 15) uniform sampler2DArray uTables; // random numbers and eddies, see snowTables() in seasonmap.cpp
 uniform vec3 uSeason;    // how much of the snow shows (0 = off), place between the two pictures, layer of the first one
-uniform vec3 uSeasonDay; // the numbers of the two dates: each date has its own storms. z = the age of the ice edge, in months
+uniform vec3 uSeasonAges; // the number of the storms, how far the next ones have come, and the age of the ice edge in months
 
 // ---- Moving plates. Two cube maps hold the crust of one moment in geological time.
 layout(binding = 5) uniform usamplerCube uPlateId;  // number of the crust piece
@@ -638,15 +638,15 @@ float quickSum(vec3 p, int n) {
 }
 
 // Storms leave long, narrow stripes of snow on flat land, about 750 km long and 150 km wide. Their way round the Earth is a
-// wave. Each date of the model has its own storms, and the shader fades from one date to the next.
+// wave. After ten days other storms have come (StormClock in seasons.h), and the shader fades from the old ones to the new ones.
 float storms(vec3 p, float lon) {
     vec2 s;
     for (int i = 0; i < 2; ++i) {
-        float day = i == 0 ? uSeasonDay.x : uSeasonDay.y, side = asin(clamp(p.z, -1., 1.)) + .08 * sin(3. * lon + day * 1.7);
-        vec3 q = vec3(p.xy * 8.5, side * 42.5) + day * vec3(5.3, 9.1, 3.7);
+        float n = mod(uSeasonAges.x + float(i), 64.), side = asin(clamp(p.z, -1., 1.)) + .08 * sin(3. * lon + n * 1.7);
+        vec3 q = vec3(p.xy * 8.5, side * 42.5) + n * vec3(5.3, 9.1, 3.7);
         s[i] = .85 * quick(q) + .3 * quick(q * vec3(2.6, 2.6, 2.1) + 7.) - .575; // a stripe, and pieces of stripes
     }
-    float t = uSeason.y;
+    float t = uSeasonAges.y;
     return mix(s.x, s.y, t) / sqrt(1. - 2. * t * (1. - t)); // the mean of two noises is weaker than one noise
 }
 
@@ -707,7 +707,7 @@ float tongues(vec2 x, float wide, float frost) {
     float s = 0., a = smoothstep(1.3, .3, abs(frost - .5)), cell = 210.;
     if (a <= 0.) return 0.;
     for (int i = 0; i < 4; ++i) {
-        s += a * (quick(vec3(x / cell + 7.3 * float(i), uSeasonDay.z + 31. * float(i))) - .5) * smoothstep(.8, .4, wide / cell);
+        s += a * (quick(vec3(x / cell + 7.3 * float(i), uSeasonAges.z + 31. * float(i))) - .5) * smoothstep(.8, .4, wide / cell);
         a *= .55;
         cell *= .47;
     }

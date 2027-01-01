@@ -362,6 +362,9 @@ StarLight yearOf(const std::vector<Mass> &all, int me, const dmat3 &axes, double
     //    a disturbance of about 0.4. The other planets disturb the orbit of the Earth by less than 0.0001.
     //    Beside the usual black hole of the Forge, the orbit round the Sun has more than 2: this false orbit
     //    would change each day.
+    //
+    //    A body that is lighter than the planet does not count. It can pull strongly for some hours when it
+    //    passes closely, like the Moon on a long ellipse, but it cannot change the orbit much.
     auto disturbance = [&](const Group &g, const Pair &pair, const Round &path) {
         if (!std::isfinite(path.half)) return path.half; // the pair flies past this star
         // The pull of one body at a distance, km/s^2
@@ -375,7 +378,7 @@ StarLight yearOf(const std::vector<Mass> &all, int me, const dmat3 &axes, double
         const double r = glm::length(toStar);
         dvec3 push = -pull(g.sum.gm, toStar);
         for (size_t i = 0; i < n; ++i) {
-            if (pair.with[i] || all[i].gm <= 0) continue;
+            if (pair.with[i] || all[i].gm <= 0 || all[i].gm < planet.gm) continue;
             push += pull(all[i].gm, all[i].at - pair.sum.at) -
                     pull((1 - g.share[i]) * all[i].gm, all[i].at - g.sum.at);
         }
@@ -406,12 +409,14 @@ StarLight yearOf(const std::vector<Mass> &all, int me, const dmat3 &axes, double
         h.pull = b.gm / glm::dot(a.at - b.at, a.at - b.at);
         if (h.part > 0) homes.push_back(std::move(h));
     }
-    // The star with the strongest pull comes first. The Sun can go round a far star too, but the Earth feels
-    // the year of the Sun.
-    std::sort(homes.begin(), homes.end(), [](const Home &a, const Home &b) { return a.pull > b.pull; });
 
-    // 6. The sum of all orbits. Each one counts with its part of what the orbits before it have left. The
-    //    tilt and the season are two angles of one arrow, the north pole, and x and y are the parts of it
+    // 6. The sum of all orbits. The star with the strongest pull comes first, and the others get only what it
+    //    leaves: the Sun can go round a far star too, but the Earth feels the year of the Sun. Two stars can
+    //    change places in this order. Thus the order is soft while the pull of both differs by less than 10
+    //    per cent. Each part is like the chance of a player to win against all others. Only one can win, thus
+    //    all parts together are never more than 1.
+    //
+    //    The tilt and the season are two angles of one arrow, the north pole, and x and y are the parts of it
     //    that lie in the plane of the orbit. y is also the sine of the latitude below the star. Thus the sum
     //    of such arrows always has the right latitude. The mean of two angles can point to a wrong side.
     dvec3 pole{0}, nearest{0};
@@ -425,7 +430,9 @@ StarLight yearOf(const std::vector<Mass> &all, int me, const dmat3 &axes, double
         for (size_t i = 0; i < n; ++i) ours += part * star.share[i] * light[i];
     };
     for (const Home &h : homes) {
-        const double part = rest * h.part;
+        double part = h.part;
+        for (const Home &o : homes)
+            if (&o != &h) part *= 1 - o.part * soft(.5 + std::log(o.pull / h.pull) / .2);
         const Mass &a = h.pair.sum, &b = h.star.sum;
         const double itsLight = lightAt(b.suns, b.at - a.at);
         add(starLight(b.at - a.at, a.way - b.way, a.gm + b.gm, axes, itsLight, jd), part, itsLight, h.star);

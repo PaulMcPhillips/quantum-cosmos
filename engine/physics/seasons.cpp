@@ -39,16 +39,13 @@ double YearPath::lightAt(double season) const {
     return closer * closer;
 }
 
-// ---- The dates --------------------------------------------------------------------------------------
+// ---- The storms -------------------------------------------------------------------------------------
 
-double DateCount::at(int date, double time, double days, double yearDays) {
-    if (std::fabs(days - lastDays) > yearDays / 4)
-        number = std::floor(days / yearDays - time + .5) * SnowYear::kDates + date;
-    else // the shortest way from the last date to this one, also over the end of the year and backwards
-        number += std::remainder(double(date - last), double(SnowYear::kDates));
-    lastDays = days;
-    last = date;
-    return number;
+double StormClock::at(double days, double yearDays) {
+    const double step = std::max(yearDays, 365.2422) / SnowYear::kDates, gone = days - last;
+    rounds = std::fabs(gone) > yearDays / 4 ? days / step : rounds + gone / step;
+    last = days;
+    return rounds;
 }
 
 // ---- The measured year ------------------------------------------------------------------------------
@@ -844,17 +841,19 @@ double SnowYear::airAt(double time, double lon, double lat) const {
     return .01 * sample(air, time, lon, lat);
 }
 
-int SnowYear::dateAt(double angle) const {
-    int best = 0;
-    double least = 9;
+SnowYear::Between SnowYear::between(double angle) const {
+    int nearest = 0;
+    double least = 9; // the way from the nearest date to the angle, below zero = the date comes later
     for (int date = 0; date < kDates; ++date) {
-        const double apart = std::fabs(std::remainder(angle - season[date], 2 * k::pi));
-        if (apart < least) {
+        const double apart = std::remainder(angle - season[date], 2 * k::pi);
+        if (std::fabs(apart) < std::fabs(least)) {
             least = apart;
-            best = date;
+            nearest = date;
         }
     }
-    return best;
+    const int beyond = (nearest + (least < 0 ? kDates - 1 : 1)) % kDates;
+    const double gap = std::remainder(season[beyond] - season[nearest], 2 * k::pi);
+    return {nearest, beyond, gap != 0 ? std::clamp(least / gap, 0., 1.) : 0};
 }
 
 void SnowYear::middle(std::vector<float> &out) const {

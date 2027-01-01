@@ -79,8 +79,9 @@ struct PlanetLook {
     float seasonPart = 0;  // how much of the snow shows, 0 to 1
     float seasonMix = 0;   // how far the date is between the two pictures, 0 to 1
     float seasonFirst = 0; // layer of the first picture
-    // The numbers of the two dates (each date has its own storms), and the age of the ice edge
-    vec3 seasonDay{0};
+    // The number of the snow storms, how far the next ones have come (0 to 1), and the age of the ice edge in
+    // months
+    vec3 seasonAges{0};
     // Random numbers and eddies for the shader, see snowTables() in render/seasonmap.cpp
     GLuint seasonTables = 0;
 

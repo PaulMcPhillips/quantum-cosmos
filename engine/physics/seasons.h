@@ -121,23 +121,21 @@ public:
 
 // ---- One year of snow and ice -----------------------------------------------------------------------
 
-// Counts the dates of the snow, because each date has its own storms, and the shader makes them from a
-// number.
+// The clock of the snow storms. Storms leave stripes of fresh snow, and after about ten days other storms
+// have come. The shader makes the stripes from a number, and it goes softly from one number to the next.
 //
-// The number of a date is not "years since the zero of the calendar, times the dates in a year". Beside a
-// second star, the length of the year changes each day. The zero of the Julian calendar lies 6700 years back,
-// thus a change of 0.01 % would move this number by half a year, and the storms would flicker. This class
-// counts on by one with each date that goes by. Only after a jump of the calendar it works out a new number.
-// Thus one date shows the same storms each time when the user goes to it.
-class DateCount {
+// This clock does not know the dates of the year. Beside a second star, the length of the year changes each
+// day, and the dates move with it. The stripes would then flicker. The clock only adds the days that go by.
+// After a jump of the calendar it works out a new time. Thus one date shows the same storms each time when
+// the user goes to it.
+class StormClock {
 public:
-    // `date` is the number of the date in its year, and `time` the exact place in the year, 0 to 1. `days` is
-    // the Julian date. The result grows by one with each date.
-    double at(int date, double time, double days, double yearDays);
+    // `days` is the Julian date. The result grows by one in ten days, and on a longer year by one with each
+    // date of the model. Otherwise the storms would flicker when a fast clock shows such a year.
+    double at(double days, double yearDays);
 
 private:
-    double number = 0, lastDays = -1e18;
-    int last = 0;
+    double rounds = 0, last = -1e18;
 };
 
 // How large the white areas are, in millions of square kilometres.
@@ -212,11 +210,17 @@ public:
     // How far a change of the climate at one latitude moves the edge of the sea ice, in kelvin of the frost.
     static double iceShift(double change, double lat, double season);
 
-    // The date with the nearest season angle (radians), and the season angle of a date. Two years with
-    // different orbits count their dates from different points, but the season angle has one meaning in both.
-    int dateAt(double angle) const;
-
+    // The season angle of a date, radians. Two years with different orbits count their dates from different
+    // points, but the season angle has one meaning in both.
     double angleOf(int date) const { return season[date]; }
+
+    // The place of a season angle between the dates of this year
+    struct Between {
+        int nearest, beyond; // the nearest date, and the one on the other side of the angle
+        double part;         // how far the angle is on the way from the first one to the second one, 0 to 1
+    };
+
+    Between between(double angle) const;
 
     // The value at any time of the year (see YearPath::timeOf) and at any place. For the tests and the panel.
     double lineAt(double time, double lon, double lat) const;

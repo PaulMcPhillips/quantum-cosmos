@@ -301,7 +301,7 @@ void PlanetPainter::draw(Renderer &r, const PlanetLook &p) {
     // The snow needs the maps of the Earth. While they load, or when the plates move, it is off.
     const bool snow = p.season && p.snowMaps() && (!moving || (p.plates == 3 && !p.seaFloor));
     s.set("uSeason", snow ? vec3(p.seasonPart, p.seasonMix, p.seasonFirst) : vec3(0));
-    s.set("uSeasonDay", p.seasonDay);
+    s.set("uSeasonAges", p.seasonAges);
     const GLuint tex[16] = {p.day,
                             p.night,
                             p.cloudMap,

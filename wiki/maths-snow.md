@@ -181,8 +181,9 @@ all other stars make the Earth warmer in each month. The menu shows their part a
 
 Usually the brightest star makes the year. But a blue giant far behind the Sun can give more light than the Sun does,
 and still the Earth goes round the Sun. Thus a star that holds the Earth comes first. The program works out how much
-all other bodies together bend the orbit. Below one tenth of the pull of the star, the orbit counts completely. Above
-four tenths, it counts no more. Two stars that stand close together count as one (Holman and Wiegert 1999).
+all other bodies together bend the orbit. Bodies that are lighter than the planet do not count. Below one tenth of the
+pull of the star, the orbit counts completely. Above four tenths, it counts no more. Two stars that stand close
+together count as one (Holman and Wiegert 1999).
 
 Beside a black hole the path of the Earth is no orbit at all. Then the light of this moment counts for the whole year,
 and the season comes from the direction of the star alone. Between both limits, the answer is a mixture. Thus the snow

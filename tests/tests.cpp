@@ -4337,6 +4337,42 @@ static void weather() {
         check("nor does the length of the year", longer < .07, longer);
         check("nor do the seasons (degrees)", turn < .5, turn);
 
+        // A small star goes round the Sun inside of the orbit of the Earth. The orbit round the Sun alone and
+        // the orbit round both have nearly the same pull, and they change places again and again. With a hard
+        // order the light jumped by 32 per cent. The soft order gives 3 per cent for each tenth of a degree.
+        double swap = 0;
+        for (double mass : {.05, .1})
+            for (double far : {.4, .5, .6, .7})
+                for (int i = 0; i <= 3600; ++i) {
+                    const Mass sunNow{{}, {}, sun, 1};
+                    const StarLight s =
+                        yearOf({sunNow, circle(sunNow, au, sun + earth, 0, earth, 0),
+                                circle(sunNow, far * au, (1 + mass) * sun, i * 2 * k::pi / 3600, mass * sun,
+                                       .23 * std::pow(mass, 2.3))},
+                               1, axes, k::epoch);
+                    if (i) swap = std::max(swap, std::fabs(std::log(s.flux / last.flux)));
+                    last = s;
+                }
+        check("two orbits change places in the order: the light does not jump", swap < .05, swap);
+
+        // The Moon passes the Earth at 24,000 km, on an ellipse that becomes longer and longer. From 750,000
+        // km on, it does not belong to the Earth any more, and for some hours it pulls more strongly than the
+        // Sun. The orbit of the Earth still counts. This orbit is not a circle, thus its mean light is not
+        // the light of this moment.
+        double moves = 0;
+        for (int i = 0; i <= 200; ++i) {
+            const double near_ = 24000, far = 650000 + 1000. * i, moon = 4902.8, both = earth + moon;
+            const dvec3 at{au, 0, 0}, way{0, 1.1 * std::sqrt(sun / au), 0}; // of the common centre
+            const dvec3 apart{near_, 0, 0}, turn{0, std::sqrt(2 * both * far / (near_ * (near_ + far))), 0};
+            const StarLight s = yearOf({{{}, {}, sun, 1},
+                                        {at - apart * (moon / both), way - turn * (moon / both), earth, 0},
+                                        {at + apart * (earth / both), way + turn * (earth / both), moon, 0}},
+                                       1, axes, k::epoch);
+            if (i) moves = std::max(moves, std::fabs(std::log(s.flux / last.flux)));
+            last = s;
+        }
+        check("the Moon passes closely and leaves the Earth: the light does not jump", moves < .02, moves);
+
         // The Sun alone. The Earth becomes faster and faster at the nearest point of its orbit. The orbit
         // becomes a long, narrow one, and in the end the Earth flies away. Its distance is always 1 au. Thus
         // the climate must always get the light of 1 au for this moment, whatever the mean of the year is.
@@ -5777,36 +5813,32 @@ static void seasons() {
     for (int i = 0; i < 360; ++i) brightest = std::max(brightest, home.lightAt(i * deg));
     near("the Earth gets 3.4 % more light when it is nearest", brightest, 1.0343, .0005);
 
-    // Each date of the snow has a number for its storms. A second star changes the length of the year by some
-    // per cent all the time. The number must still go on by one with each date, and back when the clock runs
-    // back. After a jump of the calendar and back, it is the same number as before.
+    // The clock of the snow storms. A second star changes the length of the year by some per cent all the
+    // time. The clock must still go on evenly, and back when the time runs back. After a jump of the calendar
+    // and back, it shows the same storms as before.
     {
-        DateCount count;
-        double time = .3, day = 2461041, before = 0;
-        int jumps = 0, dates = 0;
+        StormClock storms;
+        double day = 2461041, before = 0, least = 1e9, most = 0;
         auto step = [&](double days) {
-            const double length = 365.25 * (1 + .03 * std::sin(day * .9)); // the length of this moment
             day += days;
-            time += days / length;
-            const double number = count.at(int((time - std::floor(time)) * SnowYear::kDates),
-                                           time - std::floor(time), day, length);
-            jumps += std::fabs(number - before) > 1;
-            dates += number != before;
-            before = number;
+            const double rounds = storms.at(day, 365.25 * (1 + .03 * std::sin(day * .9)));
+            least = std::min(least, std::fabs(rounds - before));
+            most = std::max(most, std::fabs(rounds - before));
+            before = rounds;
         };
         step(0);
-        jumps = dates = 0;
+        least = 1e9, most = 0;
         const double first = before;
         for (int i = 0; i < 10957; ++i) step(.1);
-        check("the storms of the snow: three years have 108 dates and no jump",
-              jumps == 0 && std::abs(dates - 108) <= 3 && before - first == dates, dates);
+        near("the storms of the snow: 108 rounds in three years", before - first, 108, .02);
+        check("  they go on evenly, also when the year changes its length", least > .0095 && most < .01,
+              most);
         for (int i = 0; i < 10957; ++i) step(-.1);
-        check("  the way back leads to the same number", jumps == 0 && std::fabs(before - first) <= 1,
-              before - first);
-        DateCount other;
-        const double here = other.at(9, .26, 2461041, 365.25);
-        other.at(20, .56, 2461150, 365.25);
-        check("  and a jump to another date and back too", other.at(9, .26, 2461041, 365.25) == here, here);
+        check("  the way back leads to the same storms", std::fabs(before - first) < .05, before - first);
+        StormClock other;
+        const double here = other.at(2461041, 365.25);
+        other.at(2461150, 365.25);
+        check("  and a jump to another date and back too", other.at(2461041, 365.25) == here, here);
     }
 
     // 2. The measurements
@@ -5970,10 +6002,20 @@ static void seasons() {
         worst(iceWrong, a.iceSouth - kIceS[m]);
     }
     check("the snow of the north fits in each month (1 = limit)", snowWrong < 1, snowWrong);
-    { // each date finds itself again through its season angle
+    { // Each date finds itself again through its season angle. A place between two dates finds both of them
         int wrong = 0;
-        for (int date = 0; date < SnowYear::kDates; ++date) wrong += snow.dateAt(snow.angleOf(date)) != date;
+        double off = 0;
+        for (int date = 0; date < SnowYear::kDates; ++date) {
+            const int after = (date + 1) % SnowYear::kDates;
+            const double at = snow.angleOf(date), gap = std::remainder(snow.angleOf(after) - at, 2 * k::pi);
+            const SnowYear::Between here = snow.between(at), early = snow.between(at + .3 * gap),
+                                    late = snow.between(at + .8 * gap);
+            wrong += here.nearest != date || early.nearest != date || early.beyond != after ||
+                     late.nearest != after || late.beyond != date;
+            off = std::max({off, here.part, std::fabs(early.part - .3), std::fabs(late.part - .2)});
+        }
         check("the season angle finds the date", wrong == 0, wrong);
+        check("and the place between two dates", off < 1e-9, off);
     }
     check("the ice of both seas fits within 1.4 million km2", iceWrong < 1.4, iceWrong);
     check("the snow of the south is Antarctica",

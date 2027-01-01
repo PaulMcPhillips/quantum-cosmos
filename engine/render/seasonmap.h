@@ -95,9 +95,10 @@ private:
     double rush = 0;           // how fast the calendar runs, see apply()
     double calm = 0, sent = 0; // how much of the fixed state shows, 0 to 1: now, and in the texture
     double lastDays = 0;       // the date of the last picture
-    DateCount counted;         // the number of this date, for the storms
-    // The numbers of the two dates for the storms, and the age of the ice edge in months
-    vec3 dates{0};
+    StormClock storms;
+    // The number of the storms, how far the next ones have come (0 to 1), and the age of the ice edge in
+    // months
+    vec3 ages{0};
     std::vector<float> still; // the fixed state between winter and summer, empty while nobody needs it
     double moved = 0;         // the clock at which the climate changed the last time, s
     double agreed = 0;        // the clock at which the snow fitted to the climate the last time, s
