@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 # The version of the project. tools/package.ps1 reads this line, and the programs show it with --version.
 # Raise it before each release.
-project(QuantumCosmos VERSION 1.2.0 LANGUAGES C CXX)
+project(QuantumCosmos VERSION 1.3.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
