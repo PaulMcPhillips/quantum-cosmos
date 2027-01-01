@@ -765,10 +765,12 @@ void UniverseSpace::drawBody(const View &v, const std::string &nm, dvec3 pos, do
         if ((cb || (info && info->airDensity > 0)) && orbiter > 0 && orbiter != star && sky.first.light > 0) {
             // Where the star stands and how strong it is. This gives the climate, the season and the day. The
             // user can change the strength of gravity (gScale); the orbits then follow the new law, thus the
-            // weather must too.
+            // weather must too. A globe that stands still on the screen has an upright axis, but its weather
+            // keeps the axis and the days of the real planet.
+            const dmat3 axes = b && moon < 0 && tect.holds(nm) ? bodyRotation(*b, jd) : dmat3(p.rot);
             const StarLight light =
                 starLight(R[star] - R[orbiter], V[orbiter] - V[star],
-                          (gms[star] + gms[orbiter]) * grav.gScale, dmat3(p.rot), sky.first.light, jd);
+                          (gms[star] + gms[orbiter]) * grav.gScale, axes, sky.first.light, jd);
             // The gravity at the surface, g = GM / r^2. It sets the height of the air.
             const double gm = (moon >= 0 ? moons[moon].gm : gms[orbiter]) * grav.gScale; // km^3/s^2
             const double radius = cb ? cb->radiusKm : info->radius, gravity = gm * 1e3 / (radius * radius);
