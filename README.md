@@ -285,6 +285,22 @@ the north leans to the Sun.*
 The article "Snow and ice through the year" in the wiki explains the equations and compares them with satellites and
 weather stations.
 
+## The flat Earth
+
+Open Universe, go to the Earth and press "Flat Earth". The Earth becomes a disc of rock with a wall of ice at its edge.
+Something unknown holds it. Then press "Let gravity act".
+
+![The fall of a flat Earth](docs/flat-earth.jpg)
+*The disc and its wall of ice, the fall, the jets, and the ball of lava after five hours.*
+
+- **Real laws, no film.** 36 000 pieces of rock and iron have their own gravity, pressure, shock waves and heat. Nothing
+  in the program says that a planet is round.
+- **The result.** The edge falls to the middle in about one hour. Jets of rock shoot out of both poles with 10 km/s. After
+  five hours the Earth is a ball again, but a ball of lava.
+- **Life on the disc.** The menu shows your weight, the slope of the ground near the edge and where the seas would run.
+
+The article "The flat Earth and its fall" in the wiki explains the equations and the limits of the model.
+
 ## Sandbox
 
 1. Select a type of object on the page "Launch", for example a rocky planet, a star or a ring of debris.
@@ -358,7 +374,7 @@ objects and its changes in the time, thus a file is small and a person can read 
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Test
 ```
 
-This starts 52 groups with more than 1000 checks of the physics and of the game rules. They compare the results
+This starts 53 groups with more than 1000 checks of the physics and of the game rules. They compare the results
 with measured values, published papers or exact solutions. Some of them:
 
 | Check | Result | Reference |

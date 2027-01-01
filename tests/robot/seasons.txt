@@ -11,6 +11,8 @@ ready
 type ##Date = 2026-01-15
 click Go to date
 ready
+# The camera still flies to the Earth. The snow starts when the Earth is in the picture.
+wait 120
 settle
 print
 expect Season: winter (south: summer)

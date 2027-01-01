@@ -11,6 +11,9 @@ const char *UniverseSpace::info() const {
                               "Future: a calculation of the forces on each plate."
                             : "Plate tectonics on a different planet: a calculation of the forces on each "
                               "plate.";
+    if (clock == Fall)
+        return "The fall of a flat Earth: 36 000 pieces of rock and iron with their own gravity, pressure "
+               "and heat.";
     return deep ? "The Milky Way: a model with the measured rotation, bar, spiral arms and dust. Each "
                   "star moves on its own orbit in the gravity field."
                 : "The solar system. Start positions are from NASA JPL. An N-body calculation with "
@@ -20,6 +23,7 @@ const char *UniverseSpace::info() const {
 // Loads all data, starts the N-body threads and makes the GPU buffers.
 void UniverseSpace::start() {
     endYear();
+    roundAgain();
     sky.load();
     names = loadStarNames(findPath("data"));
     std::erase_if(names, [&](const StarName &n) { // the file of the stars can be missing
@@ -47,12 +51,18 @@ void UniverseSpace::restart() {
             tect.time = 0;
         return;
     }
+    if (clock == Fall) { // the disc falls once more from its start
+        flat.time = 0;
+        return;
+    }
     backToReality();
 }
 
 // Goes back to the real solar system on 1 January 2025.
 void UniverseSpace::backToReality() {
     endYear(true); // first, because it moves the clock
+    flat.before = 0;
+    roundAgain();
     tect.close();
     tect.still = false;
     jd = firstDate;
@@ -377,6 +387,8 @@ void UniverseSpace::buildGalaxy() { // 420 000 sample stars. Tables give the orb
 // hundred thousand years at the edge of the Oort cloud. The shorter of the two always wins, because the
 // faster movement is the one that the eye follows. See engine/physics/pacing.h.
 double UniverseSpace::viewPeriod() const {
+    if (clock == Fall) return 0; // the fall has a speed of its own
+    if (flatHere() && focus.kind == KBody && focus.index == 3) return k::day / 7.5; // the disc turns in 45 s
     const double r = std::max(cam.dist, 1.); // km
     // In the view of the whole galaxy the camera is far outside the solar system. One turn of the Milky
     // Way takes 230 million years, and that is the only movement to see.
@@ -396,7 +408,7 @@ double UniverseSpace::viewPeriod() const {
 }
 
 void UniverseSpace::selectClock() {
-    int c = deep ? Galaxy : tect.on ? Geology : Calendar;
+    int c = deep ? Galaxy : tect.on ? Geology : flat.falling ? Fall : Calendar;
     if (c == clock) return;
     rates[clock] = rate;
     rate = rates[c];
@@ -407,6 +419,7 @@ void UniverseSpace::selectClock() {
 // plates of the planet in the focus.
 void UniverseSpace::choose(int number) {
     endYear();
+    roundAgain();
     bool history = number < int(Tectonics::moments().size());
     if (history) setFocus({KBody, 3}, true);
     std::string nm = key(focus);
@@ -432,6 +445,8 @@ void UniverseSpace::seek(double t) {
         gyr = t / 1000;
     else if (clock == Geology)
         tect.time = std::clamp(t, tect.tMin(), tect.tMax());
+    else if (clock == Fall)
+        flat.time = std::clamp(t, 0., tMax());
     else
         jd = std::clamp(t, dateMin(), dateMax());
 }
@@ -478,6 +493,7 @@ void UniverseSpace::seekSameSide(double t) {
 void UniverseSpace::watchYear(double middle, double pitch) {
     // The Earth is gone, or no star gives it light
     if (deep || host[3] >= 0 || skyAt(R[3]).first.light <= 0) return;
+    roundAgain();
     engine.ov.plateColours = engine.ov.seaFloor = false; // these colours cover the ground and its snow
     // A second click only chooses a different side of the Earth. The clock from before the view then stays in
     // memory.
@@ -519,9 +535,129 @@ void UniverseSpace::endYear(bool button) {
 }
 
 bool UniverseSpace::cancel() {
-    const bool was = year.on;
+    const bool was = year.on || flat.on;
     endYear(true);
+    roundAgain();
     return was;
+}
+
+// ---- The flat Earth, see Flat in the header
+dmat3 UniverseSpace::flatAxes() const {
+    // The fall starts with the turn of the disc, and the pieces carry it on. Thus the axes then stand still.
+    return bodyRotation(*infoFor("Earth"), flat.falling ? flat.since : jd);
+}
+
+double UniverseSpace::flatRadius() const {
+    const double whole = FlatEarth{}.radius;
+    if (!flat.falling || !flat.picture || flat.picture->now().width <= 0) return whole;
+    const DiscFrame &f = flat.picture->now();
+    return std::clamp(std::max(f.width, f.height) / 2, 6000., whole);
+}
+
+void UniverseSpace::flatten() {
+    if (deep || host[3] >= 0 || flat.on) return;
+    endYear(true);
+    tect.close();
+    tect.still = false;
+    engine.ov.plates = false;
+    selectClock();
+    if (focus.kind != KBody || focus.index != 3) setFocus({KBody, 3});
+    // The axis of the Earth leans by 23 degrees. Thus the Sun shines on the top face of the disc only from
+    // March to September, and never from above. In the other half of the year the map would be dark: go to
+    // the next 21 June.
+    flat.before = 0;
+    const dvec3 north = bodyRotation(*infoFor("Earth"), jd)[2];
+    if (glm::dot(north, glm::normalize(skyAt(R[3]).first.to)) < .2) {
+        int y, m, d, h, mi, s;
+        calendarDate(jd, y, m, d, h, mi, s);
+        double june = julianDate(y, 6, 21 + (h + mi / 60.) / 24);
+        if (june < jd) june = julianDate(y + 1, 6, 21 + (h + mi / 60.) / 24);
+        if (june < dateMax()) {
+            flat.before = jd;
+            seek(june);
+            locate();
+        }
+    }
+    flat.on = true;
+    flat.falling = false;
+    flat.time = 0;
+    FlatEarth disc;
+    if (!flat.turns) disc.dayHours = 0;
+    if (!flat.fall) flat.fall = std::make_unique<LiveFall>(disc);
+    if (!flat.picture) flat.picture = std::make_unique<FlatDisc>();
+    flat.picture->forget();
+    flat.aimNow = dvec3(0);
+    flatView(0);
+}
+
+void UniverseSpace::flatView(int view) {
+    flat.view = view;
+    const dvec3 zero = flatAxes()[0];
+    flat.angle = std::atan2(zero.y, zero.x);
+    const double edge = FlatEarth{}.radius;
+    const dvec3 sun = glm::normalize(skyAt(R[3]).first.to);
+    const double noon = std::atan2(sun.y, sun.x);
+    flat.aim = dvec3(0);
+    cam.minDist = 2000;
+    if (view == 0) {
+        cam.yaw = noon + .75;
+        cam.pitch = .78;
+        cam.wantDist = 62000;
+    } else if (view == 1) { // from the inner side, low above the ground. The Sun comes from the side
+        const double a = noon + 1.9;
+        flat.aim = glm::transpose(flatAxes()) * dvec3(std::cos(a), std::sin(a), 0);
+        flat.aim.z = 0;
+        flat.aim = glm::normalize(flat.aim) * (edge - 300) + dvec3(0, 0, FlatEarth{}.thickness() / 2);
+        cam.yaw = a + k::pi - .5;
+        cam.pitch = .3;
+        cam.wantDist = 3000;
+    } else {
+        cam.yaw = noon + .5;
+        cam.pitch = .1;
+        cam.wantDist = 56000;
+    }
+}
+
+void UniverseSpace::release() {
+    if (!flat.on || flat.falling) return;
+    flat.falling = true;
+    flat.since = jd;
+    flat.time = 0;
+    selectClock();
+    playing = true;
+    if (flat.view == 1) flatView(2);
+    cam.wantDist = 46000; // the body becomes smaller than the disc, and the jets need some space
+}
+
+void UniverseSpace::holdAgain() {
+    if (!flat.on) return;
+    flat.falling = false;
+    flat.time = 0;
+    selectClock();
+    flat.picture->forget();
+}
+
+void UniverseSpace::roundAgain() {
+    if (!flat.on) return;
+    flat.on = flat.falling = false;
+    selectClock();
+    if (flat.before > 0) jd = std::clamp(flat.before, dateMin(), dateMax());
+    flat.before = 0;
+    flat.fall.reset(); // stops its threads and gives about 150 MB of memory back
+    if (!deep) setFocus({KBody, 3});
+}
+
+void UniverseSpace::drawFlat(const View &v, dvec3 pos) {
+    const Sky sky = skyAt(pos);
+    FlatDisc::Look l;
+    l.centre = vec3(pos - v.eye);
+    l.axes = mat3(flatAxes());
+    l.sun = vec3(glm::normalize(sky.first.to));
+    l.fill = float(fillLight);
+    if (sky.light <= 0) l.sunColour = vec3(0); // no star is left that could give light
+    l.clouds = showClouds;
+    l.seconds = float(std::fmod(engine.wall, 3600.));
+    flat.picture->draw(engine.r, l);
 }
 
 // The clock at the bottom left.
@@ -532,6 +668,11 @@ std::string UniverseSpace::timeText(double t) const {
         return b;
     }
     if (clock == Geology) return tect.timeText(t);
+    if (clock == Fall) {
+        const int all = int(t * 60 + 1e-6);
+        snprintf(b, 64, "%d h %02d min after the release", all / 60, all % 60);
+        return b;
+    }
     int y, m, d, h, mi, s;
     calendarDate(t, y, m, d, h, mi, s);
     snprintf(b, 64, "%04d-%02d-%02d  %02d:%02d:%02d", y, m, d, h, mi, s);
@@ -540,8 +681,8 @@ std::string UniverseSpace::timeText(double t) const {
 
 // The speed of time in units that are easy to read.
 std::string UniverseSpace::rateText() const {
-    if (clock != Calendar) return number(rate) + " million years per second";
-    double s = rate * 86400;
+    if (clock != Calendar && clock != Fall) return number(rate) + " million years per second";
+    double s = clock == Fall ? rate * 3600 : rate * 86400;
     char b[64];
     if (s < 100)
         snprintf(b, 64, "%.1f seconds per second", s);
@@ -557,7 +698,8 @@ std::string UniverseSpace::rateText() const {
 }
 
 bool UniverseSpace::busy() const {
-    return late || newLaws || toRemove >= 0 || toAdd || tect.reading() || (clock == Geology && tect.late());
+    return late || newLaws || toRemove >= 0 || toAdd || tect.reading() || (clock == Geology && tect.late()) ||
+           (clock == Fall && flat.fall->ready() < std::min(flat.time * 3600, LiveFall::kEnd));
 }
 
 bool UniverseSpace::growing() const { return weather.building() || season.building(); }
@@ -728,13 +870,23 @@ void UniverseSpace::update(double dt) {
         if (!late) changeSystem();
     }
     deep = cam.dist > 120 * k::pc_km;
-    if (deep) tect.close();
+    if (deep) {
+        tect.close();
+        roundAgain();
+    }
+    // The plates need the round Earth
+    if (flat.on && (tect.on || engine.ov.plates || host[3] >= 0)) roundAgain();
     // The year view needs the calendar, a globe that turns, and an Earth with a star in its sky.
     if (year.on && (deep || tect.on || tect.still || host[3] >= 0 || skyAt(R[3]).first.light <= 0)) endYear();
     selectClock();
     if (clock == Geology) {
         tect.rate = rate;
         tect.update(dt, playing);
+    } else if (clock == Fall) {
+        // The calculation runs ahead of the clock. On a slow computer the clock waits for it.
+        const double most = flat.fall->ready() / 3600;
+        if (playing && flat.time < most) flat.time = std::min(flat.time + rate * dt, most);
+        jd = flat.since + flat.time / 24; // the calendar goes on with the same hours
     } else if (playing) {
         if (deep)
             gyr = std::clamp(gyr + rate * dt / 1000, -1., 1.);
@@ -755,9 +907,20 @@ void UniverseSpace::update(double dt) {
         cam.yaw += std::remainder(way - year.sunAt, 2 * k::pi);
         year.sunAt = way;
     }
+    if (flat.on) {
+        // The camera glides to the place that it must show. In the fall, this is the middle again.
+        const dvec3 want = focus.kind == KBody && focus.index == 3 && !flat.falling ? flat.aim : dvec3(0);
+        flat.aimNow += (want - flat.aimNow) * (1 - std::exp(-dt * 3));
+        // At the wall the camera turns with the disc. Otherwise the wall would run away below it.
+        const dvec3 zero = flatAxes()[0];
+        const double angle = std::atan2(zero.y, zero.x);
+        if (flat.view == 1 && !flat.falling) cam.yaw += float(std::remainder(angle - flat.angle, 2 * k::pi));
+        flat.angle = angle;
+    }
     shift *= std::exp(-dt * glide);
     if (glm::length(shift) < cam.dist * 1e-5) shift = dvec3(0);
     cam.target = position(focus) + shift;
+    if (flat.on && focus.kind == KBody && focus.index == 3) cam.target += flatAxes() * flat.aimNow;
     moonPos.resize(moons.size());
     parallelFor(
         int(moons.size()),
@@ -935,6 +1098,12 @@ void UniverseSpace::drawBody(const View &v, const std::string &nm, dvec3 pos, do
 void UniverseSpace::meter(const View &v) {
     eye.begin();
     auto look = [&](const std::string &nm, dvec3 p, double rad) {
+        if (nm == "Earth" && flatHere()) {
+            // The Sun shines on the disc from the side. Later the disc makes its own light, and much of it.
+            const double hot = std::clamp((flat.picture->now().warm - 900) / 2500, 0., 1.);
+            eye.body(v, p, flatRadius() * .8, glm::mix(.6, 1., hot), glm::mix(.2, 1.5, hot));
+            return;
+        }
         if (!LightMeter::sees(v, p, rad)) return;
         double day =
             .5 + .5 * glm::dot(glm::normalize(v.eye - p), glm::normalize(skyAt(p).first.to)); // lit part
@@ -975,6 +1144,7 @@ void UniverseSpace::draw(const View &v) {
     tect.prepare(engine.ov.plates);
     weather.tick(engine.wall);
     season.tick(engine.wall);
+    if (flatHere()) flat.picture->show(*flat.fall, flat.falling ? flat.time * 3600 : 0);
     meter(v);
     r.exposure = float(1.12 * eye.exposure);
     r.bloom = float(glm::mix(.06, .012, eye.dark)); // little glow: space has no air that scatters light
@@ -1090,7 +1260,10 @@ void UniverseSpace::bodiesDraw(const View &v) {
                 -std::max(0.f, engine.onScreen(v, 695700, glm::distance(R[0], v.eye)) - 6));
         if (focus.kind == KBody && focus.index)
             tag(v, bodyPos(focus.index), bodies[focus.index].name, ink(220, 230, 245, 240),
-                std::min(-engine.onScreen(v, bodies[focus.index].radius * sizeBoost,
+                std::min(-engine.onScreen(v,
+                                          focus.index == 3 && flatHere()
+                                              ? flatRadius() * .8
+                                              : bodies[focus.index].radius * sizeBoost,
                                           glm::distance(bodyPos(focus.index), v.eye)) -
                              6,
                          0.f));
@@ -1115,6 +1288,13 @@ void UniverseSpace::bodiesDraw(const View &v) {
         double rad = (m ? moons[o.i].radius : bodies[o.i].radius);
         if (o.i == 0 && !m) rad = 695700;
         rad *= sizeBoost;
+        if (nm == "Earth" && flatHere()) {
+            const double flatR = flatRadius();
+            const float wide = engine.onScreen(v, flatR, o.d);
+            if (wide > .4f) drawFlat(v, p);
+            if (wide < 3) r.points.push_back({v.rel(p), 7, {.6f, .8f, 1, 1.6f}});
+            continue;
+        }
         if (year.on && nm == "Moon") continue; // it would rush through the picture every three seconds
         const BodyInfo *b = infoFor(nm);
         float px = engine.onScreen(v, rad, o.d);
@@ -1388,7 +1568,8 @@ void UniverseSpace::overlays(const View &v) {
                2.f);
         tag(v, far, "gas between the stars, 23 km/s", ink(150, 190, 255, int(210 * a)), 17.f);
     }
-    if (engine.ov.magnetic && !wide && b && b->fieldT > 0 && fp > 0) {
+    const bool disc = fp == 3 && flatHere(); // no iron flows in the cold disc, thus it has no magnetic field
+    if (engine.ov.magnetic && !wide && b && b->fieldT > 0 && fp > 0 && !disc) {
         dvec3 s = glm::normalize(R[0] - fpos);
         double au = glm::length(R[0] - fpos) / k::au_km, P = k::mp * 5e6 / (au * au) * 2.0e11,
                mp = std::pow(4 * b->fieldT * b->fieldT / (2 * 1.25663706e-6 * P), 1 / 6.);
@@ -1482,7 +1663,7 @@ void UniverseSpace::overlays(const View &v) {
                 };
                 r.line(v.rel(flow(f)), v.rel(flow(f + .02)), {1, .75f, .3f, 0}, {1, .8f, .4f, .75f}, 1.5f);
             } // the solar wind flows around the magnetic field
-            if (b && b->fieldT > 1e-5) {
+            if (b && b->fieldT > 1e-5 && !disc) {
                 dmat3 M = axesOf(*b);
                 double tl = b->fieldTilt * k::pi / 180;
                 dvec3 ax = M * dvec3(sin(tl), 0, cos(tl)), e1 = M * dvec3(cos(tl), 0, -sin(tl)),

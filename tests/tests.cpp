@@ -22,6 +22,7 @@
 #include "engine/core/quality.h"
 #include "engine/platform/processor.h"
 #include "engine/physics/pacing.h"
+#include "engine/physics/flatearth.h"
 #include "engine/physics/seasons.h"
 #include "engine/physics/folding.h"
 #include "engine/physics/tissue.h"
@@ -6426,6 +6427,115 @@ static void lifecycle() {
     check("the clothes come last", tissueStep(Flesh::Cloth) == 4, 0);
 }
 
+// The flat Earth and its fall
+static void flatEarth() {
+    const FlatEarth disc;
+    // ---- The disc that stands still
+    // The pull in the middle of the top face of a flat cylinder has an exact formula:
+    // g = 2 pi G density (H + R - sqrt(R^2 + H^2)). The program adds up small blocks.
+    const double R = disc.radius * 1000, H = disc.thickness() * 1000, density = disc.perArea() / H,
+                 exact = 2 * k::pi * k::G * density * (H + R - std::hypot(R, H));
+    near("the pull in the middle of the disc (m/s2)", disc.pull(0).down, exact, .01);
+    check("nothing pulls sideways in the middle", std::abs(disc.pull(0).inward) < 1e-6, disc.pull(0).inward);
+    check("at the edge the pull goes sideways",
+          disc.pull(disc.radius * .97).inward > disc.pull(disc.radius * .97).down,
+          disc.pull(disc.radius * .97).inward);
+    check("rock is far too weak for this shape (times)", disc.stress() > 100 * kRockStrength,
+          disc.stress() / kRockStrength);
+    const FlatEarth::Sea sea = disc.sea();
+    near("the hill of water holds all seas (1e9 km3)", k::pi * sea.radius * sea.radius * sea.height / 2 / 1e9,
+         1.335, .01);
+
+    // ---- The matter
+    for (const bool iron : {false, true}) {
+        const double rest = iron ? 7800 : 3500; // kg/m^3, near the density without pressure
+        double sound = 0;
+        tillotson(iron, rest, 0, &sound);
+        check(iron ? "sound in cold iron (m/s)" : "sound in cold rock (m/s)", sound > 3500 && sound < 7000,
+              sound);
+        check("pressure grows with the density",
+              tillotson(iron, rest * 1.3, 0) > tillotson(iron, rest * 1.1, 0) &&
+                  tillotson(iron, rest * 1.1, 0) > 0);
+        check("and with the heat", tillotson(iron, rest, 1e7) > tillotson(iron, rest, 1e6));
+        check("thin vapour almost does not push (Pa)", std::abs(tillotson(iron, 1, 1e7)) < 1e8,
+              tillotson(iron, 1, 1e7));
+        bool grows = true;
+        for (double u = 0; u < 3e7; u += 1e5)
+            grows = grows && discTemperature(iron, rest, u + 1e5) >= discTemperature(iron, rest, u) - 1e-3;
+        check("more heat never makes it colder", grows);
+    }
+
+    // ---- The fall, with few pieces
+    FlatEarth still;
+    still.dayHours = 0;
+    DiscFall a, b;
+    a.reset(still, .15);
+    b.reset(disc, .15);
+    const std::vector<vec3> home = a.start();
+    // In the first ten minutes no pressure acts between the middle and the edge, thus each stone falls
+    // freely: its way is pull * time^2 / 2.
+    while (a.time() < 600) a.step();
+    DiscFrame f = a.frame();
+    double way = 0, wanted = 0;
+    for (size_t i = 0; i < home.size(); ++i) {
+        const double r = std::hypot(home[i].x, home[i].y) * 1000;
+        if (r < disc.radius * .4 || r > disc.radius * .6) continue;
+        way += r - std::hypot(f.pieces[i].x * f.scale, f.pieces[i].y * f.scale) * 1000;
+        wanted += disc.pull(r).inward * f.time * f.time / 2 / 1000;
+    }
+    check("the ground falls as the pull says (part)", std::abs(way / wanted - 1) < .06, way / wanted);
+    const double spinA = b.spin();
+    const dvec3 push = b.momentum();
+    while (a.time() < 9 * 3600) a.step();
+    while (b.time() < 9 * 3600) b.step();
+    f = a.frame();
+    const DiscFrame g = b.frame();
+    check("the disc becomes a ball: height / width", f.height / f.width > .8 && f.height / f.width < 1.25,
+          f.height / f.width);
+    check("its rock is molten (part)", f.molten > .9, f.molten);
+    check("most of its matter stays (part lost)", f.lost < .12, f.lost);
+    check("the laws keep the energy (error)", std::abs(f.energyError) < .05, f.energyError);
+    check("a disc that turns becomes a flat ball", g.height / g.width < .85 && g.height / g.width > .4,
+          g.height / g.width);
+    check("it then turns in a few hours", g.dayHours > 1 && g.dayHours < 5, g.dayHours);
+    check("its spin stays the same (part)", std::abs(b.spin() / spinA - 1) < .01, b.spin() / spinA);
+    check("nothing pushes it away (km/s)", glm::length(b.momentum() - push) / 5.97 < .05,
+          glm::length(b.momentum() - push) / 5.97);
+    check("energy with spin (error)", std::abs(g.energyError) < .05, g.energyError);
+    // Iron is heavier than rock, thus it must be nearer to the middle now.
+    double in[2] = {0, 0}, n[2] = {0, 0};
+    for (size_t i = 0; i < g.pieces.size(); ++i) {
+        const double r = glm::length(vec3(g.pieces[i].x, g.pieces[i].y, g.pieces[i].z) * g.scale);
+        if (r > 15) continue;
+        in[b.iron()[i]] += r;
+        n[b.iron()[i]] += 1;
+    }
+    check("the iron sinks to a core (radius / that of rock)", in[1] / n[1] < .7 * in[0] / n[0],
+          in[1] / n[1] / (in[0] / n[0]));
+
+    // ---- The thread and the picture with three dimensions
+    LiveFall live(disc, .15);
+    DiscMoment m;
+    live.at(0, m);
+    DiscField field;
+    field.build(m, live.start(), live.iron(), live.spacing());
+    double volume = 0, moved = 0;
+    for (const vec4 &c : field.way) {
+        volume += c.w * std::pow(DiscField::kCell, 3);
+        moved = std::max(moved, double(glm::length(vec3(c))));
+    }
+    const double whole = k::pi * std::pow(disc.radius / 1000, 2) * disc.thickness() / 1000;
+    check("the picture holds the whole disc (part)", std::abs(volume / whole - 1) < .08, volume / whole);
+    check("and nothing has moved yet (km)", moved < 1, moved * 1000);
+    for (int i = 0; i < 500 && live.ready() < 400; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    check("the thread runs ahead (s)", live.ready() >= 400, live.ready());
+    live.at(250, m);
+    near("a moment between two frames has its own time (s)", m.now.time, 250, 1e-6);
+    live.at(1e9, m);
+    check("a time that is not ready gives the last frame", m.now.time < 1e6, m.now.time);
+}
+
 int main(int argc, char **argv) {
     addMissionSystems(); // the tests also use the start systems of the game
     std::pair<const char *, void (*)()> g[] = {{"orbits", orbits},       {"relativity", relativity},
@@ -6453,7 +6563,8 @@ int main(int argc, char **argv) {
                                                {"worlds", worlds},       {"handles", handles},
                                                {"live", liveWeather},    {"lifecycle", lifecycle},
                                                {"wormparts", wormParts}, {"pacing", pacing},
-                                               {"steady", steady},       {"quality", quality}};
+                                               {"steady", steady},       {"quality", quality},
+                                               {"flat", flatEarth}};
     for (auto &[n, f] : g)
         if (argc < 2 || !strcmp(argv[1], n)) {
             printf("--- %s\n", n);

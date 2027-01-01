@@ -87,6 +87,8 @@ void Tour::skip(App &app, int by) {
 // The scene of this stop is open now: choose the experiment, the clock and the camera.
 void Tour::enter(App &app, Space &s) {
     const Stop &p = stops()[step];
+    // The film needs the normal scene, without the year view or the flat Earth
+    if (p.scene == SceneUniverse) s.cancel();
     if (p.preset >= 0) s.choose(p.preset);
     s.playing = true;
     // The tour chooses a speed for each shot, thus the automatic speed must give way.

@@ -2,6 +2,7 @@
 // All positions are double precision, in kilometres, relative to the centre of mass of the solar system.
 #pragma once
 #include "../render/draw.h"
+#include "../render/flatdisc.h"
 #include "../render/planet.h"
 #include "../render/plates.h"
 #include "../render/seasonmap.h"
@@ -10,12 +11,14 @@
 namespace qc {
 // One continuous scene from the surface of a moon to the full galaxy. Near the Sun, the clock is a
 // calendar. Farther away than 120 pc, the clock counts millions of years. The third clock is for the plate
-// tectonics of one planet. While it runs, the calendar stands still.
+// tectonics of one planet. While it runs, the calendar stands still. The fourth clock counts the hours of the
+// fall of the flat Earth.
 
 class UniverseSpace : public Space {
 public:
-    // The three clocks: calendar (days per second), plates and galaxy (million years per second)
-    enum Clock { Calendar, Geology, Galaxy };
+    // The clocks: calendar (days per second), plates and galaxy (million years per second), and the fall of
+    // the flat Earth (hours per second)
+    enum Clock { Calendar, Geology, Galaxy, Fall };
 
     // What the camera looks at: the type of object and its number in the list of this type.
     enum Kind { KBody, KMoon, KComet, KAsteroid, KStar, KGalaxy };
@@ -49,6 +52,35 @@ public:
 
     static constexpr double kYearRate = 8; // days in one second
 
+    // The flat Earth: a disc of rock with the mass of the Earth and a wall of ice at its edge. First
+    // something unknown holds it in shape, and the calendar runs. Then the player lets it go, and the laws of
+    // physics say what happens. See physics/flatearth.h.
+    struct Flat {
+        bool on = false, falling = false;
+        double time = 0;   // hours after the release
+        double since = 0;  // the date of the release
+        double before = 0; // the date before the button, when the button moved the calendar. Else 0
+        bool turns = true; // the disc turns once in a day, as the Earth does
+        // The camera looks at this place, in the axes of the disc, km. It glides there.
+        dvec3 aim{0}, aimNow{0};
+        int view = 0;     // 0 the whole disc, 1 the wall of ice, 2 from the side
+        double angle = 0; // the turn of the disc in the last picture, for the camera at the wall
+        std::unique_ptr<LiveFall> fall;
+        std::unique_ptr<FlatDisc> picture;
+    } flat;
+
+    void flatten();          // the button "Flat Earth"
+    void release();          // nothing holds the disc any more
+    void holdAgain();        // back to the disc before its fall
+    void roundAgain();       // the real Earth comes back
+    void flatView(int view); // see Flat::view
+    dmat3 flatAxes() const;  // from the axes of the disc to the axes of the scene
+
+    bool flatHere() const { return flat.on && !deep && host[3] < 0; }
+
+    double flatRadius() const; // km, half of its largest size now
+    void drawFlat(const View &v, dvec3 pos);
+
     // Starts the year view. `middle` is the longitude in the middle of the picture in degrees, and `pitch`
     // the angle of the camera above the plane of the orbit, radians.
     void watchYear(double middle, double pitch);
@@ -56,7 +88,7 @@ public:
     // a new clock calls it first. `button` = the user ended the view itself, and a clock that stood still
     // before then stands still again.
     void endYear(bool button = false);
-    bool cancel() override; // the key Esc ends the year view
+    bool cancel() override; // the key Esc ends the year view and the flat Earth
     // The direction from the Earth to its star, an angle in the plane of the orbit, radians. This is the Sun,
     // but the player can put other stars beside it. Then it is the mean direction, see Sky::way.
     double sunWay() const;
@@ -108,7 +140,7 @@ public:
     double jd = firstDate, gyr = 0, lo = 2378496.5, hi = 2524593.5;
     double rebasedAt = -1e300; // date of the last new start of the calculation
     int clock = Calendar;
-    double rates[3] = {.02, 5, 5};
+    double rates[4] = {.02, 5, 5, .07};
     Tectonics tect{engine};
     bool deep = false, showAst = true, showComets = true, showGalaxy = true, starNames = false,
          ready_ = false, late = false;
@@ -150,7 +182,9 @@ public:
     // Units: km. The clock counts days, or million years.
     double metre() const override { return 1000; }
 
-    double second() const override { return clock == Calendar && !deep ? k::day : 1e6 * k::year; }
+    double second() const override {
+        return deep ? 1e6 * k::year : clock == Calendar ? k::day : clock == Fall ? 3600 : 1e6 * k::year;
+    }
 
     const char *info() const override;
     void start() override;
@@ -198,11 +232,20 @@ public:
     void buildGalaxy();
 
     // ---- time
-    double now() const override { return deep ? gyr * 1000 : clock == Geology ? tect.time : jd; }
+    double now() const override {
+        return deep ? gyr * 1000 : clock == Geology ? tect.time : clock == Fall ? flat.time : jd;
+    }
 
-    double tMin() const override { return deep ? -1000 : clock == Geology ? tect.tMin() : dateMin(); }
+    double tMin() const override {
+        return deep ? -1000 : clock == Geology ? tect.tMin() : clock == Fall ? 0 : dateMin();
+    }
 
-    double tMax() const override { return deep ? 1000 : clock == Geology ? tect.tMax() : dateMax(); }
+    double tMax() const override {
+        return deep               ? 1000
+               : clock == Geology ? tect.tMax()
+               : clock == Fall    ? LiveFall::kEnd / 3600
+                                  : dateMax();
+    }
 
     void selectClock();
     void choose(int number) override;
@@ -211,9 +254,13 @@ public:
     std::string timeText(double t) const override;
     std::string rateText() const override;
 
-    double rateMin() const override { return clock == Calendar ? 1 / 86400. : .1; }
+    double rateMin() const override {
+        return clock == Calendar ? 1 / 86400. : clock == Fall ? 1 / 3600. : .1;
+    }
 
-    double rateMax() const override { return clock == Calendar ? 3652.5 : clock == Geology ? 100 : 500; }
+    double rateMax() const override {
+        return clock == Calendar ? 3652.5 : clock == Geology ? 100 : clock == Fall ? 1 : 500;
+    }
 
     double viewPeriod() const override;
 
@@ -228,7 +275,12 @@ public:
     bool focusByName(std::string q, bool jump = false);
 
     // The near plane must be in front of the surface of the object that you look at.
-    float nearPlane() const override { return float(std::clamp((cam.dist - radius(focus)) * .1, .05, 1e8)); }
+    float nearPlane() const override {
+        // The disc is much wider than the ball. Thus the camera can be far from its middle and near to its
+        // edge.
+        const double free = flatHere() ? cam.dist * .05 : cam.dist - radius(focus);
+        return float(std::clamp(free * .1, .05, 1e8));
+    }
 
     vec3 background() const override { return {0, 0, 0}; }
 

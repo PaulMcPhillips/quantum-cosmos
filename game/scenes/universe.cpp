@@ -187,6 +187,123 @@ public:
         }
     }
 
+    // The flat Earth: the button, and the story of its fall
+    void flatPanel() {
+        const float u = ui::unit();
+        if (!flat.on) {
+            if (ImGui::Button("Flat Earth", {-1, 30 * u})) flatten();
+            ImGui::SetItemTooltip("Makes the Earth a flat disc of rock with a wall of ice at its edge.\n"
+                                  "Then you can let the laws of physics work on it.");
+            return;
+        }
+        ui::title("Flat Earth", "maths-flat-earth");
+        if (ImGui::Button("Make the Earth round again", {-1, 0})) {
+            roundAgain();
+            return;
+        }
+        // These numbers need some milliseconds, and they never change.
+        static const FlatEarth disc;
+        static const FlatEarth::Pull middle = disc.pull(0), edge = disc.pull(disc.radius * .97);
+        static const double stress = disc.stress();
+        static const FlatEarth::Sea sea = disc.sea();
+        if (!flat.falling) {
+            ui::note(
+                "The same rock and iron as in the real Earth, but as a disc. Nothing in nature makes this "
+                "shape. Something unknown holds the disc now. Take it away, and see what gravity does.");
+            if (ImGui::Button("Let gravity act", {-1, 30 * u})) release();
+            if (ImGui::Checkbox("The disc turns once a day", &flat.turns)) flat.fall.reset();
+            ImGui::SetItemTooltip("Off: the disc does not turn. Its fall then ends in another way");
+            if (!flat.fall) { // the other disc needs its own calculation
+                FlatEarth other;
+                if (!flat.turns) other.dayHours = 0;
+                flat.fall = std::make_unique<LiveFall>(other);
+                flat.picture->forget();
+            }
+            const char *views[] = {"Whole disc", "Ice wall", "From the side"};
+            for (int i = 0; i < 3; ++i) {
+                if (i) ImGui::SameLine();
+                if (ImGui::Button(views[i], {92 * u, 0})) flatView(i);
+            }
+            ui::row("Size", "%s km wide", number(disc.radius * 2).c_str());
+            ui::row("Thickness", "%s km", number(disc.thickness()).c_str());
+            ui::row("Ice wall", "%.0f km high", disc.wallHeight);
+            ui::row("Weight, middle", "%.0f %%", 100 * middle.down / 9.81);
+            ui::row("Weight, edge", "%.0f %%", 100 * std::hypot(edge.down, edge.inward) / 9.81);
+            ui::row("Slope, edge", "%.0f\u00b0", std::atan2(edge.inward, edge.down) * 180 / k::pi);
+            ui::row("Needs inside", "%.0f GPa", stress / 1e9);
+            ui::row("Rock can hold", "%.1f GPa", kRockStrength / 1e9);
+            ui::note(
+                ("You would weigh only a fifth, because the disc is thin. Gravity pulls to the middle of the "
+                 "disc and not straight down. Thus a walk to the edge is a walk up a steeper and steeper "
+                 "hill. The seas would run to the North Pole and make a hill of water there, " +
+                 number(sea.height, 3) + " km high and " + number(sea.radius * 2, 3) +
+                 " km wide. No wall of ice is necessary: no water ever comes near the edge.")
+                    .c_str());
+            if (flat.before > 0)
+                ui::note(
+                    "The calendar went to June. The axis leans by 23\u00b0, thus the Sun shines on the map "
+                    "only from March to September. In the other months it shines on the underside.");
+            return;
+        }
+        if (ImGui::Button("Hold the disc again", {140 * u, 0})) {
+            holdAgain();
+            return;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Fall again", {140 * u, 0})) {
+            flat.time = 0;
+            playing = true;
+        }
+        const DiscFrame &f = flat.picture->now();
+        // What happens now, in words. The limits come from the results of the calculation.
+        const double shape = f.height / std::max(f.width, 1.);
+        const char *now;
+        if (flat.time < .5)
+            now = "The disc falls together. Each stone falls to the middle, and the edge falls fastest.";
+        else if (flat.time < 1.15 && shape < .8)
+            now =
+                "The edge pushes the rock before it into a thick ring. The ring runs to the middle with some "
+                "kilometres in each second.";
+        else if (shape > 1.25)
+            now =
+                "All sides of the ring meet in the middle. The rock cannot go on, thus it shoots up and down "
+                "along the axis.";
+        else if (flat.time < 4)
+            now = "The matter falls back and swings. Each swing makes a shock wave, and the shock waves melt "
+                  "the rock.";
+        else if (flat.turns)
+            now = "A planet again: a ball of lava with an iron core. It is flat at the poles, because it now "
+                  "turns very fast, as a skater who pulls in the arms.";
+        else
+            now = "A planet again: a ball of lava with an iron core.";
+        ui::note(now);
+        ui::row("Width", "%s km", number(f.width, 3).c_str());
+        ui::row("Height", "%s km", number(f.height, 3).c_str());
+        ui::row("Mean temperature", "%s K", number(f.warm, 2).c_str());
+        ui::row("Molten", "%.0f %%", f.molten * 100);
+        ui::row("Rock as vapour", "%.0f %%", f.vapour * 100);
+        ui::row("Fastest matter", "%.1f km/s", f.fastest);
+        ui::row("Lost into space", "%.1f %%", f.lost * 100);
+        if (f.dayHours > 0 && f.dayHours < 100) ui::row("One turn", "%.1f hours", f.dayHours);
+        // All the energy of the sunlight that the Earth gets: 1.74e17 W
+        ui::row("Heat from the fall", "%s years of sunlight",
+                number(f.heatMade / 1.74e17 / k::year, 2).c_str());
+        if (flat.time > 4) {
+            // The top of the vapour shines with about 2300 K, and only this light takes the heat away
+            const double area = 4 * k::pi * std::pow(std::cbrt(f.width * f.width * f.height) * 500, 2),
+                         years = f.heatMade * .7 / (area * k::sigmaSB * std::pow(2300, 4)) / k::year;
+            ui::note(("The vapour of the rock shines with 2300 K. Even so, the heat needs about " +
+                      number(years, 1) +
+                      " years to go away. Then the lava gets a crust, and steam becomes rain and new seas. "
+                      "Nothing of the old Earth is left, but its shape is the old one: a ball.")
+                         .c_str());
+        }
+        if (flat.fall->ready() < LiveFall::kEnd)
+            ui::note(("The calculation is at " + number(flat.fall->ready() / 3600, 2) + " of " +
+                      number(LiveFall::kEnd / 3600) + " hours.")
+                         .c_str());
+    }
+
     int zoomIn() const override { return SceneWorm; }
 
     bool hasPlates() const override { return true; }
@@ -197,7 +314,8 @@ public:
         ui::title(focusName(focus).c_str());
         const std::string name = key(focus);
         auto *b = infoFor(name);
-        if (b) {
+        if (name == "Earth" && !deep && host[3] < 0) flatPanel();
+        if (b && !(name == "Earth" && flat.on)) {
             ui::note(b->fact);
             ui::row("Type", "%s", b->type);
             ui::row("Radius", "%s km", number(b->radius).c_str());
@@ -257,7 +375,7 @@ public:
             for (auto &t : stories) ui::note(t.c_str());
             ui::remember("Last collision", stories.back());
         }
-        if (focus.kind == KBody && !deep && Tectonics::world(name)) {
+        if (focus.kind == KBody && !deep && !flat.on && Tectonics::world(name)) {
             if (platePanel(tect, name, rotationOf(b, -1))) playing = true;
             answerPlates();
         }
@@ -354,6 +472,7 @@ public:
                 for (auto &e : ev)
                     if (ImGui::Selectable(e.n)) {
                         endYear();
+                        roundAgain();
                         jd = julianDate(e.y, e.m, e.d);
                         playing = e.run;
                         if (e.run) { // this event has its own slow clock, thus the zoom must not set the speed
@@ -377,7 +496,7 @@ public:
                 ImGui::EndCombo();
             }
         }
-        if (!deep && key(focus) == "Earth") snowPanel();
+        if (!deep && key(focus) == "Earth" && !flat.on) snowPanel();
         ui::title("Laws and masses", "maths-gravity");
         newLaws |= ui::slide("Strength of gravity (1 = real)", &grav.gScale, .1, 3, "%.2f");
         ImGui::BeginDisabled(host[0] >= 0); // a different object swallowed the Sun

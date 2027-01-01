@@ -1,0 +1,76 @@
+# The flat Earth: the button, the views, the fall, and the way back to the real Earth.
+click Universe
+wait 20
+ready
+click Pause
+click Flat Earth
+ready
+wait 60
+expect Size: 40030
+expect Ice wall: 300
+expect Rock can hold: 0.3
+# The top of the disc is in the Sun, and the axis is in the middle of the picture
+light 700 350 200 200: 0.10
+click Ice wall
+wait 200
+# The ice is bright
+light 500 600 300 100: 0.30
+click From the side
+wait 100
+click Whole disc
+wait 100
+
+# The fall. The time line goes from 0 to 10 hours, and a click waits for the calculation.
+click Let gravity act
+unseen Let gravity act
+click Pause
+at 140 862
+ready
+wait 5
+expect status: after the release
+below Width: 35000
+above Width: 12000
+at 300 862
+ready
+wait 30
+above Height: 15000
+above Mean temperature: 1500
+above Fastest matter: 7
+# The hot jet shines
+light 700 300 150 150: 0.15
+at 560 862
+ready
+wait 5
+above Molten: 80
+below Lost into space: 12
+print
+
+# Back to the disc, without a turn, and then to the real Earth
+click Hold the disc again
+see Let gravity act
+click The disc turns once a day
+ready
+wait 30
+expect Size: 40030
+click Make the Earth round again
+ready
+unseen Make the Earth round again
+
+# Other tools also bring the real Earth back. A click on the button works only then.
+click Flat Earth
+ready
+click Plates
+wait 30
+unseen Make the Earth round again
+click Plates
+click Flat Earth
+ready
+click Restart
+wait 30
+ready
+unseen Make the Earth round again
+click Earth
+ready
+click Flat Earth
+ready
+expect Size: 40030
