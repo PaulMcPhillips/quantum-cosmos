@@ -109,6 +109,14 @@ void main() {
     float ink = t.a;
     vec3 mark = kind == 8 || kind == 5 ? mix(vMarks.rgb, vBelly.rgb * 1.25, smoothstep(.3, .75, ink)) : mix(c, mix(vMarks.rgb, vBelly.rgb * 1.15, smoothstep(.25, .8, ink)), .9);
     c = mix(c, mark, smoothstep(.06, .35, ink) * .9);
+    // ---- stronger and brighter colours, so that the life-forms stand out from the page
+    // "full" is 0 for grey and 1 for a pure colour. A pale colour gets the most, and a strong one gets little: thus
+    // skin does not become orange and olive does not become yellow. A grey animal (wolf, seal) stays grey.
+    // Plants and wood get less of it: they are the background of the animals.
+    float strong = kind == 6 || kind == 7 ? .35 : 1.;
+    float most = max(c.r, max(c.g, c.b)), least = min(c.r, min(c.g, c.b));
+    float full = (most - least) / max(most, 1e-4), grey = dot(c, vec3(.2126, .7152, .0722));
+    c = max(mix(vec3(grey), c, 1. + strong * (.12 + .70 * (1. - full))), 0.) * (1. + .34 * strong);
     // ---- the light
     vec3 N = normalize(n + vec3(.22 * bump, .22 * bump, 0.));
     float sun = max(dot(N, SUN), 0.), back = max(-N.y, 0.);
@@ -119,7 +127,7 @@ void main() {
     c *= 1. - .42 * smoothstep(.62, .98, 1. - n.z) * step(float(kind), 7.5) * step(.5, abs(float(kind) - 5.));
     c = mix(c, vec3(.56, .68, .84), vBelly.a); // the air of a far place
     // ---- a soft shadow on the page, lower right
-    float s = look(at - vec2(3.5, 4.5) / vSize, lod + 2.5).b * .34 * (1. - vBelly.a) * step(vBelly.a, .005);
+    float s = look(at - vec2(3.5, 4.5) / vSize, lod + 2.5).b * .52 * (1. - vBelly.a) * step(vBelly.a, .005);
     float all = a + s * (1. - a);
     o = vec4(c * a, all) * vBack.a;
 }
