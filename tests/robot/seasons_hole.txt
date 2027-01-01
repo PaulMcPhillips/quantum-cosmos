@@ -1,0 +1,66 @@
+# The snow of the Earth beside a black hole and beside a neutron star, both with the usual settings of the Forge. This
+# script needs the map pack.
+click Universe
+ready
+click Pause
+type ##Date = 2025-01-01 14:00
+click Go to date
+ready
+settle
+print
+above Snow, north: 42
+below Snow, north: 47
+expect Season: winter (south: summer)
+
+# A black hole of 14 Suns, 1.5 au from the Sun. It pulls the Earth and the Sun into different directions. An orbit round
+# the Sun that is worked out from one moment gives the Earth four times its light on 3 January, and a third of it on 9
+# January. The snow would go away in two days and then cover the whole Earth.
+click Forge
+ready
+click Black hole
+wait 5
+click Put it in orbit
+ready
+type ##Find = Earth
+wait 200
+type ##Date = 2025-01-03 14:00
+click Go to date
+ready
+settle
+above Snow, north: 40
+below Snow, north: 48
+type ##Date = 2025-01-05 14:00
+click Go to date
+ready
+settle
+above Snow, north: 40
+below Snow, north: 48
+type ##Date = 2025-01-09 14:00
+click Go to date
+ready
+settle
+print
+above Snow, north: 40
+below Snow, north: 48
+below Sea ice, south: 8
+expect Season: winter (south: summer)
+
+# A neutron star is heavier than the Sun, and the Earth flies past it. But most of the light comes from the Sun, thus
+# the seasons stay the ones of the Sun.
+click Real solar system again
+ready
+click Forge
+ready
+click Neutron star
+wait 5
+click Put it in orbit
+ready
+type ##Find = Earth
+wait 200
+type ##Date = 2025-01-02 14:00
+click Go to date
+ready
+settle
+print
+expect Season: winter (south: summer)
+below Light of other stars: 50

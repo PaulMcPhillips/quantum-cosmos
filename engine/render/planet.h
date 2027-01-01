@@ -70,6 +70,22 @@ struct PlanetLook {
     float relief = 0; // planet radii for each metre of height
     vec2 heightShift{0}; // moves the height map to its right place, in parts of its width and height
     bool earth = false;
+    // Snow and ice with the seasons (see render/seasonmap.h). Only the Earth has them.
+    // Two pictures of the year, the one before the present date and the one after it. 0 = off
+    GLuint season = 0;
+    GLuint glaciers = 0;   // where ice lies in all seasons, and which water is a lake
+    GLuint bareGround = 0; // the colours of the ground below the painted snow of the map
+    GLuint packIce = 0;    // a satellite picture of ice on the sea
+    float seasonPart = 0;  // how much of the snow shows, 0 to 1
+    float seasonMix = 0;   // how far the date is between the two pictures, 0 to 1
+    float seasonFirst = 0; // layer of the first picture
+    // The numbers of the two dates (each date has its own storms), and the age of the ice edge
+    vec3 seasonDay{0};
+    // Random numbers and eddies for the shader, see snowTables() in render/seasonmap.cpp
+    GLuint seasonTables = 0;
+
+    // The snow needs these maps. Some of them belong to the map pack, and all of them load in the background.
+    bool snowMaps() const { return glaciers && bareGround && packIce && day && heightMap; }
 
     // Plate tectonics (see plates.h). plates: 0 = off, 1 = published past, 2 = force model, 3 = today
     int plates = 0;

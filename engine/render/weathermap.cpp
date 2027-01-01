@@ -339,17 +339,28 @@ WeatherMaps::Shown WeatherMaps::shown() const {
     return r;
 }
 
+AirSetup WeatherMaps::changed(AirSetup air) const {
+    air.meanT = std::clamp(air.meanT + tweak.warmth, 60., 900.);
+    air.poleDrop = std::clamp(air.poleDrop * tweak.poleDrop, 0., 300.);
+    air.water = std::clamp(air.water * tweak.water, 0., 1.);
+    air.airDensity = std::clamp(air.airDensity * tweak.thickness, .02, 60.);
+    air.spin *= tweak.spin;
+    return air;
+}
+
+StarLight WeatherMaps::changed(StarLight star) const {
+    star.flux *= tweak.light;
+    star.others *= tweak.light;
+    if (tweak.tilt >= 0) star.tilt = tweak.tilt * k::pi / 180;
+    return star;
+}
+
 // Starts a thread with the air of this planet and with the handles of the user.
 std::unique_ptr<LiveWeather> WeatherMaps::make(Slot &s, const AirSetup &air, const StarLight &star) const {
-    AirSetup set = air;
+    AirSetup set = changed(air);
     // `poleDrop` belongs to a tilt. For a real planet both are measured. A made planet has the value that
     // belongs to the tilt of the Earth, with which AirSetup starts.
     if (!s.made) set.tilt = s.tilt;
-    set.meanT = std::clamp(set.meanT + tweak.warmth, 60., 900.);
-    set.poleDrop = std::clamp(set.poleDrop * tweak.poleDrop, 0., 300.);
-    set.water = std::clamp(set.water * tweak.water, 0., 1.);
-    set.airDensity = std::clamp(set.airDensity * tweak.thickness, .02, 60.);
-    set.spin *= tweak.spin;
     s.version = version;
     s.season = star.season;
     s.flux = star.flux;
@@ -411,9 +422,7 @@ void WeatherMaps::apply(PlanetLook &p, const std::string &name, int made, const 
     s->swing += (std::clamp(std::min(ratio, 1 / std::max(ratio, 1e-6)), 0., 1.) - s->swing) * calm;
 
     // 2. The star, with the handles of the user.
-    StarLight sun = star;
-    sun.flux *= tweak.light;
-    if (tweak.tilt >= 0) sun.tilt = tweak.tilt * k::pi / 180;
+    StarLight sun = changed(star);
     sun.swing = s->swing;
     sun = sun.after(0, 0); // works out the latitude below the star again
 

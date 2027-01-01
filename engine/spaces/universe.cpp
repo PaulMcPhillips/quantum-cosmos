@@ -19,6 +19,7 @@ const char *UniverseSpace::info() const {
 
 // Loads all data, starts the N-body threads and makes the GPU buffers.
 void UniverseSpace::start() {
+    endYear();
     sky.load();
     names = loadStarNames(findPath("data"));
     std::erase_if(names, [&](const StarName &n) { // the file of the stars can be missing
@@ -51,6 +52,7 @@ void UniverseSpace::restart() {
 
 // Goes back to the real solar system on 1 January 2025.
 void UniverseSpace::backToReality() {
+    endYear(true); // first, because it moves the clock
     tect.close();
     tect.still = false;
     jd = firstDate;
@@ -227,6 +229,7 @@ void UniverseSpace::addCustom(const CustomBody &c) {
 
 // The plate tectonics can ask for a different date or speed of the calendar.
 void UniverseSpace::answerPlates() {
+    if (tect.wantDate || tect.wantRate) endYear();
     if (tect.wantDate) {
         seek(*tect.wantDate);
         playing = true;
@@ -287,8 +290,9 @@ UniverseSpace::Sky UniverseSpace::skyAt(dvec3 p) const {
         dvec3 to = R[index] - p;
         double d = glm::length(to);
         if (d < radius * 1.01) return; // the star does not light itself
-        Lamp l{to, radius, temperature, suns * std::pow(k::au_km / d, 2), index};
+        Lamp l{to, radius, temperature, suns * std::pow(k::au_km / d, 2)};
         s.light += l.light;
+        s.way += to / d * l.light;
         if (l.light > s.first.light) std::swap(l, s.first);
         if (l.light > s.second.light) s.second = l;
     };
@@ -297,6 +301,20 @@ UniverseSpace::Sky UniverseSpace::skyAt(dvec3 p) const {
         if (const CustomBody &c = *own(i); c.shines() && host[i] < 0)
             add(i, c.radiusKm, c.temperature, c.luminosity / k::Lsun);
     return s;
+}
+
+std::vector<Mass> UniverseSpace::masses() const {
+    std::vector<Mass> all(bodies.size());
+    for (size_t i = 0; i < all.size(); ++i) {
+        if (host[i] >= 0) continue; // another body swallowed it, and it stays without mass and light
+        const CustomBody *c = own(int(i));
+        // The user can change the strength of gravity (gScale). The orbits then follow the new law
+        all[i] = {R[i], V[i], gms[i] * grav.gScale,
+                  i == 0             ? 1.
+                  : c && c->shines() ? c->luminosity / k::Lsun
+                                     : 0.};
+    }
+    return all;
 }
 
 void UniverseSpace::buildGalaxy() { // 420 000 sample stars. Tables give the orbit rates for each radius.
@@ -380,6 +398,7 @@ void UniverseSpace::selectClock() {
 // For the command line: 0 to 14 = a key moment in the history of the Earth. Other numbers start the
 // plates of the planet in the focus.
 void UniverseSpace::choose(int number) {
+    endYear();
     bool history = number < int(Tectonics::moments().size());
     if (history) setFocus({KBody, 3}, true);
     std::string nm = key(focus);
@@ -407,6 +426,94 @@ void UniverseSpace::seek(double t) {
         tect.time = std::clamp(t, tect.tMin(), tect.tMax());
     else
         jd = std::clamp(t, dateMin(), dateMax());
+}
+
+// ---- The year view, see YearView in the header
+double UniverseSpace::sunWay() const {
+    const dvec3 s = skyAt(R[3]).way;
+    return std::atan2(s.y, s.x);
+}
+
+double UniverseSpace::turnDate() const {
+    if (!year.on) return jd;
+    const double turned = std::remainder(sunWay() - year.startAt, 2 * k::pi) * 180 / k::pi; // degrees
+    return year.from + turned / infoFor("Earth")->wRate;
+}
+
+double UniverseSpace::noonAt() const {
+    const dvec3 star = glm::transpose(bodyRotation(*infoFor("Earth"), jd)) * skyAt(R[3]).way;
+    return std::atan2(star.y, star.x);
+}
+
+void UniverseSpace::turnGlobe(double days) {
+    jd += days;
+    // At an end of the calendar, one complete turn to the other side (23 hours and 56 minutes) shows the same
+    const double turn = 360 / infoFor("Earth")->wRate;
+    if (jd < dateMin()) jd += turn;
+    if (jd > dateMax()) jd -= turn;
+    jd = std::clamp(jd, dateMin(), dateMax());
+}
+
+void UniverseSpace::seekSameSide(double t) {
+    const double before = sunWay(), noon = noonAt();
+    seek(t);
+    locate();
+    // The year view turns the camera itself, see update(). And a camera that looks at the Sun must not turn.
+    if (year.on || focus.kind != KBody || focus.index != 3) return;
+    // After a whole number of days, the Sun stands over the same place but for some minutes. A bright star
+    // far behind the Sun does not: in one year the globe makes one turn more below it than below the Sun.
+    turnGlobe(std::remainder(noonAt() - noon, 2 * k::pi) / (2 * k::pi));
+    locate();
+    cam.yaw += std::remainder(sunWay() - before, 2 * k::pi);
+}
+
+void UniverseSpace::watchYear(double middle, double pitch) {
+    // The Earth is gone, or no star gives it light
+    if (deep || host[3] >= 0 || skyAt(R[3]).first.light <= 0) return;
+    engine.ov.plateColours = engine.ov.seaFloor = false; // these colours cover the ground and its snow
+    // A second click only chooses a different side of the Earth. The clock from before the view then stays in
+    // memory.
+    if (!year.on) {
+        tect.close(); // the plates have their own clock and their own globe
+        tect.still = false;
+        selectClock();
+        if (focus.kind != KBody || focus.index != 3) setFocus({KBody, 3});
+        year = {true, 0, 0, 0, playing, followZoom, rate};
+    }
+    // The camera looks at the early afternoon, thus the picture also shows a part of the night. The place
+    // below the star lies to the west of the middle. The turn of the globe moves this place to the west, once
+    // round in each day. Thus the clock moves by half a day at most, and then the star stands over the right
+    // place.
+    constexpr double kBeside = .45; // radians
+    const double noon = middle * k::pi / 180 - kBeside;
+    turnGlobe(std::remainder(noonAt() - noon, 2 * k::pi) / (2 * k::pi));
+    year.from = jd;
+    locate();
+    year.sunAt = year.startAt = sunWay();
+    cam.yaw = year.sunAt + kBeside;
+    cam.pitch = pitch;
+    cam.wantDist = 20000;
+    followZoom = false;
+    playing = true;
+    rate = kYearRate;
+}
+
+void UniverseSpace::endYear(bool button) {
+    if (!year.on) return;
+    // The clock moves to the nearest moment at which the real globe shows the same side as the slow one. This
+    // is half a day away at most. Thus the globe does not jump.
+    const double perDay = infoFor("Earth")->wRate; // degrees
+    turnGlobe(std::remainder((turnDate() - jd) * perDay, 360.) / perDay);
+    year.on = false;
+    (clock == Calendar ? rate : rates[Calendar]) = year.rate;
+    followZoom = year.followZoom;
+    if (button) playing = year.playing;
+}
+
+bool UniverseSpace::cancel() {
+    const bool was = year.on;
+    endYear(true);
+    return was;
 }
 
 // The clock at the bottom left.
@@ -445,7 +552,7 @@ bool UniverseSpace::busy() const {
     return late || newLaws || toRemove >= 0 || toAdd || tect.reading() || (clock == Geology && tect.late());
 }
 
-bool UniverseSpace::growing() const { return weather.building(); }
+bool UniverseSpace::growing() const { return weather.building() || season.building(); }
 
 // ---- focus
 // Position of a body. The JPL file gives the common centre of mass of Pluto and Charon.
@@ -528,6 +635,7 @@ std::string UniverseSpace::focusName(Focus f) const {
 
 // Moves the camera to an object. With `jump` it goes there immediately.
 void UniverseSpace::setFocus(Focus f, bool jump) {
+    endYear();
     locate();
     // An object that does not exist at this date: go to its planet, or to the body that swallowed it.
     if (f.kind == KMoon && !moonExists(f.index)) f = {KBody, bodyIndex(moons[f.index].parent)};
@@ -613,6 +721,8 @@ void UniverseSpace::update(double dt) {
     }
     deep = cam.dist > 120 * k::pc_km;
     if (deep) tect.close();
+    // The year view needs the calendar, a globe that turns, and an Earth with a star in its sky.
+    if (year.on && (deep || tect.on || tect.still || host[3] >= 0 || skyAt(R[3]).first.light <= 0)) endYear();
     selectClock();
     if (clock == Geology) {
         tect.rate = rate;
@@ -632,6 +742,11 @@ void UniverseSpace::update(double dt) {
     // The camera stays with the matter: if a planet falls into the Sun, look at the Sun.
     if (focus.kind == KBody ? host[focus.index] >= 0 : focus.kind == KMoon && !moonExists(focus.index))
         setFocus(focus);
+    if (year.on) { // the camera stays on the side of the star
+        const double way = sunWay();
+        cam.yaw += std::remainder(way - year.sunAt, 2 * k::pi);
+        year.sunAt = way;
+    }
     shift *= std::exp(-dt * glide);
     if (glm::length(shift) < cam.dist * 1e-5) shift = dvec3(0);
     cam.target = position(focus) + shift;
@@ -645,6 +760,18 @@ void UniverseSpace::update(double dt) {
 }
 
 // ---- draw
+// The axes of a planet on the screen. In the year view the Earth makes only one turn in a year, see
+// turnDate().
+dmat3 UniverseSpace::axesOf(const BodyInfo &b) const {
+    return bodyRotation(b, std::string(b.name) == "Earth" ? turnDate() : jd);
+}
+
+double UniverseSpace::tiltOf(int body) const {
+    const BodyInfo *b = infoFor(key(body));
+    if (!b || body == centre() || host[size_t(body)] >= 0 || skyAt(R[body]).light <= 0) return 0;
+    return yearOf(masses(), body, bodyRotation(*b, jd), jd).tilt * 180 / k::pi;
+}
+
 // Orientation of a body. A moon is tidally locked: its x axis always points to its planet.
 mat3 UniverseSpace::rotationOf(const BodyInfo *b, int moon) const {
     if (moon < 0 && b && tect.holds(b->name)) return tect.axes; // the globe stands still
@@ -662,7 +789,7 @@ mat3 UniverseSpace::rotationOf(const BodyInfo *b, int moon) const {
         x = glm::normalize(x - z * glm::dot(x, z));
         return mat3(vec3(x), vec3(glm::cross(z, x)), vec3(z));
     }
-    if (b) return mat3(bodyRotation(*b, jd));
+    if (b) return mat3(axesOf(*b));
     return mat3(1);
 } // moons always show the same side to the planet
 
@@ -701,7 +828,7 @@ void UniverseSpace::drawBody(const View &v, const std::string &nm, dvec3 pos, do
     for (int i = 0; i < int(moons.size()); ++i)
         if (i != moon && moons[i].parent == parent && moonExists(i)) add(pp + moonPos[i], moons[i].radius);
     if (moon >= 0) add(pp, bodies[bodyIndex(parent)].radius);
-    if (nm == "Earth" && known > 4 && host[4] < 0) add(R[4], 1737.4);
+    if (nm == "Earth" && known > 4 && host[4] < 0 && !year.on) add(R[4], 1737.4);
     // The Earth can put its shadow on the Moon and on Apophis, and it reflects light to them.
     if ((nm == "Moon" || (nm == "Apophis" && glm::distance(pos, R[3]) < 2e6)) && host[3] < 0) {
         add(R[3], 6420);
@@ -730,14 +857,16 @@ void UniverseSpace::drawBody(const View &v, const std::string &nm, dvec3 pos, do
     }
     // The maps. A body with a size of a few pixels does not need them.
     bool near_ = v.pixels(rad, dist) > 4;
+    // The clouds of a year in 45 seconds would only flicker, and they would hide the snow.
+    const bool clouds = showClouds && !(year.on && nm == "Earth");
     // The plates are below the clouds, thus the clouds of Venus must go.
     realLook(p, r.textures, nm,
              b           ? b->radius
              : moon >= 0 ? moons[moon].radius
                          : rad,
-             near_, showClouds && !(tect.on && tect.body == nm));
+             near_, clouds && !(tect.on && tect.body == nm));
     if (nm == "Earth") {
-        p.clouds = showClouds ? 1.f : 0.f;
+        p.clouds = clouds ? 1.f : 0.f;
         p.cloudShift = float(std::fmod((jd - k::epoch) * .02 / (2 * k::pi), 1.));
     }
     if (cb) { // an object that the player made
@@ -751,26 +880,33 @@ void UniverseSpace::drawBody(const View &v, const std::string &nm, dvec3 pos, do
     }
     if (near_) tect.look(nm, p);
 
+    // The snow and the ice of the Earth. They need the real axis of the Earth: a globe that stands still for
+    // its plates has an upright axis, thus it would have no seasons. While the plates move, the calendar
+    // stands still, and there is no snow: nobody knows its line on the land of another age.
+    if (near_ && b && !cb && nm == "Earth" && sky.light > 0 && p.plates != 1 && p.plates != 2) {
+        float cloudy = 0;
+        const double gm = gms[3] * grav.gScale; // km^3/s^2
+        const AirSetup air = airOf(nm, *b, gm * 1e3 / (b->radius * b->radius), cloudy);
+        const StarLight light = yearOf(masses(), 3, bodyRotation(*b, jd), jd);
+        season.apply(p, weather.changed(air), weather.changed(light), jd);
+    }
+
     // The weather. It only runs for a body that is large on the screen, because a storm that is smaller
     // than some pixels cannot be seen. The plate tectonics uses the same cloud layer, thus it comes first.
     const float pixels = engine.onScreen(v, rad, dist);
     const int id = cb ? cb->id : 0;
-    if (showClouds && !(tect.on && tect.body == nm) && weather.wants(nm, id, pixels)) {
+    if (clouds && !(tect.on && tect.body == nm) && weather.wants(nm, id, pixels)) {
         const BodyInfo *info = cb ? nullptr : b ? b : infoFor(nm);
         // The body that goes round the star: a moon has the year of its planet.
         int orbiter = cb ? 0 : bodyIndex(moon >= 0 ? moons[moon].parent : nm);
         for (int i = known; cb && i < int(bodies.size()); ++i)
             if (own(i) == cb) orbiter = i;
-        const int star = sky.first.index;
-        if ((cb || (info && info->airDensity > 0)) && orbiter > 0 && orbiter != star && sky.first.light > 0) {
-            // Where the star stands and how strong it is. This gives the climate, the season and the day. The
-            // user can change the strength of gravity (gScale); the orbits then follow the new law, thus the
-            // weather must too. A globe that stands still on the screen has an upright axis, but its weather
-            // keeps the axis and the days of the real planet.
+        if ((cb || (info && info->airDensity > 0)) && orbiter > 0 && sky.light > 0) {
+            // Where the star stands and how strong it is. This gives the climate, the season and the day. A
+            // globe that stands still on the screen has an upright axis, but its weather keeps the axis and
+            // the days of the real planet.
             const dmat3 axes = b && moon < 0 && tect.holds(nm) ? bodyRotation(*b, jd) : dmat3(p.rot);
-            const StarLight light =
-                starLight(R[star] - R[orbiter], V[orbiter] - V[star],
-                          (gms[star] + gms[orbiter]) * grav.gScale, axes, sky.first.light, jd);
+            const StarLight light = yearOf(masses(), orbiter, axes, jd);
             // The gravity at the surface, g = GM / r^2. It sets the height of the air.
             const double gm = (moon >= 0 ? moons[moon].gm : gms[orbiter]) * grav.gScale; // km^3/s^2
             const double radius = cb ? cb->radiusKm : info->radius, gravity = gm * 1e3 / (radius * radius);
@@ -830,6 +966,7 @@ void UniverseSpace::draw(const View &v) {
     r.ao = 0;
     tect.prepare(engine.ov.plates);
     weather.tick(engine.wall);
+    season.tick(engine.wall);
     meter(v);
     r.exposure = float(1.12 * eye.exposure);
     r.bloom = float(glm::mix(.06, .012, eye.dark)); // little glow: space has no air that scatters light
@@ -895,6 +1032,18 @@ void UniverseSpace::draw(const View &v) {
             tect.overlay(v, bodyPos(i), rotationOf(infoFor(tect.body), -1), bodies[i].radius * sizeBoost, jd,
                          rate);
         }
+        // The axis of the Earth: it leans to the Sun in June and away from it in December. From far away the
+        // names of the poles would stand beside other objects, thus they are there only while the globe is
+        // large.
+        if (year.on && v.pixels(bodies[3].radius * sizeBoost, glm::distance(R[3], v.eye)) > 30) {
+            const dvec3 pole = axesOf(*infoFor("Earth"))[2] * (bodies[3].radius * sizeBoost);
+            const vec4 ink_(.75f, .85f, 1, .8f);
+            for (double side : {1., -1.}) {
+                r.line(v.rel(R[3] + pole * side), v.rel(R[3] + pole * (side * 1.16)), ink_, ink_, 2.f);
+                tag(v, R[3] + pole * (side * 1.19), side > 0 ? "north pole" : "south pole",
+                    ink(190, 215, 255, 230));
+            }
+        }
         bodiesDraw(v);
     } else {
         glDepthMask(1);
@@ -958,6 +1107,7 @@ void UniverseSpace::bodiesDraw(const View &v) {
         double rad = (m ? moons[o.i].radius : bodies[o.i].radius);
         if (o.i == 0 && !m) rad = 695700;
         rad *= sizeBoost;
+        if (year.on && nm == "Moon") continue; // it would rush through the picture every three seconds
         const BodyInfo *b = infoFor(nm);
         float px = engine.onScreen(v, rad, o.d);
         const CustomBody *cb = m ? nullptr : own(o.i);
@@ -1044,7 +1194,7 @@ void UniverseSpace::paths(const View &v) {
         if (i == sun || host[i] >= 0) continue;
         const std::string nm = key(i);
         if (nm == "Moon" && host[3] < 0) {
-            if (glm::distance(R[4], v.eye) < 4e7)
+            if (glm::distance(R[4], v.eye) < 4e7 && !year.on)
                 orbitLine(engine, v, R[3], (gms[3] + gms[4]) * grav.gScale, R[4] - R[3], V[4] - V[3],
                           {.55f, .6f, .7f, .6f}, 1.4f);
             continue;
@@ -1234,7 +1384,7 @@ void UniverseSpace::overlays(const View &v) {
         dvec3 s = glm::normalize(R[0] - fpos);
         double au = glm::length(R[0] - fpos) / k::au_km, P = k::mp * 5e6 / (au * au) * 2.0e11,
                mp = std::pow(4 * b->fieldT * b->fieldT / (2 * 1.25663706e-6 * P), 1 / 6.);
-        dmat3 M = bodyRotation(*b, jd);
+        dmat3 M = axesOf(*b);
         double tl = b->fieldTilt * k::pi / 180;
         dvec3 ax = M * dvec3(sin(tl), 0, cos(tl)), e1 = M * dvec3(cos(tl), 0, -sin(tl)),
               e2 = glm::cross(ax, e1); // dipole r = L sin^2(theta), then the solar wind pushes the day
@@ -1325,7 +1475,7 @@ void UniverseSpace::overlays(const View &v) {
                 r.line(v.rel(flow(f)), v.rel(flow(f + .02)), {1, .75f, .3f, 0}, {1, .8f, .4f, .75f}, 1.5f);
             } // the solar wind flows around the magnetic field
             if (b && b->fieldT > 1e-5) {
-                dmat3 M = bodyRotation(*b, jd);
+                dmat3 M = axesOf(*b);
                 double tl = b->fieldTilt * k::pi / 180;
                 dvec3 ax = M * dvec3(sin(tl), 0, cos(tl)), e1 = M * dvec3(cos(tl), 0, -sin(tl)),
                       e2 = glm::cross(ax, e1);
@@ -1410,7 +1560,7 @@ void UniverseSpace::click(const View &v, vec2 m) {
             engine.onScreen(v, glm::length(moonPos[i]), glm::distance(position({KMoon, i}), v.eye)) > 30)
             test({KMoon, i});
     for (int i = 0; i < int(bodies.size()); ++i)
-        if (host[i] < 0) test({KBody, i});
+        if (host[i] < 0 && !(year.on && key(i) == "Moon")) test({KBody, i});
     for (int i = 0; i < int(comets.size()); ++i) test({KComet, i});
     if (f.kind != focus.kind || f.index != focus.index) setFocus(f);
 }

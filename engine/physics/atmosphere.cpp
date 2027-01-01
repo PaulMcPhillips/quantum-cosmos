@@ -99,20 +99,28 @@ void SunClimate::make(const AirSetup &s, const StarLight &sun) {
     const double real = s.poleDrop / 1.5; // P2 falls by 1.5 from the equator to the pole
     const double pattern = tiltPattern(s.tilt), first = std::max(std::fabs(pattern), .03);
     spread = std::clamp((Q / strength * first / std::max(real, .5) - B) / 6, .02, 8.);
-    T2 = -std::min(real, 60.) * strength * tiltPattern(sun.tilt) / first;
+    // More light makes this difference larger, but not without end: with 50 times the light the pole would
+    // become colder than absolute zero. From four times the light on, the thick and wet air of such a planet
+    // carries the rest away.
+    T2 = -std::min(real, 60.) * std::min(strength, 4.) * tiltPattern(sun.tilt) / first;
 
     // The season. Land: 1 m of soil and the air above it. Sea: the upper 60 m of water, which the waves
-    // stir. The numbers are the heat that each square metre stores for one kelvin, J/m^2/K.
+    // stir. The numbers are the heat that each square metre stores for one kelvin, J/m^2/K. A star that the
+    // planet does not go round stands over the same latitude all year. Thus it makes no summer and no winter.
     const double land = 1e7 * s.airDensity + 2e6, sea = 2.5e8;
-    const double push = Q * 2 * std::sin(sun.tilt) * .546, loss = B + 2 * spread;
-    landNow = .85 * push / std::hypot(loss, w * land) * std::sin(sun.season - std::atan2(w * land, loss));
-    seaNow = push / std::hypot(loss, w * sea) * std::sin(sun.season - std::atan2(w * sea, loss));
+    const double push = (Q - sun.others) * 2 * std::sin(sun.tilt) * .546, loss = B + 2 * spread;
+    landLag = std::atan2(w * land, loss);
+    seaLag = std::atan2(w * sea, loss);
+    landSwing = .85 * push / std::hypot(loss, w * land);
+    seaSwing = push / std::hypot(loss, w * sea);
+    landNow = landSwing * std::sin(sun.season - landLag);
+    seaNow = seaSwing * std::sin(sun.season - seaLag);
     // An orbit that is not a circle makes the whole planet warmer when it is near the star. For the Earth
     // this is small; Mars gets 45 % more light at its nearest point than at its farthest. The light of this
     // moment needs the same lower limit as the light of the year in T0, or a planet on a very long orbit
     // becomes hundreds of kelvin too hot. Only the Earth, whose climate is measured, follows its light more
     // strongly. The mean temperature of a made planet comes from the fourth root of the light, see airOf().
-    const double now = std::max(strength * sun.light, .01) / std::max(strength, .01);
+    const double now = std::max(strength * sun.withOthers(sun.light), .01) / std::max(strength, .01);
     const double near_ = T0 * (std::pow(now, s.climate ? power : .25) - 1) * B;
     seaNear = near_ / std::hypot(B, w * sea);
     // The land follows much faster than the sea. On a long, narrow orbit the difference would become 100 K,
@@ -355,7 +363,7 @@ void Atmosphere::reset(const AirSetup &s, const StarLight &sun, int fine, const 
     iceHeight = 461.5 * T0 * T0 / (2.5e6 * lapse);
     daySwing = std::clamp(14 / std::sqrt(std::max(s.airDensity, .001)), 4., 60.);
     // Light that evaporates water: 3 mm in one day use 87 W/m^2, a quarter of the light of the Earth.
-    evapMost = 3 * std::clamp(sun.flux * sun.light / 341, .05, 4.);
+    evapMost = 3 * std::clamp(sun.flux * sun.withOthers(sun.light) / 341, .05, 4.);
     // The longest step that follows the fastest wave of the planet. This wave goes round in one day.
     // On a small planet the cells are narrow. In one long step the wind then crosses too much of a cell: it
     // jumps to 500 m/s and falls back to zero, again and again. Three short steps hold it still. The limits

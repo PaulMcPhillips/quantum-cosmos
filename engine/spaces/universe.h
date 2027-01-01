@@ -4,6 +4,7 @@
 #include "../render/draw.h"
 #include "../render/planet.h"
 #include "../render/plates.h"
+#include "../render/seasonmap.h"
 #include "../render/weathermap.h"
 
 namespace qc {
@@ -27,6 +28,48 @@ public:
     PlanetPainter planet;
     WeatherMaps weather;  // the model of the air of the bodies that are near, see render/weathermap.h
     double weatherJd = 0; // the date at the last frame: the difference drives the weather
+    SeasonMap season;     // the snow and the ice of the Earth, see render/seasonmap.h
+
+    // The year view: one year of the Earth in 45 seconds.
+    //
+    // At this speed the real Earth turns eight times in a second, and the eye sees only flicker. Here it
+    // turns only once in the whole year. Thus the same side always looks at the Sun, as in a film with one
+    // picture for each day at noon. The camera goes round the Sun with the Earth. The axis always points to
+    // the same stars, thus in this view it leans to the Sun in June and away from it in December. This is the
+    // cause of the seasons.
+    struct YearView {
+        bool on = false;
+        double from = 0;    // the date at its start
+        double startAt = 0; // the direction of the star at its start, see sunWay()
+        double sunAt = 0;   // the direction of the star in the last picture
+        // The clock before the view. It comes back at the end.
+        bool playing = true, followZoom = true;
+        double rate = .02;
+    } year;
+
+    static constexpr double kYearRate = 8; // days in one second
+
+    // Starts the year view. `middle` is the longitude in the middle of the picture in degrees, and `pitch`
+    // the angle of the camera above the plane of the orbit, radians.
+    void watchYear(double middle, double pitch);
+    // Ends it and gives the old speed of the clock back. Everything that chooses a new object, a new date or
+    // a new clock calls it first. `button` = the user ended the view itself, and a clock that stood still
+    // before then stands still again.
+    void endYear(bool button = false);
+    bool cancel() override; // the key Esc ends the year view
+    // The direction from the Earth to its star, an angle in the plane of the orbit, radians. This is the Sun,
+    // but the player can put other stars beside it. Then it is the mean direction, see Sky::way.
+    double sunWay() const;
+    // The longitude on the globe of the Earth at which this star stands highest now, radians
+    double noonAt() const;
+    // Moves the clock by less than one day, thus the globe shows another side
+    void turnGlobe(double days);
+    // The date that gives the globe of the Earth its turn on the screen. It is the date of the calendar, but
+    // not in the year view: there the globe turns with the direction of its star.
+    double turnDate() const;
+    // Goes to the date `t`, and the camera goes round the star with the Earth. Thus the same side of the
+    // Earth stays in the light and in the picture. For this, the clock can go some more minutes to or fro.
+    void seekSameSide(double t);
     Shader sun{"planet.vert", "sun.frag"}, astS{"asteroids.vert", "stars.frag"},
         galS{"galaxy.vert", "stars.frag"};
     StarField sky; // the real stars and the glow of the Milky Way
@@ -84,7 +127,6 @@ public:
         dvec3 to{1, 0, 0};                          // from the body to the star, km
         double radius = 695700, temperature = 5772; // km, K
         double light = 0;                           // 1 = as the Earth gets from the Sun
-        int index = 0;                              // its number in the list `bodies`
     };
 
     // The two brightest stars in the sky of this place, and the light of all stars. Usually the Sun is the
@@ -92,6 +134,9 @@ public:
     struct Sky {
         Lamp first, second;
         double light = 0;
+        // The mean direction to all stars. Each star counts with its light. Beside two similar stars the
+        // brightest one changes some times in a month, but this direction never jumps.
+        dvec3 way{0};
     };
 
     // The lunar module of Apollo 11 landed on 20 July 1969 at 20:17 Universal Time, at the latitude 0.674 and
@@ -149,6 +194,7 @@ public:
 
     bool moonExists(int m) const;
     Sky skyAt(dvec3 p) const;
+    std::vector<Mass> masses() const; // all bodies that still exist, for yearOf()
     void buildGalaxy();
 
     // ---- time
@@ -188,6 +234,9 @@ public:
 
     void update(double dt) override;
     mat3 rotationOf(const BodyInfo *b, int moon) const;
+    dmat3 axesOf(const BodyInfo &b) const;
+    // The real tilt of the axis against the orbit, degrees. 0 when nobody knows it
+    double tiltOf(int body) const;
     void drawBody(const View &v, const std::string &nm, dvec3 pos, double rad, const BodyInfo *b, int moon,
                   const CustomBody *cb);
     void meter(const View &v);

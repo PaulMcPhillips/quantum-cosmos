@@ -2,7 +2,7 @@ title: Where the data come from
 section: Data
 order: 1
 summary: Every measurement in the program, its source and its licence, from JPL to the Protein Data Bank.
-see: start, scene-universe, scene-worm, maths-ephemeris
+see: start, scene-universe, scene-worm, maths-ephemeris, maths-weather, maths-snow
 tags: data, sources, licence, jpl, pdb, nasa, credit
 
 The program invents as little as possible. Where a measurement exists, it uses the measurement.
@@ -26,25 +26,34 @@ The program invents as little as possible. Where a measurement exists, it uses t
 | Names of the cells of the worm | WormBase anatomy | CC BY 4.0 |
 | Sea temperature of the Earth, by month | NOAA PSL, OISST v2, 1981-2010 mean | Public domain |
 | Rainfall of the Earth, by month | NOAA PSL, GPCP v2.3, 1981-2010 mean | Public domain |
+| Air temperature over land, by month | NOAA PSL, GHCN_CAMS, 1981-2010 mean | Public domain |
+| Ice on the sea, by month | NOAA PSL, OISST v2, 1982-2010 mean | Public domain |
+| Rain and snow over land, by month | GPCC, Deutscher Wetterdienst, Precipitation Climatology 2022, 1981-2010 | CC BY 4.0 |
+| Rain in the mountains, and humidity, by month | CHELSA V2.1, Karger and others 2017, 1981-2010 | CC0 |
+| Glaciers and ice shelves | Natural Earth | Public domain |
+| Lakes (made from the planet map) | Solar System Scope (INOVE) | CC BY 4.0 |
+| Ground of the Earth without snow (from 12 monthly pictures) | NASA Earth Observatory, Blue Marble Next Generation (Reto Stöckli) | Public domain |
+| Picture of the ice on the sea | NASA Worldview, Global Imagery Browse Services (GIBS), part of ESDIS | Public domain |
 
 ## The licences
 
 The code, the shaders and the tools are under the **MIT licence**. The data are not: each set keeps the
-licence of its source. Seven of them have a licence with conditions:
+licence of its source. Nine of them have a licence with conditions:
 
 - The star catalogue is **CC BY-SA 4.0**.
 - The plates of today are **ODC-By**.
-- The planet maps, the photo of the clouds, the plates of the last 1000 million years, and the paths and the
-  names of the cells of the worm are **CC BY 4.0**.
+- The planet maps, the photo of the clouds, the map of the lakes, the rain of GPCC, the plates of the last 1000
+  million years, and the paths and the names of the cells of the worm are **CC BY 4.0**.
 
 Name the source and the licence when you use them. A changed star catalogue must also keep its licence.
 
 ## The folder
 
 The folder `data` holds the files in small, plain formats: CSV for tables, simple binary files for large
-arrays, and one JPEG photo of the clouds. `tools/fetch_data.py` builds them again from the public sources, and
-`tools/fetch-climate.ps1` builds the sea temperature and the rainfall. Thus you can see exactly where each
-number came from.
+arrays, and four pictures. The pictures show the clouds, the ground without snow, the ice on the sea and the
+glaciers. `tools/fetch_data.py` builds the files again from the public sources. Two more scripts build the climate
+of the Earth: `tools/fetch-climate.ps1` for the sea temperature and the rainfall, and `tools/fetch-seasons.ps1` for
+the snow and the ice. Thus you can see exactly where each number came from.
 
 > Where no measurement exists, the program says so. Each article in the section "Maths" names the model it
 uses and what it leaves out.

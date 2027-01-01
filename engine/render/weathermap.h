@@ -68,6 +68,10 @@ public:
 
     void resetTweak() { tweak = Tweak{}; }
 
+    // The air and the star after the changes of the user. The snow follows the same handles as the weather.
+    AirSetup changed(AirSetup air) const;
+    StarLight changed(StarLight star) const;
+
     // Forgets every body. A scene calls this when it changes the system.
     void clear();
 

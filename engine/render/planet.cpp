@@ -98,6 +98,9 @@ void realLook(PlanetLook &p, TextureCache &files, const std::string &name, doubl
         p.ozone = 1;
         p.night = files.get("8k_earth_nightmap.jpg");
         p.cloudMap = files.get("8k_earth_clouds.jpg", false);
+        p.glaciers = files.get("data/earth_glaciers.png", false);
+        p.bareGround = files.get("data/earth_ground.jpg");
+        p.packIce = files.get("data/earth_ice.jpg", false, true);
     }
     if (name == "Saturn" && close) {
         p.ringMap = files.get("8k_saturn_ring_alpha.png");
@@ -295,7 +298,11 @@ void PlanetPainter::draw(Renderer &r, const PlanetLook &p) {
             s.set("uShieldOut", p.shieldOut);
         }
     }
-    const GLuint tex[11] = {p.day,
+    // The snow needs the maps of the Earth. While they load, or when the plates move, it is off.
+    const bool snow = p.season && p.snowMaps() && (!moving || (p.plates == 3 && !p.seaFloor));
+    s.set("uSeason", snow ? vec3(p.seasonPart, p.seasonMix, p.seasonFirst) : vec3(0));
+    s.set("uSeasonDay", p.seasonDay);
+    const GLuint tex[16] = {p.day,
                             p.night,
                             p.cloudMap,
                             p.ringMap,
@@ -305,8 +312,13 @@ void PlanetPainter::draw(Renderer &r, const PlanetLook &p) {
                             p.cloudSim,
                             p.cloudWind,
                             p.cloudShapes,
-                            p.cloudInk};
-    glBindTextures(0, 11, tex);
+                            p.cloudInk,
+                            snow ? p.season : 0,
+                            snow ? p.glaciers : 0,
+                            snow ? p.bareGround : 0,
+                            snow ? p.packIce : 0,
+                            snow ? p.seasonTables : 0};
+    glBindTextures(0, 16, tex);
     if (!vao) glCreateVertexArrays(1, &vao);
     r.blend(1);
     glBindVertexArray(vao);

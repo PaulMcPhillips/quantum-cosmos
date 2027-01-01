@@ -566,7 +566,7 @@ int main(int argc, char **argv) {
                 if (ren.textures.missing && (cur == SceneUniverse || cur == SceneBuild))
                     ui::note(
                         "The maps of the planets are not installed, thus these surfaces are not real. The "
-                        "file README.md tells you how to get the maps.");
+                        "README file in the folder of the program tells you how to get the maps.");
                 // A link to the article of this scene. The wiki opens beside the picture.
                 {
                     const std::string id = wiki::articleOf(sceneNames[cur].option);
@@ -591,7 +591,8 @@ int main(int argc, char **argv) {
                                 ", and . : slower or faster\n"
                                 "R G M P L: radiation, gravity, magnetic, paths, labels\n"
                                 "T: plate tectonics\n"
-                                "H: hide the menu     F11: full screen     F5: load the shaders again\n\n"
+                                "H: hide the menu     F11: full screen     F5: load the shaders again\n"
+                                "Escape: end the tour, the year view or the tool, then the full screen\n\n"
                                 "Time slider: drag it to go to any time. If the time is not calculated yet,\n"
                                 "the program calculates all steps up to it.",
                                 next ? ". At the limit, the wheel goes to the next scale." : "");

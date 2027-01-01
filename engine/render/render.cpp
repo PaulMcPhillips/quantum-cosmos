@@ -172,7 +172,7 @@ bool View::project(dvec3 p, vec2 &s) const {
 // ---------------------------------------------------------------- textures
 struct TextureCache::Item {
     std::string file;
-    bool srgb;
+    bool srgb, closed;
     void *data = nullptr;
     int w = 0, h = 0;
     bool wide = false; // a grey file with 16 bits for each pixel: a height map
@@ -182,17 +182,19 @@ struct TextureCache::Item {
 }; // state: 0 loads, 1 ready for the GPU, 2 complete, 3 failed
 
 // Returns the texture, or 0 while a background thread reads the file.
-GLuint TextureCache::get(const std::string &f, bool srgb) {
+GLuint TextureCache::get(const std::string &f, bool srgb, bool closed) {
     if (f.empty()) return 0;
     auto i = items.find(f);
     if (i != items.end()) return i->second->tex;
     auto it = std::make_shared<Item>();
     it->file = f;
     it->srgb = srgb;
+    it->closed = closed;
     items[f] = it;
     it->th = std::thread([it] {
         int c;
-        std::string p = findPath("assets/textures/" + it->file);
+        // The large pictures come with the map pack. The small ones lie beside the other data.
+        std::string p = findPath(it->file.starts_with("data/") ? it->file : "assets/textures/" + it->file);
         it->wide = stbi_is_16_bit(p.c_str());
         if (it->wide)
             it->data = stbi_load_16(p.c_str(), &it->w, &it->h, &c, 1);
@@ -224,7 +226,7 @@ void TextureCache::pump() { // The OpenGL calls must be on the main thread. Do o
         glGenerateTextureMipmap(i->tex);
         glTextureParameteri(i->tex, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
         glTextureParameteri(i->tex, GL_TEXTURE_WRAP_S, GL_REPEAT);
-        glTextureParameteri(i->tex, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(i->tex, GL_TEXTURE_WRAP_T, i->closed ? GL_REPEAT : GL_CLAMP_TO_EDGE);
         glTextureParameterf(i->tex, GL_TEXTURE_MAX_ANISOTROPY, 16);
         stbi_image_free(i->data);
         i->data = nullptr;

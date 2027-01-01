@@ -6,6 +6,7 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <mutex>
 
@@ -227,7 +228,19 @@ StarLight starLight(dvec3 toStar, dvec3 velocity, double mu, const dmat3 &axes, 
     if (glm::length(lean) < 1e-6)
         lean = glm::cross(up, std::fabs(up.x) < .9 ? dvec3(1, 0, 0) : dvec3(0, 1, 0));
     lean = glm::normalize(lean);
-    s.season = std::atan2(glm::dot(star, lean), -glm::dot(star, glm::cross(up, lean)));
+    // The season angle that belongs to a direction from the planet to its star
+    auto angleOf = [&](dvec3 d) { return std::atan2(glm::dot(d, lean), -glm::dot(d, glm::cross(up, lean))); };
+    s.season = angleOf(star);
+    // The shape of the orbit. This vector points from the star to the place where the planet comes nearest to
+    // it, and its length says how far the orbit is from a circle (Laplace, Runge and Lenz).
+    const double m = std::max(mu, 1.);
+    const dvec3 shape =
+        (-toStar * (glm::dot(velocity, velocity) - m / r) - velocity * glm::dot(-toStar, velocity)) / m;
+    // An open orbit has no half axis, see above. The light must then not change with the season angle, thus
+    // it counts as a circle. (With .9 and the present distance the light would come out 100 times too
+    // strong.)
+    s.ecc = inverse > .02 / r ? std::min(glm::length(shape), .9) : 0;
+    s.nearAt = s.ecc > 1e-6 ? angleOf(-glm::normalize(shape)) : 0;
     // The point of the ground below the star.
     const dvec3 b = glm::transpose(axes) * star;
     s.lon = std::atan2(b.y, b.x);
@@ -235,6 +248,226 @@ StarLight starLight(dvec3 toStar, dvec3 velocity, double mu, const dmat3 &axes, 
     const double years = (jd - 2451544.5) / 365.2422; // from the first moment of the year 2000
     s.yearPart = years - std::floor(years);
     s.day = std::floor(jd);
+    return s;
+}
+
+// Two bodies that go round each other: the half axis of the orbit (km), how far the orbit is from a circle (0
+// = a circle, 1 = a line), and the time of one turn (s). Two bodies that fly apart never come back, and all
+// numbers are endless.
+struct Round {
+    double half, ecc, seconds;
+};
+
+// `r` and `v` are the distance and the speed of the two bodies against each other, km and km/s
+static Round roundOf(dvec3 r, dvec3 v, double mu) {
+    constexpr double kNever = std::numeric_limits<double>::infinity();
+    const double d = glm::length(r), speed2 = glm::dot(v, v), inverse = 2 / d - speed2 / mu; // 1 / half axis
+    if (inverse <= 0) return {kNever, kNever, kNever};
+    // The length of this vector says how far the orbit is from a circle, see starLight()
+    const double ecc = glm::length((r * (speed2 - mu / d) - v * glm::dot(r, v)) / mu);
+    return {1 / inverse, ecc, 2 * k::pi / std::sqrt(mu * inverse * inverse * inverse)};
+}
+
+StarLight yearOf(const std::vector<Mass> &all, int me, const dmat3 &axes, double jd) {
+    const size_t n = all.size(), self = size_t(me);
+    const Mass &planet = all[self];
+    const double own = std::max(planet.gm, 1e-6); // also a planet without mass has a centre
+    // The light of a star at some distance, 1 = the Sun at 1 au
+    auto lightAt = [](double suns, dvec3 to) { return suns * k::au_km * k::au_km / glm::dot(to, to); };
+    // Goes from 0 to 1 while x goes from 0 to 1, with a soft start and a soft end. All limits below are soft,
+    // thus the climate never jumps when a star crosses one of them.
+    auto soft = [](double x) {
+        x = std::clamp(x, 0., 1.);
+        return x * x * (3 - 2 * x);
+    };
+
+    // 1. The light of each star at the planet now. `from` is the mean direction to all stars, and each star
+    //    counts with its light. Thus nothing jumps when one of two similar stars becomes the brighter one.
+    //    The small part of the brightest star is for two equal stars on both sides of the planet: they have
+    //    no mean direction.
+    std::vector<double> light(n, 0.);
+    double total = 0;
+    dvec3 from{0};
+    size_t bright = n;
+    for (size_t i = 0; i < n; ++i) {
+        if (i == self || all[i].suns <= 0 || all[i].gm <= 0) continue;
+        const dvec3 to = all[i].at - planet.at;
+        light[i] = lightAt(all[i].suns, to);
+        total += light[i];
+        from += glm::normalize(to) * light[i];
+        if (bright == n || light[i] > light[bright]) bright = i;
+    }
+    if (bright == n) return {}; // no star
+    from = glm::normalize(from + glm::normalize(all[bright].at - planet.at) * (.001 * total));
+
+    // 2. A star with its close companions. A planet can go round two stars only when their distance is less
+    //    than 0.4 to 0.6 of its own (Holman and Wiegert 1999). Between these limits the share of a companion
+    //    goes from 1 to 0.
+    struct Group {
+        Mass sum;                  // the common centre, the whole pull and the whole light
+        std::vector<double> share; // which part of each body belongs to this group
+    };
+
+    auto groupOf = [&](size_t star) {
+        Group g;
+        g.share.assign(n, 0.);
+        const double far = glm::distance(all[star].at, planet.at);
+        for (size_t i = 0; i < n; ++i) {
+            if (i == self || all[i].gm <= 0) continue;
+            const double w = g.share[i] = soft((.6 - glm::distance(all[i].at, all[star].at) / far) / .2);
+            g.sum.at += all[i].at * (w * all[i].gm);
+            g.sum.way += all[i].way * (w * all[i].gm);
+            g.sum.gm += w * all[i].gm;
+            g.sum.suns += w * all[i].suns;
+        }
+        g.sum.at /= g.sum.gm;
+        g.sum.way /= g.sum.gm;
+        return g;
+    };
+
+    // 3. The planet with its companions: a heavy moon, or the giant planet that it goes round. Round both
+    //    lies their Hill sphere, where their own pull beats the tides of the star (Hill 1878). An orbit that
+    //    stays inside of one half of this sphere lasts. The companions must also be much nearer than the
+    //    star, because the light at the common centre stands for the light at the planet.
+    struct Pair {
+        Mass sum;               // the common centre and the whole pull
+        std::vector<char> with; // the bodies that belong to it
+    };
+
+    auto pairOf = [&](const Group &star) {
+        const double away = glm::distance(star.sum.at, planet.at);
+        Pair p{{planet.at * own, planet.way * own, own, 0}, std::vector<char>(n, 0)};
+        p.with[self] = 1;
+        for (size_t i = 0; i < n; ++i) {
+            if (i == self || all[i].gm <= 0 || star.share[i] > 0) continue;
+            const double both = own + all[i].gm,
+                         reach = away * std::min(std::cbrt(both / (3 * star.sum.gm)) / 2, .3);
+            const Round path = roundOf(all[i].at - planet.at, all[i].way - planet.way, both);
+            if (path.half * (1 + path.ecc) > reach) continue; // the largest distance of both
+            p.with[i] = 1;
+            p.sum.at += all[i].at * all[i].gm;
+            p.sum.way += all[i].way * all[i].gm;
+            p.sum.gm += all[i].gm;
+        }
+        p.sum.at /= p.sum.gm;
+        p.sum.way /= p.sum.gm;
+        return p;
+    };
+
+    // 4. Does an orbit of this pair round a group of stars mean something? It is worked out from one moment,
+    //    as if no other body existed. The others pull the pair and its star into different directions, and
+    //    the difference bends the path. It counts against the pull of the star, and it counts more when the
+    //    planet hardly stays with its star: the same push then changes the orbit more. In a test with 60
+    //    pairs of bodies, the orbit gave a better mean light of the year than the light of the moment up to
+    //    a disturbance of about 0.4. The other planets disturb the orbit of the Earth by less than 0.0001.
+    //    Beside the usual black hole of the Forge, the orbit round the Sun has more than 2: this false orbit
+    //    would change each day.
+    auto disturbance = [&](const Group &g, const Pair &pair, const Round &path) {
+        if (!std::isfinite(path.half)) return path.half; // the pair flies past this star
+        // The pull of one body at a distance, km/s^2
+        auto pull = [](double gm, dvec3 to) {
+            const double r2 = std::max(glm::dot(to, to), 1.);
+            return to * (gm / (r2 * std::sqrt(r2)));
+        };
+        // The real pull on the pair, minus the pull on the star, minus the pull that makes the orbit. This
+        // also holds the pull of a second star that turns close to the first one.
+        const dvec3 toStar = g.sum.at - pair.sum.at;
+        const double r = glm::length(toStar);
+        dvec3 push = -pull(g.sum.gm, toStar);
+        for (size_t i = 0; i < n; ++i) {
+            if (pair.with[i] || all[i].gm <= 0) continue;
+            push += pull(all[i].gm, all[i].at - pair.sum.at) -
+                    pull((1 - g.share[i]) * all[i].gm, all[i].at - g.sum.at);
+        }
+        return glm::length(push) * r * r / g.sum.gm * std::max(path.half / r, 1.);
+    };
+
+    // 5. The stars that can make the year. A star counts when the orbit round it is calm. It must also give
+    //    most of the light. A star with less light counts when its year is long enough for snow to grow and
+    //    melt, because it then holds the planet: the Sun does this in front of a far blue giant. On a very
+    //    narrow orbit the planet is near its star for some days and then far away for years. The mean light
+    //    of such a year says nothing about the weather, thus this orbit counts as a wild path too.
+    struct Home {
+        Group star;
+        Pair pair;
+        double pull, part; // `part` = how much its orbit says about the year, 0 to 1
+    };
+
+    std::vector<Home> homes;
+    for (size_t i = 0; i < n; ++i) {
+        if (light[i] <= 0) continue;
+        Home h{groupOf(i), {}, 0, 0};
+        h.pair = pairOf(h.star);
+        const Mass &a = h.pair.sum, &b = h.star.sum;
+        const Round path = roundOf(a.at - b.at, a.way - b.way, a.gm + b.gm);
+        const double of = lightAt(b.suns, a.at - b.at) / total, days = path.seconds / k::day;
+        const double counts = std::max(soft((of - .5) / .2), soft((of - .01) / .02) * soft((days - 80) / 40));
+        h.part = counts * soft((.4 - disturbance(h.star, h.pair, path)) / .3) * soft((.98 - path.ecc) / .08);
+        h.pull = b.gm / glm::dot(a.at - b.at, a.at - b.at);
+        if (h.part > 0) homes.push_back(std::move(h));
+    }
+    // The star with the strongest pull comes first. The Sun can go round a far star too, but the Earth feels
+    // the year of the Sun.
+    std::sort(homes.begin(), homes.end(), [](const Home &a, const Home &b) { return a.pull > b.pull; });
+
+    // 6. The sum of all orbits. Each one counts with its part of what the orbits before it have left. The
+    //    tilt and the season are two angles of one arrow, the north pole, and x and y are the parts of it
+    //    that lie in the plane of the orbit. y is also the sine of the latitude below the star. Thus the sum
+    //    of such arrows always has the right latitude. The mean of two angles can point to a wrong side.
+    dvec3 pole{0}, nearest{0};
+    double rest = 1, year = 0, now = 0, ours = 0;
+    auto add = [&](const StarLight &l, double part, double itsLight, const Group &star) {
+        const double lean = std::max(std::sin(l.tilt), 1e-9); // an upright axis keeps its season angle
+        pole += part * dvec3(lean * std::cos(l.season), lean * std::sin(l.season), std::cos(l.tilt));
+        nearest += part * l.ecc * dvec3(std::cos(l.nearAt - l.season), std::sin(l.nearAt - l.season), 0);
+        year += part * std::log(l.yearSeconds);
+        now += part * itsLight;
+        for (size_t i = 0; i < n; ++i) ours += part * star.share[i] * light[i];
+    };
+    for (const Home &h : homes) {
+        const double part = rest * h.part;
+        const Mass &a = h.pair.sum, &b = h.star.sum;
+        const double itsLight = lightAt(b.suns, b.at - a.at);
+        add(starLight(b.at - a.at, a.way - b.way, a.gm + b.gm, axes, itsLight, jd), part, itsLight, h.star);
+        rest -= part;
+    }
+
+    // 7. What no orbit explains is a wild path. There the planet counts as on a circle in the plane of the
+    //    planets: the light of this moment stands for the whole year, and the season comes from the direction
+    //    of the stars alone. The length of the year is the mean of a circle round each star.
+    if (rest > 0) {
+        double turn = 0, itsLight = 0;
+        const Group star = groupOf(bright);
+        for (size_t i = 0; i < n; ++i) {
+            if (light[i] <= 0) continue;
+            const double d = glm::distance(all[i].at, planet.at);
+            turn += light[i] / total * std::log(2 * k::pi * std::sqrt(d / (all[i].gm + own)) * d);
+            itsLight += star.share[i] * light[i];
+        }
+        const double rate = 2 * k::pi / std::exp(turn), radius = k::au_km;
+        dvec3 along = glm::cross(dvec3(0, 0, 1), -from);
+        along = glm::length(along) > 1e-6 ? glm::normalize(along) : dvec3(0, 1, 0);
+        add(starLight(from * radius, along * (rate * radius), rate * rate * radius * radius * radius, axes, 1,
+                      jd),
+            rest, itsLight, star);
+    }
+
+    // 8. The answer. For the other stars the light of this moment counts for the whole year. The day belongs
+    //    to all stars, thus the first line asks only for the place below them and for the date. `light` must
+    //    follow from the shape of the orbit (see YearPath::lightAt), and the mean of the year from `light`.
+    //    Then the climate gets the true light of this moment, also in the middle between two orbits.
+    StarLight s = starLight(from, dvec3(0), 1, axes, 0, jd);
+    const double mean = 1361. / 4; // W/m^2 on the globe at 1 au from the Sun
+    s.tilt = std::asin(std::min(std::hypot(pole.x, pole.y), 1.));
+    if (pole.z < 0) s.tilt = k::pi - s.tilt; // it turns backwards. Its seasons are the same
+    s.season = std::atan2(pole.y, pole.x);
+    s.ecc = glm::length(nearest);
+    s.nearAt = s.ecc > 1e-6 ? std::remainder(s.season + std::atan2(nearest.y, nearest.x), 2 * k::pi) : 0;
+    s.yearSeconds = std::exp(year);
+    const double closer = (1 + s.ecc * std::cos(s.season - s.nearAt)) / (1 - s.ecc * s.ecc); // a / r
+    s.light = closer * closer;
+    s.others = mean * std::max(total - ours, 0.); // rounding can leave a number just below zero
+    s.flux = mean * now / s.light + s.others;
     return s;
 }
 

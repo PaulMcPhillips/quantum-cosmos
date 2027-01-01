@@ -16,7 +16,8 @@
 // wheel V, key K, wait FRAMES      turn the wheel, press a key, let the time run. A key can be "Ctrl+Z"
 // hold Shift, free Shift           hold a key down, let it go (Shift or Ctrl)
 // ready            waits until the scene has calculated its state and all maps are loaded
-// settle           waits as ready does, and also until the weather of the planet is on the screen
+// settle           waits as ready does, and also until the weather of the planet and the snow are on the
+//                  screen
 // light X Y W H: 0.2, dark X Y W H: 0.2      an error if the mean brightness (0 to 1) of this part of the
 //                  picture is too low, or too high. This finds objects that the program does not draw
 // print            writes the time and the values of the menu
@@ -41,9 +42,9 @@ public:
 
     bool active() const { return running; }
 
-    // Does the next action. Call it one time for each frame, before ImGui::NewFrame().
-    // The result is false after the last step.
-    // `busy` = the scene still calculates or loads. `growing` = the weather is not on the screen yet.
+    // Does the next action. Call it one time for each frame, before ImGui::NewFrame(). The result is false
+    // after the last step. `busy` = the scene still calculates or loads. `growing` = the weather or the snow
+    // is not on the screen yet.
     bool update(bool busy, bool growing = false);
     std::string picture;                 // the main loop must save this frame in this file
     std::function<std::string()> status; // text for "print"

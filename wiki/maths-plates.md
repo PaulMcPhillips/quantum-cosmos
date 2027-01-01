@@ -31,6 +31,7 @@ same number as millimetres in a year.
 - The plates with the longest trenches move fastest. The Pacific plate is the clearest case.
 - Continents come together and break apart again in cycles of some hundred million years.
 - On a planet with a cold mantle the plates stop. Then the planet has one shell, as Mars has today.
+- While the plates move, the globe has no weather and no snow, because nobody knows them for the land of another age.
 
 > Press **T** in the solar system scene, near the Earth, to switch the plates on. The time line then counts
 millions of years.

@@ -3,9 +3,9 @@
 The format is published by Unidata. A file is a header and then the data. The header names the
 dimensions, the global attributes and the variables. Every item is big endian and padded to four
 bytes. Variables with no record dimension sit one after another at a fixed place. Record variables
-share one block for each record.
+share one block for each record: the first record of all of them comes first, then the second, and so on.
 """
-import struct, sys
+import gzip, struct, sys
 
 NC_BYTE, NC_CHAR, NC_SHORT, NC_INT, NC_FLOAT, NC_DOUBLE = 1, 2, 3, 4, 5, 6
 SIZE = {NC_BYTE: 1, NC_CHAR: 1, NC_SHORT: 2, NC_INT: 4, NC_FLOAT: 4, NC_DOUBLE: 8}
@@ -15,9 +15,11 @@ CODE = {NC_BYTE: 'b', NC_CHAR: 'c', NC_SHORT: 'h', NC_INT: 'i', NC_FLOAT: 'f', N
 class Reader:
     def __init__(self, path):
         self.b = open(path, 'rb').read()
+        if self.b[:2] == b'\x1f\x8b':  # a packed file (.gz)
+            self.b = gzip.decompress(self.b)
         self.p = 0
-        magic = self.b[:3]
-        if magic != b'CDF':
+        # The byte after the letters is the version. 2 and 5 have longer numbers, which this reader does not know.
+        if self.b[:4] != b'CDF\1':
             raise ValueError('not a NetCDF classic file')
         self.p = 4
         self.numrecs = self.i4()
@@ -31,20 +33,24 @@ class Reader:
         self.p += 4
         return v
 
+    def skip(self, n):
+        """Goes n bytes on, in steps of four, and gives the old place. In a damaged file n can be anything."""
+        if n < 0 or self.p + n > len(self.b):
+            raise ValueError('the file is damaged')
+        at = self.p
+        self.p += (n + 3) // 4 * 4
+        return at
+
     def name(self):
         n = self.i4()
-        s = self.b[self.p:self.p + n].decode('utf-8', 'replace')
-        self.p += (n + 3) // 4 * 4
-        return s
+        at = self.skip(n)
+        return self.b[at:at + n].decode('utf-8', 'replace')
 
     def values(self, t, n):
+        at = self.skip(n * SIZE[t])
         if t == NC_CHAR:
-            s = self.b[self.p:self.p + n].decode('utf-8', 'replace')
-            self.p += (n + 3) // 4 * 4
-            return s
-        v = list(struct.unpack_from('>%d%s' % (n, CODE[t]), self.b, self.p))
-        self.p += (n * SIZE[t] + 3) // 4 * 4
-        return v
+            return self.b[at:at + n].decode('utf-8', 'replace')
+        return list(struct.unpack_from('>%d%s' % (n, CODE[t]), self.b, at))
 
     # ---- the three lists -----------------------------------------------------------------------
     def _dims(self):
@@ -79,21 +85,34 @@ class Reader:
         return out
 
     # ---- one whole variable, as a flat list ----------------------------------------------------
-    def read(self, nm):
+    def record(self, v):
+        """True for a variable whose first dimension can grow (its length in the header is 0)."""
+        return bool(v['shape']) and v['shape'][0] == 0
+
+    def read(self, nm, first=0, count=None):
+        """Reads a variable. `first` and `count` choose records, thus a long file need not be read whole."""
         v = self.vars[nm]
-        n = 1
-        for s in v['shape']:
-            n *= max(1, s)
-        if v['shape'] and v['shape'][0] == 0:  # a record variable
-            n = n // max(1, v['shape'][0]) if v['shape'][0] else n
-            raise ValueError('record variables are not needed here')
         t = v['type']
-        return list(struct.unpack_from('>%d%s' % (n, CODE[t]), self.b, v['begin']))
+        n = 1
+        for s in v['shape'][1:] if self.record(v) else v['shape']:
+            n *= max(1, s)
+        if not self.record(v):
+            return list(struct.unpack_from('>%d%s' % (n, CODE[t]), self.b, v['begin']))
+        # The step from one record to the next is the size of all record variables together. When the file has
+        # only one of them, its records stand without a gap.
+        many = [w for w in self.vars.values() if self.record(w)]
+        step = sum(w['size'] for w in many) if len(many) > 1 else n * SIZE[t]
+        if count is None:
+            count = self.numrecs - first
+        out = []
+        for r in range(first, first + count):
+            out += struct.unpack_from('>%d%s' % (n, CODE[t]), self.b, v['begin'] + r * step)
+        return out
 
 
 if __name__ == '__main__':
     r = Reader(sys.argv[1])
-    print('dims  ', r.dims)
+    print('dims  ', r.dims, 'records', r.numrecs)
     for k, v in r.vars.items():
         print('var   ', k, v['shape'], 'type', v['type'], 'begin', v['begin'],
               {a: b for a, b in v['atts'].items() if a in

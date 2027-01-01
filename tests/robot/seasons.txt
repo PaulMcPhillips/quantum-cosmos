@@ -1,0 +1,172 @@
+# Snow and sea ice follow the date, the tilt of the axis and the climate. This script needs the map pack.
+# The Earth leaves the picture before its snow is ready. Nobody may wait for this snow then.
+click Universe
+wait 20
+click Mars
+settle
+click Earth
+ready
+
+# In January the north is white, and the ice round Antarctica is small.
+type ##Date = 2026-01-15
+click Go to date
+ready
+settle
+print
+expect Season: winter (south: summer)
+expect Sun overhead at: south
+above Light by distance: 3
+above Snow, north: 40
+below Snow, north: 52
+above Sea ice, north: 11
+below Sea ice, north: 15
+above Sea ice, south: 2
+below Sea ice, south: 6
+
+# Without the switch the land of the north is dark again. The year view keeps the same side in the picture.
+click Europe
+settle
+wait 30
+expect status: 8.0 days per second
+click Pause
+key H
+wait 5
+# The plain of Russia is white, and without the switch it is dark.
+light 960 300 80 60: 0.34
+shot seasons_europe_january.png
+key H
+click Show snow and ice
+settle
+key H
+wait 5
+dark 960 300 80 60: 0.27
+shot seasons_europe_no_snow.png
+key H
+click Show snow and ice
+settle
+click Play
+
+# Half a year later, 23 seconds: the north is green, and the ice of the south is large. 1 second = 60 frames
+wait 1320
+print
+expect Season: summer (south: winter)
+expect Sun overhead at: north
+below Light by distance: -2
+below Snow, north: 6
+above Sea ice, south: 12
+below Sea ice, north: 10
+shot seasons_europe_july.png
+
+# A click on the chart goes to another date. The same side of the Earth stays in the light, with and without the view.
+click Pause
+light 700 350 200 200: 0.15
+click White area in the year
+wait 5
+light 700 350 200 200: 0.15
+key Escape
+wait 5
+type ##Date = 2026-01-15
+click Go to date
+click Europe
+wait 5
+key Escape
+wait 30
+light 700 350 200 200: 0.15
+click White area in the year
+settle
+# The middle of the chart is in June.
+expect Sun overhead at: north
+above Sun overhead at: 20
+light 700 350 200 200: 0.15
+
+# The other sides, without a stop. The key Esc ends the view, and the zoom sets the speed again.
+click North America
+wait 30
+click Asia
+wait 30
+click Arctic
+wait 30
+click Antarctica
+wait 60
+shot seasons_antarctica.png
+expect status: 8.0 days per second
+key Escape
+wait 5
+expect status: minutes per second
+unseen End the year view
+
+# Each other way out of the view gives the old speed back too.
+click Europe
+wait 30
+click Mars
+wait 10
+expect status: hours per second
+unseen End the year view
+click Earth
+wait 10
+click Europe
+wait 30
+click ##Special events
+wait 5
+click Apophis near miss, 13 April 2029
+wait 10
+expect status: 21.6 minutes per second
+unseen End the year view
+
+# A clock with more than one year in each second: the snow of whole continents would flash. The picture then shows one
+# fixed state between winter and summer, and the numbers are the mean of the year.
+type ##Date = 2026-01-15
+click Go to date
+ready
+settle
+set rate 3.5
+wait 120
+print
+above Snow, north: 20
+below Snow, north: 30
+above Sea ice, south: 8
+below Sea ice, south: 13
+expect Season: too fast
+shot seasons_fast_clock.png
+set rate -3
+
+# An upright axis has no seasons. The north in January then is not much whiter than in July.
+type ##Date = 2026-01-15
+click Go to date
+type ##Find = Earth
+wait 200
+ready
+set Tilt of the axis 0
+settle
+print
+expect Season: none
+below Snow, north: 40
+type ##Date = 2026-07-15
+click Go to date
+ready
+settle
+print
+above Snow, north: 5
+
+# Ten degrees warmer and colder in January
+click Back to the real planet
+type ##Date = 2026-01-15
+click Go to date
+ready
+set Warmer or colder (K) 10
+settle
+print
+below Snow, north: 38
+below Sea ice, north: 10
+set Warmer or colder (K) -10
+settle
+print
+above Snow, north: 52
+above Sea ice, north: 16
+shot seasons_colder.png
+click Back to the real planet
+settle
+above Snow, north: 40
+below Snow, north: 52
+click Restart
+ready

@@ -43,6 +43,16 @@ uniform vec4 uInkMap[2];  // age in hours | where it reads the photo: movement a
 uniform vec4 uStorm[10], uStormNow[10], uStormWay[10];
 uniform int uStorms;
 uniform float uShieldOut; // the wind out of a hurricane over the wind round it, Atmosphere::kShieldOut
+// Snow and ice (see engine/render/seasonmap.h). Two pictures of the year, the one before this date and the one after it.
+// seasonAt() explains the four numbers in them. The third layer never changes: height of
+// the hills in km, temperature of the warmest month in degrees C, and how brown the plants become (SnowYear::places).
+layout(binding = 11) uniform sampler2DArray uSeasons;
+layout(binding = 12) uniform sampler2D uGlaciers; // red: 1 = ice lies on this land all year. Alpha: 1 = the water is a lake
+layout(binding = 13) uniform sampler2D uGround;   // the ground below the painted snow of the colour map
+layout(binding = 14) uniform sampler2D uPack;     // pack ice: the order in which it opens, and its brightness
+layout(binding = 15) uniform sampler2DArray uTables; // random numbers and eddies, see snowTables() in seasonmap.cpp
+uniform vec3 uSeason;    // how much of the snow shows (0 = off), place between the two pictures, layer of the first one
+uniform vec3 uSeasonDay; // the numbers of the two dates: each date has its own storms. z = the age of the ice edge, in months
 
 // ---- Moving plates. Two cube maps hold the crust of one moment in geological time.
 layout(binding = 5) uniform usamplerCube uPlateId;  // number of the crust piece
@@ -576,6 +586,252 @@ vec3 gasBands(vec3 p) {
     return mix(c, uColour * vec3(1.25, .55, .36), smoothstep(.26, .1, d) * step(0., p.x) * .8);
 }
 
+// ---- Snow and ice of the Earth ---------------------------------------------------------------------
+//
+// The colour map of the Earth shows the snow of one day in the late spring. This snow goes first. Then the snow and the ice of
+// the present date come on the ground. The model (engine/physics/seasons.h) has a cell for each 111 km. All smaller shapes
+// come from the height of the ground, from the colours of the map, from a satellite picture of pack ice, and from noise.
+
+float lightOf(vec3 c) { return dot(c, vec3(.3, .6, .1)); }
+
+// How much a colour of the map is snow, 0 to 1. White is bright in all colours, and as blue as it is red. Sand and dry grass
+// are yellow. The program that makes the map of the ground has the same rules (ground() in tools/maptool.cpp).
+float whiteness(vec3 c) {
+    return smoothstep(.09, .30, min(c.r, min(c.g, c.b))) * smoothstep(.78, .92, c.b / max(c.r, 1e-4));
+}
+
+// Takes the painted snow away. `m` is the height in metres. `old` tells how much of the pixel was painted white.
+vec3 bare(vec3 c, vec2 uv, float m, float z, float glacier, out float old) {
+    // Round the north pole the map has a white cap with a soft edge, over land and sea. Round Antarctica it has shelves of ice
+    // that broke off years ago. The height says what is water, and there the white becomes open sea.
+    float cap = max(smoothstep(.75, .95, c.b / max(c.r, 1e-4)) * smoothstep(.85, .87, z),
+                    smoothstep(.02, .06, min(c.r, c.g)) * smoothstep(-.85, -.87, z));
+    cap *= smoothstep(4., -12., m) * (1. - glacier);
+    // The map is a JPEG file, and such a file keeps one colour for 16 pixels. Thus the coast of Greenland is grey in one block
+    // and yellow in the next one. No ground without snow is so bright in the north: there the brightness alone decides.
+    float bright = smoothstep(.15, .25, min(c.r, c.g)) * smoothstep(.80, .84, z);
+    // The salt lakes of the subtropics are white too. Thus low ground counts only near the poles. South of 60 degrees the land
+    // is white all year, thus its white stays.
+    old = max(whiteness(c), bright) * (1. - cap) * (1. - glacier) * smoothstep(-.87, -.85, z) *
+          max(smoothstep(.76, .80, abs(z)), smoothstep(1300., 2000., m) * smoothstep(.44, .50, abs(z)));
+    if (old > 0.) c = mix(c, look(uGround, uv).rgb, old);
+    return mix(c, vec3(.0131, .0439, .1778), cap); // the colour that the map has for the open sea
+}
+
+// The same kind of noise as noise() and fbm() in common.glsl, but from a table (snowTables() in seasonmap.cpp). One reading
+// takes the place of eight random numbers. The pattern repeats after 256 cells, thus use it only for small shapes.
+float quick(vec3 p) {
+    vec3 i = floor(p), f = p - i;
+    f = f * f * (3. - 2. * f);
+    vec2 two = textureLod(uTables, vec3((i.xy + f.xy + vec2(37, 17) * i.z + .5) / 256., 0.), 0.).rg;
+    return mix(two.x, two.y, f.z);
+}
+
+float quickSum(vec3 p, int n) {
+    float a = .5, s = 0.;
+    for (int i = 0; i < n; ++i) {
+        s += a * quick(p);
+        p = p * 2.03 + 17.1;
+        a *= .5;
+    }
+    return s;
+}
+
+// Storms leave long, narrow stripes of snow on flat land, about 750 km long and 150 km wide. Their way round the Earth is a
+// wave. Each date of the model has its own storms, and the shader fades from one date to the next.
+float storms(vec3 p, float lon) {
+    vec2 s;
+    for (int i = 0; i < 2; ++i) {
+        float day = i == 0 ? uSeasonDay.x : uSeasonDay.y, side = asin(clamp(p.z, -1., 1.)) + .08 * sin(3. * lon + day * 1.7);
+        vec3 q = vec3(p.xy * 8.5, side * 42.5) + day * vec3(5.3, 9.1, 3.7);
+        s[i] = .85 * quick(q) + .3 * quick(q * vec3(2.6, 2.6, 2.1) + 7.) - .575; // a stripe, and pieces of stripes
+    }
+    float t = uSeason.y;
+    return mix(s.x, s.y, t) / sqrt(1. - 2. * t * (1. - t)); // the mean of two noises is weaker than one noise
+}
+
+// Eddies of the sea turn the edge of the ice into hooks and spirals. The table holds how far they move a place. `x` and `size`
+// (the way from one eddy to the next) are in km, and `strength` goes from 0 = weak to 1 = strong.
+vec2 eddies(vec2 x, float size, float strength) {
+    vec4 d = textureLod(uTables, vec3(x / (16. * size), 1.), 0.);
+    return x + size * mix(d.xy, d.zw, strength);
+}
+
+// The numbers of the model for this moment: height of the snow line in m, frost of the sea in K, temperature of the air at the
+// level of the sea in degrees C, and frost of the lakes in K. `rise` says how the snow line moves, in m for one date.
+vec4 seasonAt(vec2 uv, out float rise) {
+    vec4 one = smoothMap(uSeasons, uv, uSeason.z), two = smoothMap(uSeasons, uv, 1. - uSeason.z);
+    rise = two.r - one.r;
+    return mix(one, two, uSeason.y);
+}
+
+// Turns a noise into an order: all values from 0 to 1 are equally frequent. The noise is nearly a bell curve, and `mean` and
+// `spread` describe it.
+float orderOf(float n, float mean, float spread) { return 1. / (1. + exp(-1.75 * (n - mean) / spread)); }
+
+// Ice opens in an order: a pixel with a small `order` (0 to 1) becomes water first. `C` is the part of the sea under ice. The
+// result is the ice in this pixel, with a soft step of the width `w`. The mean over all orders is exactly C.
+float iceOf(float order, float C, float w) {
+    float open = 1. - C;
+    return clamp(C > 1. - .5 * w ? 1. - sqrt(2. * open / w) + order / w :
+                 C < .5 * w      ? sqrt(2. * C / w) - (1. - order) / w :
+                                   .5 + (order - open) / w, 0., 1.);
+}
+
+// A satellite picture of closed ice on the sea (512 km wide, NASA, 21 April 2016): x = the order in which the ice opens, as a
+// number from a bell curve with the spread 1, y = the brightness of the ice. `x` is the place in km on a flat map of the pole,
+// and `dx` and `dy` are its steps from one pixel of the screen to the next.
+vec2 floes(vec2 x, vec2 dx, vec2 dy) {
+    // The same picture again and again would look like a carpet. Thus the sea has areas of about 260 km with rough borders, and
+    // each area has its own piece of the picture, turned by right angles or mirrored.
+    vec2 y = x / 260. + .8 * vec2(quick(vec3(x / 150., 4.5)), quick(vec3(x / 150., 9.5))) +
+             .12 * vec2(quick(vec3(x / 24., 1.5)), quick(vec3(x / 24., 7.5)));
+    vec3 r = hash3(vec3(floor(y), 7.));
+    mat2 turned = r.x < .5 ? mat2(1, 0, 0, 1) : mat2(0, 1, 1, 0);
+    turned[0] *= fract(r.x * 2.) < .5 ? -1. : 1.;
+    turned[1] *= fract(r.x * 4.) < .5 ? -1. : 1.;
+    turned /= 512.;
+    vec2 t = textureGrad(uPack, turned * x + r.yz, turned * dx, turned * dy).rg;
+    t.x = clamp(t.x, .002, .998);
+    // From far away one pixel holds many pixels of the picture, and the mean of many numbers lies near the middle. Nothing
+    // would then open first, and the cracks would go away. This factor (measured) spreads the numbers again. `level` counts
+    // how often the picture (two pixels for 1 km) became two times smaller.
+    float level = clamp(.25 * log2(max(16. * dot(dx, dx) * dot(dy, dy), 1.)), 0., 5.);
+    return vec2(log(t.x / (1. - t.x)) / 1.75 * (1. + .05 * level * level), t.y);
+}
+
+// The part of the sea under ice. The maps of the model show the mean of one month (SnowYear::icePart()). On one day the edge is
+// 2.5 times sharper, and it has tongues and bays. They add as much ice as they take away, and they end inside the closed ice.
+// `x` is the place in km, and `wide` the size of the pixel in km: a tongue that is smaller than two pixels goes away.
+float tongues(vec2 x, float wide, float frost) {
+    float s = 0., a = smoothstep(1.3, .3, abs(frost - .5)), cell = 210.;
+    if (a <= 0.) return 0.;
+    for (int i = 0; i < 4; ++i) {
+        s += a * (quick(vec3(x / cell + 7.3 * float(i), uSeasonDay.z + 31. * float(i))) - .5) * smoothstep(.8, .4, wide / cell);
+        a *= .55;
+        cell *= .47;
+    }
+    return 2.79 * s;
+}
+
+// The same for one place: `day` comes from tongues(). Behind the edge the ice is loose, and it closes on the next 150 km. This
+// takes some ice away, thus the edge lies 15 km farther out.
+float closed(float frost, float day) { return smoothstep(-.25, .95, frost + day) * mix(1., smoothstep(-1., 2., frost), .5); }
+
+// Ice on the sea: the colour, and the part of the pixel that it covers. `m` is the height of the sea floor in m, and `foot` is
+// the size of the pixel in radians.
+vec4 seaIce(vec3 p, vec2 uv, vec3 across, vec3 along, vec4 now, float m, float foot) {
+    // A flat map of the pole, in km, gives each place on the sea two coordinates.
+    const float R = 6371.;
+    vec2 x = 2. * R * p.xy / (1. + abs(p.z));
+    vec3 a = normalize(p + across), b = normalize(p + along);
+    vec2 dx = 2. * R * a.xy / (1. + abs(a.z)) - x, dy = 2. * R * b.xy / (1. + abs(b.z)) - x;
+    bool south = p.z < 0.;
+    float wide = foot * R, day = tongues(x, wide, now.g), C = closed(now.g, day);
+
+    // 1. The closed ice with its cracks. In the summer it is under pools of melted water, most of all in the north, and the
+    //    floes are smaller. The floes round Antarctica are small all year.
+    float pools = smoothstep(0., 4., now.b) * (south ? .3 : 1.), small = south ? 1. : pools, seen = smoothstep(8., 1.6, wide);
+    vec2 t = vec2(0, 1);
+    if (seen > 0.) {
+        t = small < 1. ? floes(x, dx, dy) : vec2(0);
+        if (small > 0.) t = mix(t, floes(x * 2.4, dx * 2.4, dy * 2.4), small) / vec2(sqrt(1. - 2. * small * (1. - small)), 1);
+    }
+
+    // 2. The edge. The sea moves the ice and breaks it into patches of all sizes. In deep water strong eddies wind some of them
+    //    up into hooks and spirals. In shallow water the ice is frozen to the coast, thus it opens last.
+    float patches = 0., close = smoothstep(.6, .92, C);
+    if (now.g < 2.2 && wide < 12.) {
+        float deep = 32768. - textureLod(uHeight, uv + uHeightShift, 3.).r * 65535.; // mean depth over 60 km, m
+        float swirl = smoothstep(.4, .6, quick(vec3(x / 380., 6.5))) * smoothstep(80., 400., deep), rise;
+        vec2 q = eddies(eddies(x, 56., swirl), 19., .35 * swirl), k = q / (2. * R);
+        float z = (1. - dot(k, k)) / (1. + dot(k, k));
+        float there = seasonAt(uvOf(vec3(k * (1. + z), south ? -z : z)), rise).g;
+        C = mix(C, closed(there, day), smoothstep(12., 5., wide) * smoothstep(2.2, 1.6, now.g));
+        patches = (quickSum(vec3(q / 34., 3.5), 5) - .484) / .096 + 1.4 * smoothstep(-45., -12., m) - .2;
+    }
+    // Some regions have many cracks, and others have almost none.
+    float cracks = (.2 + .8 * smoothstep(.4, .65, quick(vec3(x / 420., 2.5)))) * smoothstep(-10., -40., m);
+    vec2 weight = vec2(1. - close, mix(.75, 1., close) * seen);
+    float order = orderOf(dot(weight, vec2(patches, t.x)) / max(length(weight), .01), 0., 1.);
+    float part = iceOf(order, min(C, 1. - (.006 + .05 * pools) * cracks), mix(.3, .06, close) + .15 * smoothstep(.5, 2., wide));
+    part = mix(C, part, mix(smoothstep(12., 5., wide), seen, close));
+
+    // 3. The colours. In the cold a crack freezes again in one day, and young ice is grey. In the summer it stays open.
+    float cold = smoothstep(-4., -14., now.b) * smoothstep(.5, .9, C), cover = mix(part, 1., cold);
+    float white = mix(1., min(t.y, 1.), cold * cracks * .8) * (1. - .5 * max(quickSum(vec3(x / 300., 8.5), 4) - .47, 0.));
+    vec3 floe = mix(vec3(.58, .62, .64), vec3(.80, .815, .845) * white, smoothstep(.35, .85, C));
+    floe = mix(floe, vec3(.52, .55, .59), pools);
+    return vec4(mix(vec3(.55, .565, .59), floe, part / max(cover, 1e-4)), cover);
+}
+
+// Snow and ice of the present date: the colour, and the part of the pixel that they cover. `base` is the colour of the ground
+// in the units of the map, `m` the height in metres, `rough` the difference of the heights inside one pixel, and `toPole`
+// the slope of the ground: above zero it goes down to the pole, thus the ground gets less light. `kind` tells which part of
+// the pixel is a glacier, and if its water is a lake. In winter the function also makes the grass brown.
+vec4 winter(vec3 p, vec2 uv, vec3 across, vec3 along, vec2 kind, float old, float m, float rough, float toPole,
+            inout vec3 base) {
+    float rise, glacier = kind.x, light = lightOf(base), foot = max(length(across), length(along)), lon = (uv.x - .5) * 2. * PI;
+    vec4 now = seasonAt(uv, rise);
+    float water = smoothstep(.0, .035, base.b - base.r * 1.08) * smoothstep(.22, .1, base.r) * (1. - glacier);
+    float T = now.b - .0065 * max(m, 0.); // the air at the ground
+    vec4 land = vec4(0), ice = vec4(0);
+
+    if (water < 1.) {
+        // 1. Snow on the ground. The model gives the height at which the snow starts.
+        vec3 place = textureLod(uSeasons, vec3(uv, 2.), 0.).rgb;
+        float ragged = 0., flat_ = 1. - smoothstep(.1, .5, place.x);
+        // Storms bring new snow only where the air is cold enough. Where the line stands in warm air, only the rest of the
+        // winter snow lies above it. Then all parts of the edge are up to 2.5 times smaller, see SnowYear::snowBelt().
+        float belt = clamp((7.5 - (now.b - .0065 * now.r)) / 6.5, .4, 1.), above = (m - now.r) / belt;
+        // The colour of ground under snow. Trees stand above the snow: a snowy forest is dark grey, and only open land is
+        // white. Forests are dark in the map too, thus the map says how white the snow looks (a fit to NASA pictures).
+        vec3 fresh = clamp(.07 + 3.3 * light + .55 * min(base.b / max(base.g, 1e-4), 1.), .20, .86) * vec3(1, 1, 1.04);
+        if (abs(above) < 3200.) {
+            ragged = (quickSum(p * 130., 3) - .4375) * 700. * smoothstep(.008, .003, foot) +
+                     (quickSum(p * 1000., 3) - .4375) * mix(350., 150., flat_) * smoothstep(.0012, .0003, foot);
+            // Storms, most of all on flat land. In the mountains the height decides. New snow lies in wide, loose fields. In
+            // the spring the line moves up and only its edge melts, thus the edge is two times sharper.
+            above += storms(p, lon) * mix(500., 2300., flat_) * mix(1., .5, smoothstep(-50., 200., rise));
+            // Dark valleys and forests lose their snow first, and bright open land keeps it.
+            float level = log2(max(max(length(gAcross * uTexSize.x), length(gAlong * uTexSize.x)), 1.)) + 3.;
+            vec3 wide = textureLod(uDay, uv, level).rgb;
+            above += clamp(light - lightOf(wide), -.12, .12) * 2500. * (1. - max(whiteness(wide), old));
+            // Ground that leans to the pole keeps its snow longer. In the Alps this makes 170 m between the two sides.
+            above += ragged + clamp(toPole * 1000., -100., 100.) / belt;
+        }
+        float soft = mix(350., 220., flat_) + .4 * rough / belt, snow = smoothstep(-soft, soft, above);
+
+        // 2. Glaciers. They cool the air above them, thus their snow line lies lower. Below it the old ice comes out in bands,
+        //    as in Greenland in July: blue and wet, then grey with lakes, then dark where dust lies on it, and light again at
+        //    the border.
+        float deep = now.r - 250. - m - ragged;
+        vec3 old_ = mix(vec3(.84, .86, .90), vec3(.70, .80, .88), smoothstep(-120., 100., deep));
+        old_ = mix(old_, vec3(.61, .65, .69), smoothstep(150., 400., deep));
+        old_ = mix(old_, vec3(.36, .37, .41), smoothstep(450., 700., deep) * .85);
+        old_ = mix(old_, vec3(.55, .60, .64), smoothstep(850., 1150., deep));
+        land = vec4(mix(fresh, old_, glacier / max(glacier + (1. - glacier) * snow, 1e-4)), glacier + (1. - glacier) * snow);
+
+        // 3. Grass, fields and forests without leaves are brown in the cold months. Fir trees stay dark green, and a desert
+        //    has nothing to lose. The plants are half brown when the air is 1.8 degrees colder than in their warmest month,
+        //    or at 13 degrees (a fit to twelve NASA pictures, see SnowYear::places).
+        float half_ = min(place.y - .0065 * max(m, 0.) - 1.8, 13.3);
+        float dead = smoothstep(half_ + 6., half_ - 6., T) * place.z * smoothstep(.035, .08, light) *
+                     smoothstep(1.15, .95, base.r / max(base.g, 1e-4)) * (1. - water) * (1. - glacier);
+        base = mix(base, vec3(1.29, 1.14, .80) * light + vec3(.002, .005, .012), dead);
+    }
+    float lake = smoothstep(.35, .65, kind.y);
+    if (water > 0. && lake < 1. && now.g > -4.) ice = seaIce(p, uv, across, along, now, m, foot) * vec4(1, 1, 1, 1. - lake);
+    if (water > 0. && lake > 0. && now.a > -1.) {
+        // 4. Ice on the lakes. It has snow on it, and in the spring it becomes grey and wet. A large lake freezes in fields.
+        float C = smoothstep(-1., 2., now.a), order = orderOf(quickSum(p * 110., 4), .468, .096);
+        vec3 c = mix(vec3(.84, .85, .88), vec3(.55, .60, .65), smoothstep(-3., 4., T));
+        ice = mix(ice, vec4(c, mix(iceOf(order, C, .35), C, smoothstep(.001, .003, foot))), lake);
+    }
+    float cover = mix(land.a, ice.a, water);
+    return vec4(mix(land.rgb * land.a, ice.rgb * ice.a, water) / max(cover, 1e-4), cover);
+}
+
 // Places where something hit the planet: a crater with a bright rim and rays of thrown rock. Fresh ones glow.
 void scars(vec3 p, bool gas, inout vec3 base, inout vec3 bump, inout float sea, inout vec3 glow) {
     for (int i = 0; i < uScars; ++i) {
@@ -700,12 +956,16 @@ void main() {
         float sea = 0., cloud = 0., cloudShade = 1., cloudLight = 0., h = 0., dust = 1.;
 
         // 1. The surface: colour, relief, water
+        float ground = 0., rough = 0., toPole = 0.; // height in m, its difference in one pixel, slope down to the pole
         if (uRelief > 0.) {
-            h = heightAt(p);
+            ground = metres(p);
+            h = (uEarth == 1 && uFloor == 0 ? max(ground, 0.) : ground) * uRelief;
             float hx = heightAt(normalize(p + ea * e)) - heightAt(normalize(p - ea * e)),
                   hy = heightAt(normalize(p + no * e)) - heightAt(normalize(p - no * e));
             bump = normalize(n - (ea * hx + no * hy) / (2. * e));
             hills = reliefShadow(p, h, sun, nl, e * 1.3);
+            rough = (abs(hx) + abs(hy)) * .5 / uRelief;
+            toPole = -hy / uRelief / (2. * e * 6.371e6) * sign(p.z);
         }
         if (uHasTex == 1) {
             base = look(uDay, uv).rgb * uTint;
@@ -717,8 +977,20 @@ void main() {
                       hy = dot(look(uDay, uv + b).rgb - look(uDay, uv - b).rgb, w);
                 bump = normalize(n - (ea * hx + no * hy) * .8 * smoothstep(.02, .002, foot));
             }
-            // The map has no details below its pixel size. Add small noise when the camera is near.
-            float zoomed = smoothstep(4., .7, foot * uTexSize.x / (2. * PI));
+            vec4 white = vec4(0); // the snow and the ice: colour, and the part of the pixel that they cover
+            if (uEarth == 1 && uSeason.x > 0.) {
+                vec2 kind = look(uGlaciers, uv).ra;
+                float old;
+                vec3 clean = bare(base, uv, ground, p.z, kind.x, old);
+                white = winter(p, uv, across * foot, along * slant, kind, old, ground, rough, toPole, clean);
+                white.a *= uSeason.x;
+                base = mix(base, clean, uSeason.x);
+                // White slopes throw light on each other, thus their shadows are weak.
+                bump = normalize(mix(bump, n, .5 * white.a));
+                hills = mix(hills, 1., .35 * white.a);
+            }
+            // The map has no details below its pixel size. Add small noise when the camera is near. Snow is smooth.
+            float zoomed = smoothstep(4., .7, foot * uTexSize.x / (2. * PI)) * (1. - .85 * white.a);
             if (zoomed > 0. && uKind < 1.5) {
                 float s = uTexSize.x * .22;
                 float d = fbm(q0 * s, 4) - .47;
@@ -732,6 +1004,8 @@ void main() {
                 base = max(base - vec3(.002, .005, .012), 0.);
                 base = mix(base * vec3(1.06, 1., .86), base * vec3(.42, .5, .5), sea);
                 if (!moved) glow = pow(look(uNight, uv).rgb, vec3(1.35)) * vec3(1., .74, .42) * 1.5;
+                base = mix(base, white.rgb, white.a);
+                sea *= 1. - white.a;
             }
             if (moved || uFloor == 1) {
                 vec4 d = crustAt(p);

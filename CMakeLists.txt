@@ -85,7 +85,7 @@ if(EDITOR)
   target_link_libraries(CosmosEditor PRIVATE qc_engine)
 endif()
 
-# 5. A tool that converts public map files into textures. "tools/fetch_data.py maps" uses it.
+# 5. A tool that converts public map files into textures. tools/fetch_data.py and tools/fetch-seasons.ps1 use it.
 add_executable(maptool tools/maptool.cpp ${MANIFEST})
 target_include_directories(maptool PRIVATE third_party)
 
@@ -96,6 +96,11 @@ target_link_libraries(qc_tests PRIVATE qc_physics)
 # Each file in tests/robot is also a test: a robot opens the complete program without a window and uses the menus
 # with the mouse. These tests need a graphics card. "ctest -L robot" starts only them.
 file(GLOB ROBOT CONFIGURE_DEPENDS tests/robot/*.txt)
+# The snow needs the large maps, and these are not in Git. Without the map pack the two scripts of the snow cannot pass.
+if(NOT EXISTS ${CMAKE_SOURCE_DIR}/assets/textures/h_earth.png)
+  message(STATUS "No map pack in assets/textures: the robot tests of the seasons are left out")
+  list(FILTER ROBOT EXCLUDE REGEX "/seasons[^/]*[.]txt$")
+endif()
 foreach(file ${ROBOT})
   get_filename_component(name ${file} NAME_WE)
   add_test(NAME robot_${name} COMMAND QuantumCosmos --play ${file} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
@@ -108,7 +113,7 @@ if(EDITOR)
 endif()
 # The groups of the unit tests. They read the folders data and wiki, thus they run in the project folder.
 # A portable build holds no path of this project, and then only this working folder finds the files.
-foreach(group folding assembly tissue embryo cell files layers wiki orbits relativity ephemeris moons quantum tdse nuclear nucleus eclipse structure galaxy chemistry reactions soup life lipids accretion formation impacts plates drift collide sandbox moonbirth systems game extreme rules restart damage weather worlds handles live earth cloudlook shapes ink lifecycle pacing steady quality wormparts)
+foreach(group folding assembly tissue embryo cell files layers wiki orbits relativity ephemeris moons quantum tdse nuclear nucleus eclipse structure galaxy chemistry reactions soup life lipids accretion formation impacts plates drift collide sandbox moonbirth systems game extreme rules restart damage weather worlds handles live earth seasons cloudlook shapes ink lifecycle pacing steady quality wormparts)
   add_test(NAME ${group} COMMAND qc_tests ${group} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 endforeach()
 

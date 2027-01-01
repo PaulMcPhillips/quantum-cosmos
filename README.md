@@ -58,7 +58,7 @@ You need:
 - Windows 10 (version 1903 or later) or Windows 11, and a graphics card with OpenGL 4.5. The program was tested
   with a GeForce RTX 2060 SUPER.
 - Visual Studio with the workload "Desktop development with C++".
-- Python 3, but only to download the maps of the planets again.
+- Python 3, but only to build the maps of the planets or the climate files of the Earth again.
 
 Build and start:
 
@@ -107,8 +107,8 @@ python tools/fetch_data.py textures maps
 ```
 
 This downloads approximately 1.7 GB from the servers of Solar System Scope, NASA, USGS and NOAA.
-Without the maps the program also starts, but the planets have invented surfaces, and the geological past has no
-continents.
+Without the maps the program also starts, but the planets have invented surfaces, the geological past has no
+continents, and the Earth has no snow and no sea ice.
 
 ## Scenes
 
@@ -130,7 +130,7 @@ different scene.
 | Worm | 10⁻⁴ m | The measured embryo of the worm *C. elegans*: every one of its 1332 cells on its real path, with its family and its work in the animal. |
 | Forge | 10⁴ to 10¹⁰ m | Select the elements and the mass. The equations decide if you get an asteroid, a planet, a star, a white dwarf, a neutron star or a black hole. The distance from the Sun decides about seas, ice and clouds. |
 | Planet formation | 10¹² m | A disc of rocks, ice and gas becomes a planetary system in some minutes. Send its planets to the Forge, and from there into the solar system. |
-| Universe | 10⁶ to 10²¹ m | The real solar system, 109 400 real stars and the Milky Way. This scene also has the plate tectonics. |
+| Universe | 10⁶ to 10²¹ m | The real solar system, 109 400 real stars and the Milky Way. This scene also has the plate tectonics, the weather, and the seasons with their snow and ice. |
 | Black hole | 10⁴ to 10¹³ m | The light goes on curved paths. Send stars to the hole, and compare your clock with a clock on the Earth. |
 | Galaxies | 10²² m | The graphics card calculates the gravity between all pairs of 40 960 particles. Each particle stands for two million suns. The picture draws several stars for each particle: more stars and less soft light make a sharper galaxy. |
 | Sandbox | 10⁴ to 10¹⁵ m | The mini-game: build your own planetary systems. |
@@ -164,6 +164,7 @@ The option `--film` starts the tour at once, and `--stop N` starts it at stop N.
 | T | Show the borders and the motion of the plates |
 | P, L | Show paths, names |
 | H, F1, F2, F11 | Hide the menu, help, the wiki, full screen on or off |
+| Esc | End the year view of the Earth or the tool in use. If there is none, leave the full screen |
 | Tour (button) | The guided film from the quark to the galaxy |
 
 The time slider at the bottom goes to any time of the simulation. When a time is not calculated yet, the
@@ -181,7 +182,7 @@ years) and the embryo of the worm (the measurement ends after 379 minutes; after
 
 ## The built-in wiki
 
-The key **F2** opens a wiki with 68 articles: how to use the game and the editor, what each scene shows,
+The key **F2** opens a wiki with 69 articles: how to use the game and the editor, what each scene shows,
 the equations behind it, and where the data come from. The editor holds the same wiki in its panel
 **Wiki**.
 
@@ -257,6 +258,27 @@ move.
 The model runs on its own thread, thus the picture does not wait for it. The article "The model of the weather" in the
 wiki explains the equations.
 
+## Snow and ice through the year
+
+Open Universe, go near to the Earth and press "Europe" in the section "Snow and ice".
+
+![One year from two sides](docs/seasons.jpg)
+*January, April, July and October from two sides, without clouds. The short white line shows the axis of the Earth: in July
+the north leans to the Sun.*
+
+- **One year in 45 seconds.** In the autumn the snow comes over Canada and Siberia, and in the spring it goes back. The
+  ice on the Arctic Ocean follows some weeks later. A chart shows both areas, and a click on it chooses a date.
+- **Why there are seasons.** The axis of the Earth leans by 23.4 degrees and always points to the same stars. The distance
+  to the Sun does little: the Earth is nearest to the Sun in January.
+- **A model that starts with measurements.** The temperature and the sea ice of each month come from NOAA, the rain from
+  rain gauges (GPCC), and its pattern in the mountains from CHELSA. An account of the snow for 24 heights says what
+  falls, what melts and what goes into dry air. Lakes freeze by the law of Stefan.
+- **What if?** Set the tilt of the axis to zero, and the seasons end. Make the Earth two degrees warmer, and the Arctic
+  Ocean loses all its ice in September.
+
+The article "Snow and ice through the year" in the wiki explains the equations and compares them with satellites and
+weather stations.
+
 ## Sandbox
 
 1. Select a type of object on the page "Launch", for example a rocky planet, a star or a ring of debris.
@@ -330,7 +352,7 @@ objects and its changes in the time, thus a file is small and a person can read 
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Test
 ```
 
-This starts 51 groups with more than 800 checks of the physics and of the game rules. They compare the results
+This starts 52 groups with more than 1000 checks of the physics and of the game rules. They compare the results
 with measured values, published papers or exact solutions. Some of them:
 
 | Check | Result | Reference |
@@ -359,11 +381,15 @@ with measured values, published papers or exact solutions. Some of them:
 | Worm embryo: cells at the end of the measurement | 592 | 592 tracks |
 | Rain on the Earth, mean of the planet, January and July | 2.8 and 2.4 mm in one day | 2.7 mm |
 | Part of the Earth under cloud, as a satellite counts it | 0.62 and 0.62 | 0.67 |
+| Snow on the land of the north, January and July | 45.0 and 2.3 million km² | 46.9 and 3.7 (Rutgers Global Snow Lab) |
+| Snow line in the Alps, January and July | 810 and 2620 m | 730 and 2690 m (Hüsler 2014, Matiu 2021) |
+| Days on which 20 lakes freeze and open, mean error | 14 and 15 days | published dates |
 | Termination shock of the solar wind | 94.8 au | 94 au (Voyager 1, 2004) |
 | Heliopause, the border of the bubble | 121.4 au | 121.6 au (Voyager 1, 2012) |
 
 A robot can test the complete program. It presses the buttons, solves missions, reads the values in the menu
-and measures the brightness of the picture. This needs a graphics card:
+and measures the brightness of the picture. This needs a graphics card, and the three scripts of the snow also need the
+map pack:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Robot
@@ -435,6 +461,9 @@ The program is `QuantumCosmos.exe` in the build folder.
 - **The weather is not a forecast.** The climate, the seasons and the kinds of storms agree with measurements, but a
   storm of the model never existed at that date. One cell of the model is about 300 km wide. The smaller eddies of
   the air appear at random places, and a photo of the satellites gives the smaller shapes of the clouds.
+- **The snow shows the mean year** of 1981 to 2010, and never a real day. Today the Arctic has less ice. The highest
+  mountains of Asia have too little snow from spring to autumn, and the dry Andes have too much. Glaciers and ice
+  sheets do not grow or shrink.
 - **Collisions in the sandbox** use formulas that fit published simulations. Each piece of debris stands for
   many small ones. New moons get 0.5 to 0.8 of the published mass. Two white dwarfs hit each other directly,
   not after a long spiral. The time until the gas of a broken star falls into a black hole is an estimate. No
@@ -463,7 +492,7 @@ The code has three layers. A layer uses only the layers above it in this table.
 | `wiki` | | The articles of the built-in wiki: one text file for each article |
 | `web` | `quantumcosmos` (page) | The browser version: one file with a WebGL2 renderer for the solar system, and the page around it |
 | `tests` | | `tests.cpp` for the physics, `robot/` for the complete program |
-| `tools` | | `fetch_data.py` downloads the public data, `maptool.cpp` converts maps, `package.ps1` builds a release, `build-web.ps1` builds the browser version |
+| `tools` | | `fetch_data.py` downloads the public data, `fetch-climate.ps1` and `fetch-seasons.ps1` build the climate and the seasons of the Earth, `maptool.cpp` converts maps, `package.ps1` builds a release, `build-web.ps1` builds the browser version |
 
 Good files to start with: `engine/physics/orbit.h` (gravity), `engine/physics/tdse.h` (Schrödinger equation),
 `engine/physics/sandbox.h` (collisions, tides), `engine/physics/tissue.h` (how cells build an embryo),
@@ -496,11 +525,11 @@ the menu "New world" and in the file format.
 ## Data and licences
 
 The source code is under the **MIT licence**: see [LICENSE](LICENSE). This covers the programs, the shaders
-and the tools, but not the data. Each set of data keeps the licence of its source. Seven of them have a
+and the tools, but not the data. Each set of data keeps the licence of its source. Nine of them have a
 licence with conditions: the star catalogue (CC BY-SA 4.0), the plates of today (ODC-By), and with CC BY 4.0
-the planet maps, the photo of the clouds, the plates of the last 1000 million years, and the paths and the
-names of the cells of the worm. Name the source and the licence when you use them, and say what you changed. A
-changed star catalogue must also keep its licence.
+the planet maps, the photo of the clouds, the map of the lakes, the rain of GPCC, the plates of the last 1000
+million years, and the paths and the names of the cells of the worm. Name the source and the licence when you use
+them, and say what you changed. A changed star catalogue must also keep its licence.
 
 | Data | Source | Licence |
 |---|---|---|
@@ -516,6 +545,13 @@ changed star catalogue must also keep its licence.
 | Plates of today | PB2002, Bird 2003, digital version of H. Ahlenius | ODC-By |
 | Earthquakes, volcanoes | USGS, NOAA NCEI | Public domain |
 | Sea temperature and rainfall of the Earth, by month | NOAA PSL, OISST v2 and GPCP v2.3, 1981-2010 mean | Public domain |
+| Air temperature over land and sea ice of the Earth, by month | NOAA PSL, [GHCN_CAMS](https://psl.noaa.gov/data/gridded/data.ghcncams.html), 1981-2010 mean, and [OISST v2](https://psl.noaa.gov/data/gridded/data.noaa.oisst.v2.html), 1982-2010 mean | Public domain |
+| Rain and snow over land, by month | Deutscher Wetterdienst, GPCC Precipitation Climatology 2022, 1981-2010, [doi 10.5676/DWD_GPCC/CLIM_M_V2022_100](https://doi.org/10.5676/DWD_GPCC/CLIM_M_V2022_100) | CC BY 4.0 |
+| Pattern of the rain in the mountains, and humidity, by month | [CHELSA V2.1](https://www.chelsa-climate.org), 1981-2010, Karger and others 2017 | CC0 |
+| Glaciers and ice shelves | [Natural Earth](https://www.naturalearthdata.com) | Public domain |
+| Lakes, in `data/earth_glaciers.png`: made from the planet map | Solar System Scope (INOVE) | CC BY 4.0 |
+| Ground of the Earth without snow, `data/earth_ground.jpg`: made from 12 monthly pictures | NASA Earth Observatory, [Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation) (Reto Stöckli) | Public domain |
+| Ice on the sea, `data/earth_ice.jpg`: a satellite picture from 21 April 2016 | [NASA Worldview](https://worldview.earthdata.nasa.gov), Global Imagery Browse Services (GIBS), part of ESDIS | Public domain |
 | 29 molecules and machines (proteins, DNA, RNA, virus) | RCSB Protein Data Bank | CC0 |
 | Genome of the cell JCVI-syn3A (CP016816.2) | GenBank, NCBI | Public domain |
 | Paths of the 1332 cells of the worm embryo | Moyle and others 2021, [Zenodo 6460375](https://zenodo.org/records/6460375) | CC BY 4.0 |

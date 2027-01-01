@@ -69,6 +69,8 @@ struct SunClimate {
     double seaNow = 0;   // the same for the sea
     double landNear = 0; // extra warmth because the planet is near its star now, K
     double seaNear = 0;
+    double landSwing = 0, seaSwing = 0; // how strong the season is at the pole, K
+    double landLag = 0, seaLag = 0;     // how much later than the light it comes, as an angle of the orbit
     double lapse = .0065; // how much colder each metre of height is, K/m
     double ice = 10;      // how much colder the ground becomes under ice that does not melt, K
 

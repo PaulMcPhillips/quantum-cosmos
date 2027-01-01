@@ -13,7 +13,8 @@ WHAT YOU GET
   m_*                the maps of 13 moons, Pluto and Charon
 
   The program reads the maps from assets\textures. Without them it invents the
-  surfaces from noise, thus the planets look plausible but not real.
+  surfaces from noise, thus the planets look plausible but not real. The snow
+  and the ice of the Earth also need these maps.
 
 SOURCES AND LICENCES
   assets\textures\README.md in this zip names each file, its source and its

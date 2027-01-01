@@ -21,6 +21,7 @@
 #include "engine/core/steady.h"
 #include "engine/core/quality.h"
 #include "engine/physics/pacing.h"
+#include "engine/physics/seasons.h"
 #include "engine/physics/folding.h"
 #include "engine/physics/tissue.h"
 #include "engine/physics/embryo.h"
@@ -31,6 +32,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <regex>
 #include <thread>
 #include <chrono>
 #include <cstdio>
@@ -2780,7 +2782,10 @@ static void damage() {
         {{"plates_now.csv", "plates_now.bin", "plate_steps.csv"}, today},
         {{"plates_now.bin", "plates_now.csv", "plate_steps.csv"}, today},
         {{"plate_steps.csv", "plates_now.csv", "plates_now.bin"}, today},
-        {{"earth_height.bin"}, [](const std::string &f) { return EarthHeights().load(f); }}};
+        {{"earth_height.bin"}, [](const std::string &f) { return EarthHeights().load(f); }},
+        {{"earth_climate.bin"}, [](const std::string &f) { return EarthClimate().load(f); }},
+        {{"earth_seasons.bin", "earth_height.bin"},
+         [](const std::string &f) { return EarthYear().load(f); }}};
     Rng random{7};
     for (auto &p : parts) {
         std::ifstream in(from / p.files[0], std::ios::binary);
@@ -3266,6 +3271,30 @@ static void wikitext() {
             ++missing;
         }
     check("every scene and every space has an article", missing == 0, missing);
+
+    // The "(?)" of a menu names an article in the code. An unknown name draws nothing, thus nobody would see
+    // the mistake. This part reads the code and looks for each name that has the form of an article.
+    {
+        namespace fs = std::filesystem;
+        const std::regex name("\"((?:maths|scene|engine|game|editor)-[a-z0-9-]+)\"");
+        int names = 0, unknown = 0;
+        std::error_code e;
+        for (const char *folder : {"engine", "game", "editor"})
+            for (auto &f : fs::recursive_directory_iterator(fs::path(dataDir()).parent_path() / folder, e)) {
+                if (f.path().extension() != ".cpp" && f.path().extension() != ".h") continue;
+                std::ifstream in(f.path());
+                const std::string text((std::istreambuf_iterator<char>(in)),
+                                       std::istreambuf_iterator<char>());
+                for (std::sregex_iterator i(text.begin(), text.end(), name), end; i != end; ++i, ++names)
+                    if (!qc::wiki::find((*i)[1].str())) {
+                        printf("     %s: no article %s\n", f.path().filename().string().c_str(),
+                               (*i)[1].str().c_str());
+                        ++unknown;
+                    }
+            }
+        check("the code names many articles", names > 40, names);
+        check("  and each of them exists", unknown == 0, unknown);
+    }
 
     // Two names of the same scene lead to one article.
     check("the names of the scenes point to the articles",
@@ -3982,6 +4011,18 @@ static void weather() {
         }
         check("realEarth(): the season of each month (degrees)", season < .8, season);
         check("realEarth(): the light of each month", light < .002, light);
+        // The snow needs the shape of the orbit for the whole year. The Moon pulls the Earth to and fro, thus
+        // the two numbers change a little in each month.
+        double round = 0, turned = 0, light2 = 0;
+        for (int month = 1; month <= 12; ++month) {
+            const StarLight now = lightOn(month, 11);
+            round = std::max(round, std::fabs(now.ecc - .0167));
+            turned = std::max(turned, std::fabs(std::remainder(now.nearAt * deg + 77.1, 360)));
+            light2 = std::max(light2, std::fabs(YearPath(now).lightAt(now.season) / now.light - 1));
+        }
+        check("the orbit is a circle but for 1.67 %", round < .0015, round);
+        check("its nearest point lies 77 degrees before the spring", turned < 5, turned);
+        check("the year of the snow has the same light on that day", light2 < 1e-6, light2);
         // The user can make gravity stronger. A planet on a circle then goes round faster, and its light
         // stays the same.
         const double mu = 1.9 * planets[0].gm, r = k::au_km;
@@ -3989,6 +4030,335 @@ static void weather() {
         near("1.9 times the gravity: the light of a circle stays the same", strong.flux, 340.25, 1e-6);
         near("and the year becomes shorter (days)", strong.yearSeconds / k::day, 365.25 / std::sqrt(1.9),
              1e-3);
+        // With .4 of the gravity the Earth leaves the Sun. Such a way is no orbit, and the snow takes it as a
+        // circle.
+        const double weak = .4 * planets[0].gm;
+        const StarLight leaves =
+            starLight({-r, 0, 0}, {0, std::sqrt(planets[0].gm / r), 0}, weak, dmat3(1), 1, k::epoch);
+        near("a planet that leaves its star keeps the light of today",
+             YearPath(leaves).lightAt(leaves.season), 1, 1e-6);
+
+        // The Moon swings the Earth. yearOf() works with the common centre of both, thus the mean light stays
+        // calm from day to day. An orbit of the Earth alone changes by 0.4 % in two weeks.
+        double calm[2] = {1e9, 0}, alone[2] = {1e9, 0};
+        for (int day = 1; day < 30; ++day) {
+            const double jd = julianDate(2025, 5, day);
+            std::vector<dvec3> r2, v2;
+            e.sample((jd - k::epoch) * k::day, r2, v2);
+            std::vector<Mass> all;
+            for (size_t i = 0; i < planets.size(); ++i)
+                all.push_back({r2[i], v2[i], planets[i].gm, i == 0 ? 1. : 0.});
+            const double one = yearOf(all, 3, bodyRotation(*infoFor("Earth"), jd), jd).flux,
+                         two = lightOn(5, day).flux;
+            calm[0] = std::min(calm[0], one), calm[1] = std::max(calm[1], one);
+            alone[0] = std::min(alone[0], two), alone[1] = std::max(alone[1], two);
+        }
+        check("the Moon does not disturb the mean light of the Earth", calm[1] / calm[0] < 1.0005,
+              calm[1] / calm[0]);
+        check("but it disturbs an orbit that leaves the Moon out", alone[1] / alone[0] > 1.002,
+              alone[1] / alone[0]);
+    }
+
+    // 5b. The year of a planet between several stars. Each case shows the same scene at many moments, and the
+    //     planet must have the same year at all of them. All bodies move on circles.
+    {
+        const double au = k::au_km, sun = k::gmSun_km;
+        // Puts a body on a circle round `centre`. `angle` is its place there, radians
+        auto circle = [](const Mass &centre, double radius, double pull, double angle, double gm,
+                         double suns) {
+            const double speed = std::sqrt(pull / radius);
+            return Mass{centre.at + radius * dvec3(std::cos(angle), std::sin(angle), 0),
+                        centre.way + speed * dvec3(-std::sin(angle), std::cos(angle), 0), gm, suns};
+        };
+
+        // The smallest and the largest year (days) and mean light of the own star (W/m^2), and the largest
+        // error of the season (degrees)
+        struct Span {
+            double year[2] = {1e99, 0}, light[2] = {1e99, 0}, season = 0;
+
+            void add(const StarLight &s, double angle) {
+                const double days = s.yearSeconds / k::day, own = s.flux - s.others;
+                year[0] = std::min(year[0], days), year[1] = std::max(year[1], days);
+                light[0] = std::min(light[0], own), light[1] = std::max(light[1], own);
+                season =
+                    std::max(season, std::fabs(std::remainder(s.season - angle, 2 * k::pi)) * 180 / k::pi);
+            }
+
+            bool calm(double days, double flux, double part) const {
+                return year[0] > days * (1 - part) && year[1] < days * (1 + part) &&
+                       light[0] > flux * (1 - part) && light[1] < flux * (1 + part);
+            }
+        };
+
+        // The north pole leans to +x. A planet at the angle 90 degrees then sees its star to the side of -y,
+        // and this is the start of its spring
+        const double lean = .4091;
+        dmat3 axes(1);
+        axes[2] = {std::sin(lean), 0, std::cos(lean)};
+        axes[1] = {0, 1, 0};
+        axes[0] = glm::cross(axes[1], axes[2]);
+        const double earth = 398600, days = 365.256, flux = 1361. / 4;
+        const int kMoments = 24;
+        auto seasonAt = [](double angle) { return angle - k::pi / 2; };
+
+        // A blue giant of 20 Suns stands 50 au away. It gives the Earth 21 times the light of the Sun, but
+        // the Earth goes round the Sun.
+        Span far;
+        double others = 0;
+        for (int i = 0; i < kMoments; ++i) {
+            const double angle = i * 2 * k::pi / kMoments;
+            const Mass giant{{}, {}, 20 * sun, 52200};
+            const Mass star = circle(giant, 50 * au, 21 * sun, .3, sun, 1);
+            const StarLight s =
+                yearOf({star, circle(star, au, sun + earth, angle, earth, 0), giant}, 1, axes, k::epoch);
+            far.add(s, seasonAt(angle));
+            others = std::max(others, std::fabs(s.others / (flux * 52200 / 2500) - 1));
+            // The day belongs to both stars, and the giant gives nearly all of their light
+            const dvec3 earthAt = star.at + au * dvec3(std::cos(angle), std::sin(angle), 0);
+            const dvec3 to =
+                glm::transpose(axes) *
+                (-earthAt * (52200 * au * au / std::pow(glm::length(earthAt), 3)) + (star.at - earthAt) / au);
+            if (i == 0) near("the brightest star makes the day", s.lon, std::atan2(to.y, to.x), .002);
+        }
+        check("a bright star far away: the Earth keeps its year", far.calm(days, flux, .01), far.light[1]);
+        check("and its seasons (degrees)", far.season < .5, far.season);
+        check("the light of the far star comes on top", others < .05, others);
+
+        // A small star goes round the Sun at .1 au, and the Sun swings with 17 km/s. The planet goes round
+        // both.
+        Span two;
+        for (int i = 0; i < kMoments; ++i)
+            for (int j = 0; j < kMoments; ++j) {
+                const double angle = i * 2 * k::pi / kMoments, turn = j * 2 * k::pi / kMoments;
+                const Mass centre;
+                // Each star has the pull that belongs to its own circle round the centre
+                // Of a pair of 1.2 Suns at .1 au, km/s^2 x ...
+                const double pull = 1.2 * sun / .01 / (au * au);
+                const double a = .1 * au * .2 / 1.2, b = .1 * au / 1.2;
+                const double spin = std::sqrt(pull / (.1 * au)); // radians per second
+                const std::vector<Mass> all{
+                    circle(centre, a, spin * spin * a * a * a, turn + k::pi, sun, 1),
+                    circle(centre, au, 1.2 * sun + earth, angle, earth, 0),
+                    circle(centre, b, spin * spin * b * b * b, turn, .2 * sun, .0057)};
+                two.add(yearOf(all, 1, axes, k::epoch), seasonAt(angle));
+            }
+        check("two stars close together: the planet has one calm year",
+              two.calm(days / std::sqrt(1.2), flux * 1.0057, .01), two.light[1]);
+        check("and calm seasons (degrees)", two.season < .5, two.season);
+
+        // A brown dwarf on a circle of .8 au passes the Earth. For some days its pull is stronger than the
+        // pull of the Sun, but the Earth never goes round it.
+        Span pass;
+        for (int i = -20; i <= 20; ++i) {
+            const Mass star{{}, {}, sun, 1};
+            pass.add(yearOf({star, circle(star, au, sun + earth, 2, earth, 0),
+                             circle(star, .8 * au, 1.05 * sun, 2 + i * k::pi / 180, .05 * sun, .0001)},
+                            1, axes, k::epoch),
+                     seasonAt(2));
+        }
+        check("a brown dwarf that flies past does not change the season (degrees)", pass.season < .5,
+              pass.season);
+
+        // A small planet goes round Jupiter in 7 days. Its year is the year of Jupiter
+        Span moon;
+        for (int i = 0; i < kMoments; ++i) {
+            const double angle = i * 2 * k::pi / kMoments, jupiter = 1.26687e8, width = 1.07e6, small = 5000;
+            const Mass star{{}, {}, sun, 1};
+            const Mass giant = circle(star, 5.2 * au, sun + jupiter, 1, jupiter, 0);
+            moon.add(yearOf({star, circle(giant, width, jupiter + small, angle, small, 0), giant}, 1, axes,
+                            k::epoch),
+                     seasonAt(1));
+        }
+        check("a planet beside Jupiter has the year of Jupiter",
+              moon.calm(days * std::pow(5.2, 1.5), flux / 5.2 / 5.2, .01), moon.year[1]);
+
+        // The Earth goes round a second Jupiter at 1 au, and the blue giant stands 50 au away. The pull of
+        // the heavy companion is no disturbance of the year: both go round the Sun together.
+        Span both;
+        for (int i = 0; i < kMoments; ++i) {
+            const double angle = i * 2 * k::pi / kMoments, jupiter = 1.26687e8, width = 1.07e6;
+            const Mass giant{{}, {}, 20 * sun, 52200};
+            const Mass star = circle(giant, 50 * au, 21 * sun, .3, sun, 1);
+            const Mass heavy = circle(star, au, sun + jupiter, 1, jupiter, 0);
+            both.add(yearOf({star, circle(heavy, width, jupiter + earth, angle, earth, 0), giant, heavy}, 1,
+                            axes, k::epoch),
+                     seasonAt(1));
+        }
+        check("a planet with a heavy companion keeps its year below a brighter far star",
+              both.season < .5 && both.calm(days, flux, .01), both.year[1]);
+
+        // A dark or faint star holds the Earth, 1.5 au from the Sun, and the Earth goes round it in some
+        // weeks. Nearly all light comes from the Sun. Thus both go round the Sun in one calm year.
+        struct Dark {
+            const char *name;
+            double mass, suns, width; // masses and light of the Sun, au
+        };
+
+        for (const Dark &d :
+             {Dark{"the Earth beside a neutron star has the seasons of the Sun", 1.4, 1e-5, .1},
+              Dark{"the Earth beside a brown dwarf: the same", .05, 1e-4, .1},
+              Dark{"the Earth beside a red dwarf with a quarter of the light: the same", .15, .003, .15}}) {
+            Span dark;
+            for (int i = 0; i < kMoments; ++i) {
+                const Mass star{{}, {}, sun, 1};
+                const Mass heavy = circle(star, 1.5 * au, (1 + d.mass) * sun, 1, d.mass * sun, d.suns);
+                const Mass small =
+                    circle(heavy, d.width * au, d.mass * sun + earth, i * 2 * k::pi / kMoments, earth, 0);
+                dark.add(yearOf({star, small, heavy}, 1, axes, k::epoch), seasonAt(1));
+            }
+            check(d.name,
+                  dark.season < .5 &&
+                      dark.calm(days * std::pow(1.5, 1.5) / std::sqrt(1 + d.mass), flux / 2.25, .01),
+                  dark.season);
+        }
+
+        // The usual neutron star of the Forge is heavier than the Sun and gives a quarter of its light. It
+        // stands as near to the Earth as the Sun. The Earth flies past it, thus the Sun still makes the year.
+        {
+            const Mass star{{}, {}, sun, 1};
+            const StarLight s = yearOf({star, circle(star, au, sun + earth, 2, earth, 0),
+                                        circle(star, 1.5 * au, 2.6 * sun, 2.7, 1.6 * sun, .27)},
+                                       1, axes, k::epoch);
+            const double shift = std::fabs(std::remainder(s.season - seasonAt(2), 2 * k::pi)) * 180 / k::pi;
+            check("a neutron star beside the Earth: the Sun makes the year",
+                  s.others / (s.flux - s.others) < .35, s.others / (s.flux - s.others));
+            check("and its light moves the season by some degrees only", shift < 20, shift);
+        }
+
+        // The usual black hole of the Forge: 14 Suns, 1.5 au from the Sun. It pulls the Earth and the Sun
+        // into different directions, and an orbit round the Sun would be a different one on each day. The
+        // light of the Sun does not change so fast, and the season follows the direction of the Sun.
+        {
+            std::vector<Mass> b{{{}, {}, sun, 1},
+                                circle(Mass{}, au, sun + earth, 1.75, earth, 0),
+                                circle(Mass{}, 1.5 * au, 15 * sun, 3.8, 14 * sun, 0)};
+            double wrong = 0, turned = 0, orbit = 0;
+            for (int day = 0; day <= 10; ++day) {
+                const dvec3 to = b[0].at - b[1].at;
+                const double now = au * au / glm::dot(to, to); // the light of this moment, 1 = at 1 au
+                const StarLight s = yearOf(b, 1, axes, k::epoch);
+                wrong = std::max(wrong, std::fabs(s.flux / (flux * now) - 1));
+                turned = std::max(turned, std::fabs(std::remainder(
+                                              s.season - seasonAt(std::atan2(-to.y, -to.x)), 2 * k::pi)) *
+                                              180 / k::pi);
+                orbit = std::max(
+                    orbit, starLight(to, b[1].way - b[0].way, sun + earth, axes, now, k::epoch).flux / flux);
+                // One day of free fall, in steps of ten minutes: half a kick, a move, half a kick
+                for (int step = 0; step < 144; ++step) {
+                    auto kick = [&] {
+                        for (size_t i = 0; i < 3; ++i)
+                            for (size_t j = 0; j < 3; ++j)
+                                if (const dvec3 d = b[j].at - b[i].at; i != j)
+                                    b[i].way += d * (300 * b[j].gm / std::pow(glm::length(d), 3));
+                    };
+                    kick();
+                    for (Mass &m : b) m.at += m.way * 600.;
+                    kick();
+                }
+            }
+            check("beside a black hole the light of the moment counts", wrong < .02, wrong);
+            check("and the season follows the direction of the Sun (degrees)", turned < 1, turned);
+            check("an orbit of one moment would give the Earth more than two Suns", orbit > 2, orbit);
+        }
+
+        // Two equal stars, and the planet flies through between them. Another star becomes the brightest one,
+        // but the picture must not jump. One step is 1.4 hours.
+        double noon = 0, spring = 0, light = 0;
+        StarLight last;
+        for (int i = 0; i <= 400; ++i) {
+            const StarLight s = yearOf({{{}, {}, sun, 1},
+                                        {{(1.3 + .001 * i) * au, .5 * au, 0}, {30, 0, 0}, earth, 0},
+                                        {{3 * au, 0, 0}, {}, sun, 1}},
+                                       1, axes, k::epoch);
+            if (i) {
+                noon = std::max(noon, std::fabs(std::remainder(s.lon - last.lon, 2 * k::pi)) * 180 / k::pi);
+                spring = std::max(spring,
+                                  std::fabs(std::remainder(s.season - last.season, 2 * k::pi)) * 180 / k::pi);
+                light = std::max(light, std::fabs(s.flux / last.flux - 1));
+            }
+            last = s;
+        }
+        check("between two equal stars the place of noon does not jump (degrees)", noon < 1, noon);
+        check("nor does the season (degrees)", spring < 1, spring);
+        check("nor does the light", light < .01, light);
+
+        // The Earth flies away from one of two stars, just slower and then just faster than the speed that
+        // sets it free. The orbit of one moment goes from a year of centuries to no year at all. Near another
+        // star this orbit means nothing, and the answer must not jump.
+        double edge = 0, span = 0;
+        for (int i = 0; i <= 200; ++i) {
+            const double escape = std::sqrt(2 * (sun + earth) / (.875 * au));
+            const StarLight s = yearOf({{{}, {}, sun, 1},
+                                        {{.875 * au, 0, 0}, {0, escape * (.97 + .0003 * i), 0}, earth, 0},
+                                        {{1.3 * au, 1.54 * au, 0}, {}, sun, 1}},
+                                       1, axes, k::epoch);
+            if (i) {
+                edge = std::max(edge, std::fabs(s.flux / last.flux - 1));
+                span = std::max(span, std::fabs(std::log(s.yearSeconds / last.yearSeconds)));
+            }
+            last = s;
+        }
+        check("at the edge between an orbit and a flight the light does not jump", edge < .02, edge);
+        check("nor does the length of the year", span < .05, span);
+
+        // A second star comes from 5 au to 1.1 au, in steps of a twentieth of a percent. First the orbit
+        // round the Sun is calm, then it is wild, and a heavy star can take over. All changes are soft, also
+        // when the Earth goes backwards. The season and the tilt are two angles of one arrow, the north pole.
+        // The test measures how far the end of this arrow moves in the plane of the orbit.
+        struct Second {
+            double mass, suns; // masses and light of the Sun
+        };
+
+        double step = 0, longer = 0, turn = 0;
+        for (const Second &q : {Second{1, 1}, Second{1.6, .27}, Second{2, 11}})
+            for (double angle : {2.5, 3.2, 5., -2.5, -5.}) { // below zero: the Earth goes backwards
+                StarLight before;
+                dvec3 pole{0};
+                for (int i = 0; i <= 3000; ++i) {
+                    const double far = 5 * std::pow(1.1 / 5, i / 3000.) * au;
+                    const Mass sunNow{{}, {}, sun, 1};
+                    Mass planet = circle(sunNow, au, sun + earth, 2, earth, 0);
+                    if (angle < 0) planet.way = -planet.way;
+                    const StarLight s = yearOf(
+                        {sunNow, planet,
+                         circle(sunNow, far, (1 + q.mass) * sun, std::fabs(angle), q.mass * sun, q.suns)},
+                        1, axes, k::epoch);
+                    const dvec3 now = std::sin(s.tilt) * dvec3(std::cos(s.season), std::sin(s.season), 0);
+                    if (i > 0) {
+                        step = std::max(step, std::fabs(std::log(s.flux / before.flux)));
+                        longer = std::max(longer, std::fabs(std::log(s.yearSeconds / before.yearSeconds)));
+                        turn = std::max(turn, glm::distance(now, pole) * 180 / k::pi);
+                    }
+                    before = s;
+                    pole = now;
+                }
+            }
+        check("a second star comes near: the light does not jump", step < .03, step);
+        check("nor does the length of the year", longer < .07, longer);
+        check("nor do the seasons (degrees)", turn < .5, turn);
+
+        // The Sun alone. The Earth becomes faster and faster at the nearest point of its orbit. The orbit
+        // becomes a long, narrow one, and in the end the Earth flies away. Its distance is always 1 au. Thus
+        // the climate must always get the light of 1 au for this moment, whatever the mean of the year is.
+        double opens = 0, wrong = 0;
+        for (int i = 0; i <= 1000; ++i) {
+            const double speed = std::sqrt((sun + earth) / au) * (1.3 + .0002 * i); // a circle has 1
+            const StarLight s =
+                yearOf({{{}, {}, sun, 1}, {{au, 0, 0}, {0, speed, 0}, earth, 0}}, 1, axes, k::epoch);
+            if (i) opens = std::max(opens, std::fabs(std::log(s.flux / last.flux)));
+            wrong = std::max(wrong, std::fabs(s.flux * YearPath(s).lightAt(s.season) / flux - 1));
+            last = s;
+        }
+        check("a narrow orbit opens: the mean light does not jump", opens < .1, opens);
+        check("and the light of this moment is always right", wrong < 1e-4, wrong);
+
+        // No star, and a planet without mass
+        check("without a star the answer is finite",
+              std::isfinite(yearOf({Mass{}, Mass{{au, 0, 0}, {}, earth, 0}}, 1, axes, k::epoch).flux));
+        const Mass star{{}, {}, sun, 1};
+        near("a planet without mass has a year too (days)",
+             yearOf({star, circle(star, au, sun, 1, 0, 0)}, 1, axes, k::epoch).yearSeconds / k::day, days,
+             .01);
     }
 
     // 6. The climate. It follows from the light alone: how much there is, and where it falls.
@@ -4047,6 +4417,24 @@ static void weather() {
         // Without a tilt there is no season.
         check("no tilt, no season",
               std::fabs(climateOf(1, 0, 91).land(x, 0) - climateOf(1, 0, 274).land(x, 0)) < .01);
+        // A second star far away gives half as much light as the Sun. It stands over the same latitude all
+        // year. Thus it warms the planet, but it makes no summer. Mars has an orbit that is less round than
+        // the orbit of the Earth, and with that orbit only the light of the Sun changes, by 45 %.
+        {
+            StarLight one = sun, two;
+            one.flux = earth.flux, one.ecc = .0934;
+            one = one.after(0, 0);
+            two = one;
+            two.others = earth.flux / 2, two.flux = one.flux + two.others;
+            SunClimate alone, pair;
+            alone.make(earth, one);
+            pair.make(earth, two);
+            check("a second star far away warms the planet by 40 to 60 K",
+                  pair.T0 - alone.T0 > 40 && pair.T0 - alone.T0 < 60, pair.T0 - alone.T0);
+            near("but it makes no summer of its own (K)", pair.landSwing, alone.landSwing, 1e-9);
+            near("its light does not change along the orbit", two.flux * two.withOthers(1.2),
+                 one.flux * 1.2 + two.others, 1e-9);
+        }
         // The length of the day.
         const double dec = 23.44 * k::pi / 180;
         check("80 degrees north has polar night in December",
@@ -5157,6 +5545,762 @@ static void earthWeather() {
     }
 }
 
+// ---- Snow and ice of the Earth, engine/physics/seasons.h
+
+// Days with snow on the ground in each month at 34 weather stations, means of 30 years. The wiki article
+// maths-snow names the sources.
+struct SnowStation {
+    const char *name;
+    double lat, lon, height; // degrees, degrees, m
+    double days[12];         // January to December
+};
+
+static constexpr SnowStation kSnowStations[] = {
+    {"Fairbanks", 64.80, -147.88, 132, {31, 28.5, 31, 21.9, 1, 0, 0, 0, 1, 15.2, 29.3, 31}},
+    {"Utqiagvik", 71.28, -156.78, 9, {31, 28.5, 31, 30, 24.3, 2.1, 0, 0.1, 4.6, 25.6, 30, 31}},
+    {"Minneapolis", 44.88, -93.23, 266, {25.7, 22, 13.3, 2, 0, 0, 0, 0, 0, 0.1, 5.6, 20.9}},
+    {"Chicago", 41.96, -87.93, 205, {16.1, 11.9, 4.6, 0.5, 0, 0, 0, 0, 0, 0, 1.3, 9.2}},
+    {"Denver", 39.76, -104.87, 1611, {10, 9.3, 3.9, 2, 0.2, 0, 0, 0, 0.2, 1.5, 5.4, 10}},
+    {"New York", 40.78, -73.97, 40, {7.9, 9.1, 4, 0.1, 0, 0, 0, 0, 0, 0, 0.2, 2.9}},
+    {"Atlanta", 33.63, -84.44, 308, {0.7, 0.1, 0.1, 0, 0, 0, 0, 0, 0, 0, 0, 0.3}},
+    {"Montreal", 45.47, -73.75, 36, {28.7, 26.4, 20, 2.6, 0, 0, 0, 0, 0, 0.1, 5, 21.2}},
+    {"Winnipeg", 49.92, -97.23, 239, {31, 27.4, 21.9, 3.8, 0.2, 0, 0, 0, 0, 1.2, 15.3, 27}},
+    {"Churchill", 58.74, -94.07, 29, {31, 28.2, 31, 29.8, 20.2, 1.3, 0, 0, 0.4, 13, 28.8, 31}},
+    {"Resolute", 74.72, -94.97, 68, {31, 28.2, 31, 30, 31, 21.9, 1.1, 3.5, 19.4, 30.6, 30, 31}},
+    {"Yellowknife", 62.46, -114.44, 206, {31, 28.3, 31, 25.3, 2.4, 0, 0, 0, 0.3, 12.6, 29.7, 31}},
+    {"Calgary", 51.11, -114.02, 1084, {18.9, 16.3, 12.6, 4.4, 1.4, 0, 0, 0, 0.3, 3.1, 11.6, 17}},
+    {"Goose Bay", 53.32, -60.42, 49, {31, 28.2, 31, 28, 9.7, 0.1, 0, 0, 0, 4.1, 20.4, 29.9}},
+    {"Moscow", 55.83, 37.62, 156, {30, 28, 27, 5, 0, 0, 0, 0, 0, 2, 15, 27}},
+    {"St Petersburg", 59.97, 30.30, 6, {28, 25, 23, 4, 0, 0, 0, 0, 0, 2, 13, 24}},
+    {"Murmansk", 68.97, 33.05, 57, {31, 28, 31, 25, 6, 0.2, 0, 0, 0.3, 11, 26, 31}},
+    {"Omsk", 55.02, 73.38, 122, {31, 28, 31, 9, 0.4, 0, 0, 0, 0, 6, 25, 31}},
+    {"Barnaul", 53.43, 83.52, 184, {31, 28, 31, 11, 0.1, 0, 0, 0, 0.1, 5, 24, 31}},
+    {"Tomsk", 56.50, 84.92, 141, {31, 28, 31, 22, 1, 0, 0, 0, 0.1, 9, 27, 31}},
+    {"Yakutsk", 62.02, 129.72, 101, {31, 28, 31, 26, 1, 0, 0, 0, 1, 19, 29, 30}},
+    {"Khatanga", 71.98, 102.47, 33, {31, 28, 31, 30, 28, 4, 0, 0.3, 7, 29, 30, 31}},
+    {"Dikson", 73.50, 80.42, 42, {31, 28, 31, 30, 31, 18, 0.4, 0.3, 5, 28, 30, 31}},
+    {"Irkutsk", 52.27, 104.32, 469, {29, 26, 27, 5, 1, 0, 0, 0, 0.3, 8, 26, 30}},
+    {"Chita", 52.08, 113.48, 671, {30, 27, 12, 3, 0.5, 0, 0, 0, 0.3, 3, 19, 27}},
+    {"Vladivostok", 43.12, 131.93, 187, {24, 17, 10, 2, 0, 0, 0, 0, 0, 0.5, 7, 18}},
+    {"Astrakhan", 46.28, 48.05, -23, {13, 12, 4, 0, 0, 0, 0, 0, 0, 0, 2, 10}},
+    {"Tromso", 69.65, 18.93, 100, {29.9, 28.3, 31, 29.3, 11.2, 0.3, 0, 0, 0.2, 7.7, 18.4, 26.2}},
+    {"Oslo", 59.94, 10.72, 94, {21.5, 22.1, 19.7, 3.1, 0, 0, 0, 0, 0, 0.4, 3.5, 12.8}},
+    {"Berlin", 52.46, 13.30, 51, {7.1, 6.5, 2.5, 0.3, 0, 0, 0, 0, 0, 0, 1, 3.5}},
+    {"Saentis", 47.25, 9.35, 2502, {30.4, 28, 31, 29.9, 30.9, 27.7, 15.5, 2.5, 9.1, 16.6, 26.2, 30.6}},
+    {"Edinburgh", 55.95, -3.20, 30, {5, 5.3, 1.1, 0.2, 0, 0, 0, 0, 0, 0, 0.5, 1.4}},
+    {"Sapporo", 43.06, 141.33, 17, {31, 28.3, 29.4, 5.1, 0, 0, 0, 0, 0, 0.3, 7.2, 26.7}},
+    {"Tokyo", 35.69, 139.75, 25, {1.4, 1.1, 0.2, 0, 0, 0, 0, 0, 0, 0, 0, 0.1}}};
+
+// The part of the ground under snow in the high mountains of Asia, 25 to 45 N and 70 to 110 E, per cent. Each
+// row is one km of height, from 2 to 3 km up to 5 to 6 km. Seen by MODIS, 2000 to 2006 (Pu, Xu and
+// Salomonson, 2007).
+static constexpr double kHighAsia[4][12] = {
+    {33.8, 30.5, 22.2, 12.3, 5.5, 2.3, 1.2, 1.2, 3.3, 10.3, 20.6, 29.4},
+    {41.3, 40.6, 37.4, 30.0, 20.4, 8.9, 4.4, 4.1, 9.8, 22.9, 35.1, 37.6},
+    {30.4, 31.2, 32.5, 28.3, 24.4, 11.3, 4.9, 4.8, 10.9, 24.2, 29.8, 27.1},
+    {28.3, 32.2, 37.5, 37.0, 36.2, 23.6, 11.1, 11.7, 22.0, 32.8, 31.7, 26.3}};
+
+// The Alps: the height with snow on half of the days, m. The mean of two sources: satellites from 1985 to
+// 2011 (Huesler and others, 2014) and weather stations (Matiu and others, 2021). From July to September only
+// the satellites count, because almost no station stands so high.
+static constexpr double kAlps[12] = {730, 760, 1000, 1380, 1990, 2350, 2690, 2900, 2780, 2390, 1490, 930};
+
+// The Andes: the height with snow on one fifth of the year, m, for each degree from 17 to 34 S. Seen by
+// MODIS, 2000 to 2016 (Saavedra and others, 2018).
+static constexpr double kAndes[17] = {5310, 5090, 5320, 4650, 5245, 5035, 4710, 4978, 5025,
+                                      4978, 5065, 4530, 4338, 3955, 3623, 3348, 3200};
+
+// Lakes: the day of the year on which they freeze and on which the ice opens, 1 = 1 January. 0 = they stay
+// open.
+struct LakeDates {
+    const char *name;
+    double lat, lon;
+    int freeze, open;
+};
+
+static constexpr LakeDates kLakeDates[] = {
+    {"Qinghai", 36.9, 100.2, 356, 96},       {"Nam Co", 30.7, 90.6, 20, 125},
+    {"Siling Co", 31.8, 89, 360, 108},       {"Great Bear", 66, -121, 325, 183},
+    {"Great Slave", 61.3, -114.5, 335, 157}, {"Winnipeg", 50.6, -96.8, 331, 130},
+    {"Baikal, south", 51.8, 105, 15, 140},   {"Baikal, north", 55, 109.3, 10, 152},
+    {"Saimaa", 61.4, 28.4, 342, 126},        {"Inari", 69, 27.8, 319, 156},
+    {"Khanka", 45, 132.4, 324, 110},         {"Lake of the Woods", 49.2, -94.8, 329, 123},
+    {"Nipigon", 49.8, -88.5, 345, 135},      {"Athabasca", 59.2, -109.5, 323, 152},
+    {"Taymyr", 74.5, 102, 268, 196},         {"Balkhash", 46.2, 74.5, 339, 95},
+    {"Onega", 61.7, 35.5, 15, 135},          {"Storsjon", 63.2, 14.3, 350, 135},
+    {"Paijanne", 61.6, 25.5, 5, 125},        {"Mendota", 43.1, -89.4, 354, 95},
+    {"Titicaca", -15.8, -69.3, 0, 0},        {"Van", 38.6, 43, 0, 0},
+    {"Issyk-Kul", 42.4, 77.2, 0, 0},         {"Vanern", 58.9, 13.3, 0, 0}};
+
+// The snow of three mountain regions against the satellites. `timeOf` gives the time of the year for a month,
+// 0 = 1 January. These regions are the hard ones: the rain changes from one side of a mountain to the other,
+// and a part of the snow goes into the dry air (one third in the Alps, one half in Tibet).
+static void mountains(const SnowYear &snow, const EarthYear &year,
+                      const std::function<double(double)> &timeOf) {
+    const double deg = k::pi / 180;
+    auto rms = [](double squares, int count) { return std::sqrt(squares / count); };
+
+    // The mean height of the ground in a cell of one degree, m. -1 = a part of it is sea.
+    auto groundOf = [&](int row, int column) {
+        double sum = 0;
+        for (int q = 0; q < 4; ++q) {
+            const double h = year.height[size_t(2 * row + q / 2) * 720 + size_t(2 * column + q % 2)];
+            if (h <= 0) return -1.;
+            sum += h / 4;
+        }
+        return sum;
+    };
+
+    // The satellites also see the glaciers as white. They cover 2 % of the land from 4 to 5 km and 8 % from 5
+    // to 6 km.
+    static constexpr double kGlaciers[4] = {0, 0, 2, 8}, kLimits[4] = {8, 11, 8, 11};
+    for (int km = 0; km < 4; ++km) {
+        double wrong = 0;
+        printf("        Asia, %d to %d km:", km + 2, km + 3);
+        for (int m = 0; m < 12; ++m) {
+            double land = 0, white = 0;
+            for (int j = 90; j < 130; ++j) // the heights have half a degree for each cell, from 45 N to 25 N
+                for (int i = 140; i < 220; ++i) {
+                    const int h = year.height[size_t(j) * 720 + size_t(i)];
+                    if (h / 1000 != km + 2) continue;
+                    const double lat = (89.75 - .5 * j) * deg;
+                    land += std::cos(lat);
+                    white += std::cos(lat) * snow.snowAt(timeOf(m + .5), (.5 * i + .25) * deg, lat, h);
+                }
+            const double model = 100 * white / land,
+                         real = std::max(kHighAsia[km][m] - kGlaciers[km], 0.) / (1 - kGlaciers[km] / 100);
+            printf(" %2.0f/%-2.0f", model, real);
+            wrong += (model - real) * (model - real);
+        }
+        printf(" %%\n");
+        char name[80];
+        snprintf(name, sizeof name, "the mountains of Asia, %d to %d km: error below %.0f points", km + 2,
+                 km + 3, kLimits[km]);
+        check(name, rms(wrong, 12) < kLimits[km], rms(wrong, 12));
+    }
+
+    // Two neighbour cells of nearly the same height must look alike, or the eye finds the cells of the rain
+    // map on the high plain. Real steps exist: the south side of the Himalaya has ten times the rain of the
+    // north.
+    int pairs = 0, steps = 0;
+    for (int date = 0; date < SnowYear::kDates; ++date)
+        for (int row = 50; row < 63; ++row) // 40 to 27 N, 75 to 103 E
+            for (int column = 75; column < 103; ++column)
+                for (int way = 0; way < 2; ++way) { // the neighbour in the east, and the one in the south
+                    const double a = groundOf(row, column), b = groundOf(row + way, column + 1 - way);
+                    if (a < 0 || b < 0 || std::fabs(a - b) > 300) continue;
+                    auto white = [&](int y, int x) {
+                        return snow.snowAt(double(date) / SnowYear::kDates, (x + .5) * deg, (89.5 - y) * deg,
+                                           (a + b) / 2);
+                    };
+                    ++pairs;
+                    steps += std::fabs(white(row, column) - white(row + way, column + 1 - way)) > .5;
+                }
+    check("the mountains of Asia: below 1 % of the neighbours differ by half of the ground",
+          steps < .01 * pairs, double(steps) / pairs);
+
+    double wrong = 0;
+    printf("        Alps:");
+    for (int m = 0; m < 12; ++m) {
+        double line = 0;
+        for (int y = 0; y < 4; ++y) // 46 to 47.5 N, 7 to 13 E
+            for (int x = 0; x < 7; ++x)
+                line += snow.lineAt(timeOf(m + .5), (7 + x) * deg, (46 + .5 * y) * deg) / 28;
+        printf(" %.0f/%.0f", line, kAlps[m]);
+        wrong += (line - kAlps[m]) * (line - kAlps[m]);
+    }
+    printf(" m\n");
+    check("the snow line of the Alps fits in the twelve months (rms, m)", rms(wrong, 12) < 200,
+          rms(wrong, 12));
+
+    wrong = 0;
+    double dry = 0;
+    int places = 0;
+    printf("        Andes:");
+    for (int row = 0; row < 17; ++row) {
+        const double lat = -17.5 - row;
+        std::vector<double> lons;       // the cells of the high mountains between 72 and 65 W
+        for (int i = 288; i < 295; ++i) // the range is lower in the south
+            if (groundOf(107 + row, i) > (row < 13 ? 3000 : 2000)) lons.push_back(i + .5);
+        auto partOfYear = [&](double lon, double height) {
+            double part = 0;
+            for (int d = 0; d < SnowYear::kDates; ++d)
+                part += snow.snowAt(double(d) / SnowYear::kDates, lon * deg, lat * deg, height) /
+                        SnowYear::kDates;
+            return part;
+        };
+        double height = 1000;
+        for (; height < 8000; height += 50) {
+            double part = 0;
+            for (double lon : lons) part += partOfYear(lon, height) / double(lons.size());
+            if (part >= .2) break;
+        }
+        printf(" %.0f/%.0f", height, kAndes[row]);
+        wrong += (height - kAndes[row]) * (height - kAndes[row]);
+        if (row > 0 && row < 10) // the dry part, 18 to 27 S
+            for (double lon : lons) dry += partOfYear(lon, 5000), ++places;
+    }
+    printf(" m\n");
+    check("the height with snow on one fifth of the year in the Andes (rms, m)", rms(wrong, 17) < 400,
+          rms(wrong, 17));
+    // The satellites see 10 % of the year
+    check("the dry Andes at 5000 m are bare for more than 75 % of the year", dry / places < .25,
+          dry / places);
+}
+
+static void seasons() {
+    const double deg = k::pi / 180;
+    // 1. The orbit. Kepler: equal times are not equal angles.
+    double worst = 0, brightest = 0;
+    for (double e : {0., .0167, .3, .8}) {
+        StarLight s;
+        s.ecc = e;
+        const YearPath path(s);
+        for (int i = 0; i < 360; ++i)
+            worst = std::max(worst, std::fabs(path.timeOf(path.seasonAt(i / 360.)) - i / 360.));
+    }
+    check("the orbit: from the time to the angle and back", worst < 1e-9, worst);
+    const YearPath home{StarLight{}};
+    const double lengths[4] = {92.76, 93.65, 89.84, 88.99}; // measured, days: spring, summer, autumn, winter
+    const char *names[4] = {"spring of the north, days", "summer of the north, days",
+                            "autumn of the north, days", "winter of the north, days"};
+    for (int q = 0; q < 4; ++q) {
+        double t = home.timeOf((q + 1) * k::pi / 2) - home.timeOf(q * k::pi / 2);
+        near(names[q], (t - std::floor(t)) * 365.2422, lengths[q], .002);
+    }
+    StarLight narrow;
+    narrow.ecc = .3;
+    const YearPath oval(narrow);
+    double mean = 0;
+    for (int i = 0; i < 3600; ++i) mean += oval.lightAt(oval.seasonAt(i / 3600.)) / 3600;
+    near("the mean light of a narrow orbit is 1 / sqrt(1 - e^2)", mean, 1 / std::sqrt(1 - .09), 1e-6);
+    for (int i = 0; i < 360; ++i) brightest = std::max(brightest, home.lightAt(i * deg));
+    near("the Earth gets 3.4 % more light when it is nearest", brightest, 1.0343, .0005);
+
+    // Each date of the snow has a number for its storms. A second star changes the length of the year by some
+    // per cent all the time. The number must still go on by one with each date, and back when the clock runs
+    // back. After a jump of the calendar and back, it is the same number as before.
+    {
+        DateCount count;
+        double time = .3, day = 2461041, before = 0;
+        int jumps = 0, dates = 0;
+        auto step = [&](double days) {
+            const double length = 365.25 * (1 + .03 * std::sin(day * .9)); // the length of this moment
+            day += days;
+            time += days / length;
+            const double number = count.at(int((time - std::floor(time)) * SnowYear::kDates),
+                                           time - std::floor(time), day, length);
+            jumps += std::fabs(number - before) > 1;
+            dates += number != before;
+            before = number;
+        };
+        step(0);
+        jumps = dates = 0;
+        const double first = before;
+        for (int i = 0; i < 10957; ++i) step(.1);
+        check("the storms of the snow: three years have 108 dates and no jump",
+              jumps == 0 && std::abs(dates - 108) <= 3 && before - first == dates, dates);
+        for (int i = 0; i < 10957; ++i) step(-.1);
+        check("  the way back leads to the same number", jumps == 0 && std::fabs(before - first) <= 1,
+              before - first);
+        DateCount other;
+        const double here = other.at(9, .26, 2461041, 365.25);
+        other.at(20, .56, 2461150, 365.25);
+        check("  and a jump to another date and back too", other.at(9, .26, 2461041, 365.25) == here, here);
+    }
+
+    // 2. The measurements
+    EarthYear year;
+    EarthClimate sea;
+    const bool loaded = year.load(findPath("data")) && sea.load(findPath("data"));
+    check("the measured year of the Earth loads", loaded);
+    check("  a folder without the file gives false",
+          !EarthYear().load(utf8(std::filesystem::temp_directory_path())));
+    if (!loaded) return;
+
+    // The rain of one year in mm, and the mean humidity in per cent, in the cell of a place. A map that is
+    // turned or moved by a few degrees cannot pass this.
+    struct {
+        const char *what;
+        double lat, lon;
+        double least, most;     // mm
+        double driest, dampest; // per cent
+    } wetPlaces[] = {{"the coast of Norway at Bergen", 60.5, 5.5, 1800, 3200, 65, 90},
+                     {"the forest at the Amazon", -3.5, -60.5, 1900, 2800, 75, 95},
+                     {"the south side of the Himalaya", 25.5, 91.5, 3000, 8000, 65, 90},
+                     {"Cairo", 30.5, 31.5, 5, 80, 45, 65},
+                     {"the Atacama Desert", -24.5, -69.5, 0, 40, 20, 50},
+                     {"the high plain in the north of Tibet", 33.5, 88.5, 100, 400, 25, 50}};
+
+    for (const auto &p : wetPlaces) {
+        const size_t cell = size_t(90 - p.lat) * EarthYear::kNx + size_t(p.lon + (p.lon < 0 ? 360 : 0));
+        double rain = 0, humid = 0;
+        for (size_t m = 0; m < EarthYear::kMonths; ++m) {
+            const size_t n = m * EarthYear::kCells + cell;
+            rain += year.rain[n] == EarthYear::kNoRain ? 1e9 : EarthYear::rainOf(year.rain[n]) * 30.44;
+            humid += (100 - year.dry[n] / 2.) / EarthYear::kMonths;
+        }
+        printf("        %-38s %5.0f mm of rain in a year, humidity %2.0f %%\n", p.what, rain, humid);
+        check(p.what, rain >= p.least && rain <= p.most && humid > p.driest && humid < p.dampest, rain);
+    }
+
+    // The picture of the glaciers and the lakes: grey = the part under ice that stays, alpha = 255 at a lake
+    int across = 0, down = 0, kinds = 0;
+    unsigned char *glaciers =
+        stbi_load((findPath("data") + "/earth_glaciers.png").c_str(), &across, &down, &kinds, 2);
+    check("the picture of the glaciers has 2880 x 1440 pixels", glaciers && across == 2880 && down == 1440,
+          across);
+    if (glaciers && across == 2880 && down == 1440) {
+        struct {
+            const char *what;
+            double lat, lon;
+            int ice; // 1 = ice in all seasons, 0 = none
+            int lake;
+        } spots[] = {{"  the middle of Greenland is ice", 72, -40, 1, 0},
+                     {"  the south pole too", -89, 0, 1, 0},
+                     {"  Vatnajokull on Iceland too", 64.4, -16.8, 1, 0},
+                     {"  the Sahara is not", 24, 10, 0, 0},
+                     {"  Siberia is not", 62, 100, 0, 0},
+                     {"  Lake Baikal is a lake", 53.5, 108.2, 0, 1},
+                     {"  Lake Victoria too", -1, 33, 0, 1},
+                     {"  Great Bear Lake too", 66, -121, 0, 1},
+                     {"  the Atlantic is none", 30, -40, 0, 0},
+                     {"  Hudson Bay is none", 59, -86, 0, 0}};
+
+        for (const auto &s : spots) {
+            const size_t n = (size_t((90 - s.lat) * 8) * 2880 + size_t((s.lon + 180) * 8)) * 2;
+            // On land without water the number of the lake has no meaning, thus only the water counts
+            const bool water = s.lake || s.lon == -40 || s.lon == -86;
+            check(s.what,
+                  (s.ice ? glaciers[n] > 200 : glaciers[n] < 20) &&
+                      (!water || (glaciers[n + 1] > 200) == (s.lake == 1)),
+                  glaciers[n]);
+        }
+    }
+    stbi_image_free(glaciers);
+
+    // 3. Seven climates side by side, each with one thread
+    AirSetup air;
+    air.flux = 1361. / 4;
+    // As in the game: the light then follows the law of the Earth
+    air.climate = std::make_shared<EarthClimate>(sea);
+
+    struct World {
+        double warmer = 0;
+        StarLight sun;
+        SnowYear snow;
+        double least[4], most[4]; // snow in the north and in the south, ice in the north and in the south
+    };
+
+    enum { Today, Warmer, Colder, Slightly, Upright, Old, JuneNear, Count };
+
+    std::vector<World> worlds(Count);
+    worlds[Warmer].warmer = 1;
+    worlds[Colder].warmer = -1;
+    worlds[Slightly].warmer = -.1;
+    worlds[Upright].sun.tilt = 0;
+    // The orbit of 127,000 years ago, in the last warm time (Otto-Bliesner and others, 2021)
+    worlds[Old].sun.ecc = .039378;
+    worlds[Old].sun.tilt = 24.040 * deg;
+    worlds[Old].sun.nearAt = 95.4 * deg;
+    worlds[JuneNear].sun.ecc = .1;
+    worlds[JuneNear].sun.nearAt = 90 * deg;
+    std::vector<std::function<void()>> jobs;
+    for (World &w : worlds)
+        jobs.push_back([&w, &year, &sea, air] {
+            AirSetup a = air;
+            a.meanT += w.warmer;
+            w.snow.make(year, sea, a, w.sun);
+            for (int q = 0; q < 4; ++q) {
+                w.least[q] = 1e9;
+                w.most[q] = 0;
+                for (const WhiteAreas &x : w.snow.areas) {
+                    const double v = q == 0   ? x.snowNorth
+                                     : q == 1 ? x.snowSouth
+                                     : q == 2 ? x.iceNorth
+                                              : x.iceSouth;
+                    w.least[q] = std::min(w.least[q], v);
+                    w.most[q] = std::max(w.most[q], v);
+                }
+            }
+        });
+    together(jobs);
+    const SnowYear &snow = worlds[Today].snow;
+    check("a year of snow and ice is there", snow.ready() && snow.areas.size() == SnowYear::kDates);
+    if (!snow.ready()) return;
+    auto timeOf = [&](double month) { return home.timeOf(realEarth(month / 12).season); }; // 0 = 1 January
+
+    // 4. The white areas of each month, millions of km^2. Snow in the north with Greenland: satellites of the
+    //    NOAA, 1981 to 2010 (Rutgers Global Snow Lab). Ice on the sea: satellites, 1981 to 2010 (NSIDC Sea
+    //    Ice Index). The measured snow of May to October has large errors: water on the ice and the bare
+    //    ground between the patches. The cells of these snow charts are 190 km wide. In the mountains of Asia
+    //    they show nearly two times the snow of the finer satellite MODIS. Thus the sum leaves this region
+    //    out (kAsia), and mountains() looks at it below.
+    static constexpr double kSnow[12] = {46.9, 45.6, 40.1, 30.2, 19.0, 9.4, 3.7, 2.8, 5.2, 17.5, 34.0, 44.0},
+                            kAsia[12] = {2.37, 2.33, 1.91, 1.53, 1.25, .94, .67, .49, .52, .96, 1.43, 2.04},
+                            kSnowError[12] = {1.5, 1.5, 1.5, 1.5, 3, 4.5, 2, 2, 2, 3, 1.5, 1.5},
+                            kIceN[12] = {12.29, 13.09, 13.2, 12.54, 11.14, 9.19,
+                                         6.43,  4.73,  4.43, 6.47,  8.96,  10.9},
+                            kIceS[12] = {3.26,  1.97,  2.69,  5.05,  7.86,  10.52,
+                                         12.75, 14.12, 14.56, 14.04, 11.65, 6.9};
+    auto snowOfAsia = [&](double month) { // 25 to 45 N, 70 to 110 E, millions of km^2
+        double sum = 0;
+        for (int j = 90; j < 130; ++j)
+            for (int i = 140; i < 220; ++i) {
+                const double lat = (89.75 - .5 * j) * deg, size = std::cos(lat) * 55.6 * 55.6 / 1e6;
+                sum += size * snow.snowAt(timeOf(month), (.5 * i + .25) * deg, lat,
+                                          year.height[size_t(j) * 720 + size_t(i)]);
+            }
+        return sum;
+    };
+    printf("        month   snow, north    without Asia    ice, north    ice, south   (model and measured, "
+           "millions of km2)\n");
+    double snowWrong = 0, iceWrong = 0;
+    for (int m = 0; m < 12; ++m) {
+        const WhiteAreas a = snow.areasAt(timeOf(m + .5));
+        const double model = a.snowNorth - snowOfAsia(m + .5), real = kSnow[m] - kAsia[m];
+        printf("        %5d   %5.1f %5.1f     %5.1f %5.1f     %5.1f %5.1f    %5.1f %5.1f\n", m + 1,
+               a.snowNorth, kSnow[m], model, real, a.iceNorth, kIceN[m], a.iceSouth, kIceS[m]);
+        // std::max() leaves out a value that is no number (NaN). Here it must count as the largest error.
+        auto worst = [](double &most, double error) {
+            most = std::isfinite(error) ? std::max(most, std::fabs(error)) : HUGE_VAL;
+        };
+        worst(snowWrong, (model - real) / kSnowError[m]);
+        worst(iceWrong, a.iceNorth - kIceN[m]);
+        worst(iceWrong, a.iceSouth - kIceS[m]);
+    }
+    check("the snow of the north fits in each month (1 = limit)", snowWrong < 1, snowWrong);
+    { // each date finds itself again through its season angle
+        int wrong = 0;
+        for (int date = 0; date < SnowYear::kDates; ++date) wrong += snow.dateAt(snow.angleOf(date)) != date;
+        check("the season angle finds the date", wrong == 0, wrong);
+    }
+    check("the ice of both seas fits within 1.4 million km2", iceWrong < 1.4, iceWrong);
+    check("the snow of the south is Antarctica",
+          worlds[Today].least[1] > 11.5 && worlds[Today].most[1] < 15.5, worlds[Today].least[1]);
+
+    // 5. Single places. The part of the time with snow at the height of the station, against the measured
+    //    days
+    auto white = [&](const SnowYear &s, double month, double lat, double lon, double height) {
+        return s.snowAt(timeOf(month), lon * deg, lat * deg, height);
+    };
+    auto frozen = [&](const SnowYear &s, double month, double lat, double lon) {
+        return SnowYear::icePart(s.frostAt(timeOf(month), lon * deg, lat * deg));
+    };
+    static constexpr double kLong[12] = {31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    double error = 0;
+    for (const SnowStation &s : kSnowStations) {
+        double model = 0, real = 0;
+        for (int m = 0; m < 12; ++m) {
+            const double part = white(snow, m + .5, s.lat, s.lon, s.height);
+            error += std::pow(part - s.days[m] / kLong[m], 2) / 12 / std::size(kSnowStations);
+            model += part * kLong[m];
+            real += s.days[m];
+        }
+        printf("        %-14s %4.0f days of snow in a year, measured %4.0f\n", s.name, model, real);
+    }
+    check("34 weather stations: the error is below 0.15 of a month", std::sqrt(error) < .15,
+          std::sqrt(error));
+
+    struct {
+        const char *what;
+        double lat, lon, height;
+        // 1 = always white, 0 = never, 2 = white in January and not in July, 3 = the other way round
+        int kind;
+    } places[] = {{"Greenland, on the ice sheet", 72.6, -38.5, 3200, 1},
+                  {"the south pole", -89, 0, 2800, 1},
+                  {"Mont Blanc", 45.83, 6.87, 4800, 1},
+                  {"Mount Everest", 27.99, 86.93, 8700, 1},
+                  {"Cairo", 30.04, 31.24, 23, 0},
+                  {"Mumbai", 19.08, 72.88, 14, 0},
+                  {"Sydney", -33.87, 151.21, 39, 0},
+                  {"the Amazon", -3.1, -60, 92, 0},
+                  {"Siberia", 62, 100, 250, 2},
+                  {"the prairies of Canada", 52, -106, 500, 2},
+                  {"the Scottish Highlands, 900 m", 57.07, -3.67, 900, 2},
+                  {"the Andes near Santiago, 3000 m", -33.4, -70.2, 3000, 3},
+                  {"the mountains of New Zealand, 1500 m", -43.6, 170.4, 1500, 3}};
+
+    for (auto &p : places) {
+        const double january = white(snow, .5, p.lat, p.lon, p.height),
+                     july = white(snow, 6.5, p.lat, p.lon, p.height);
+        const bool ok = p.kind == 1   ? january > .9 && july > .9
+                        : p.kind == 0 ? january < .05 && july < .05
+                        : p.kind == 2 ? january > .7 && july < .1
+                                      : january < .25 && july > .7;
+        check(p.what, ok, p.kind == 3 ? july : january);
+    }
+    mountains(snow, year, timeOf);
+
+    // 6. The sea
+    struct {
+        const char *what;
+        double lat, lon;
+        bool march, september; // ice
+    } seas[] = {{"the north pole: ice in all months", 89, 0, true, true},
+                {"Hudson Bay freezes and melts", 59, -86, true, false},
+                {"the north of the Baltic Sea too", 64.8, 23, true, false},
+                {"the Sea of Okhotsk too", 57, 145, true, false},
+                {"Norway has an open sea at 70 degrees", 70, 5, false, false},
+                {"the Barents Sea north of Norway too", 71, 32, false, false},
+                {"the south of Alaska too", 57, -145, false, false},
+                {"south of Africa, 62 S: ice only in September", -62, 0, false, true},
+                {"the Weddell Sea: ice in both months", -73, -48, true, true}};
+
+    for (auto &s : seas) {
+        const double a = frozen(snow, 2.5, s.lat, s.lon), b = frozen(snow, 8.5, s.lat, s.lon);
+        check(s.what, (s.march ? a > .6 : a < .2) && (s.september ? b > .6 : b < .2), a);
+    }
+
+    // 7. The lakes: the days on which the ice comes and goes
+    double freezing = 0, opening = 0;
+    int counted = 0;
+    bool open = true;
+    for (const LakeDates &l : kLakeDates) {
+        const size_t cell = size_t(90 - l.lat) * 360 + size_t(l.lon + (l.lon < 0 ? 360 : 0));
+        // The cell itself, because the cells beside it are land or a different lake
+        auto frostOn = [&](int day) {
+            const double t = timeOf((day - .5) / 365 * 12) * SnowYear::kDates, part = t - std::floor(t);
+            const size_t a = size_t(t) % SnowYear::kDates, b = (a + 1) % SnowYear::kDates;
+            return .01 * (snow.lake[a * SnowYear::kCells + cell] * (1 - part) +
+                          snow.lake[b * SnowYear::kCells + cell] * part);
+        };
+        int freeze = 0, melt = 0;
+        // From one summer to the next. 0.5 K of frost = half of the lake
+        for (int d = 201; d < 201 + 365; ++d) {
+            const bool was = frostOn(d - 1) >= .5, is = frostOn(d) >= .5;
+            if (is && !was) freeze = (d - 1) % 365 + 1;
+            if (was && !is) melt = (d - 1) % 365 + 1;
+        }
+        if (!l.freeze) {
+            open = open && !freeze;
+            continue;
+        }
+        const double a = std::remainder(freeze - l.freeze, 365.), b = std::remainder(melt - l.open, 365.);
+        printf("        %-18s freezes %+4.0f days, opens %+4.0f days from the measured date\n", l.name, a, b);
+        freezing += a * a;
+        opening += b * b;
+        ++counted;
+    }
+    freezing = std::sqrt(freezing / counted);
+    opening = std::sqrt(opening / counted);
+    check("20 lakes freeze within 20 days of the measured date", freezing < 20, freezing);
+    check("  and they open within 20 days of it", opening < 20, opening);
+    check("  Titicaca, Van, Issyk-Kul and Vanern stay open", open);
+
+    // Three large lakes. The satellites measured the ice of the first two, as on the sea. The Aral Sea is in
+    // the same file, but without measurements, thus it must count as a lake.
+    struct {
+        const char *what;
+        double lat, lon;
+    } large[] = {{"the north of the Caspian Sea has ice in February only", 46.5, 50.5},
+                 {"  Lake Erie too", 42.5, 279.5},
+                 {"  the Aral Sea too", 45.5, 59.5}};
+
+    for (const auto &l : large) {
+        auto frostIn = [&](double month) {
+            const size_t date = size_t(timeOf(month) * SnowYear::kDates) % SnowYear::kDates;
+            return .01 * snow.lake[date * SnowYear::kCells + size_t(90 - l.lat) * 360 + size_t(l.lon)];
+        };
+        check(l.what, frostIn(1.5) > .3 && frostIn(6.5) < -1, frostIn(1.5));
+    }
+
+    // 8. Other climates. For each kelvin, the Arctic loses 1.6 million km^2 of ice in March and 3.3 to 4
+    //    million in September (Notz and Stroeve, 2016; Stroeve and Notz, 2018).
+    auto area = [&](int world, double month) { return worlds[size_t(world)].snow.areasAt(timeOf(month)); };
+    const double march = area(Today, 2.5).iceNorth - area(Warmer, 2.5).iceNorth,
+                 september = area(Today, 8.5).iceNorth - area(Warmer, 8.5).iceNorth;
+    check("1 K warmer: the Arctic loses 1 to 2.2 million km2 in March", march > 1 && march < 2.2, march);
+    check("  and 3 to 4.5 million in September", september > 3 && september < 4.5, september);
+    bool less = true, more = true;
+    double small = 0;
+    for (int m = 0; m < 12; ++m) {
+        const WhiteAreas a = area(Today, m + .5), w = area(Warmer, m + .5), c = area(Colder, m + .5),
+                         s = area(Slightly, m + .5);
+        less = less && w.snowNorth < a.snowNorth && w.iceNorth < a.iceNorth && w.iceSouth < a.iceSouth;
+        more = more && c.snowNorth > a.snowNorth && c.iceNorth > a.iceNorth && c.iceSouth > a.iceSouth;
+        small =
+            std::max({small, s.iceNorth - a.iceNorth, s.iceSouth - a.iceSouth, s.snowNorth - a.snowNorth});
+    }
+    check("warmer: less snow and ice in each month", less);
+    check("colder: more snow and ice in each month", more);
+    check("0.1 K colder adds less than 0.4 million km2", small > 0 && small < .4, small);
+
+    // An axis without a tilt has no seasons. The small rest comes from the distance: the whole Earth is
+    // coldest in July.
+    const World &upright = worlds[Upright], &today = worlds[Today];
+    const double swing = (upright.most[0] - upright.least[0]) / (today.most[0] - today.least[0]);
+    check("an upright axis: the snow changes 5 times less", swing < .2, swing);
+    check("  and the north has most of it in the months after July",
+          area(Upright, 7).snowNorth > area(Upright, 1).snowNorth + 2, area(Upright, 7).snowNorth);
+
+    // The last warm time: the Earth was nearest to the Sun in June and not in January, and it leaned by
+    // 24 degrees. The Arctic Ocean then had about half of the ice of today at the end of the summer, and
+    // nearly the same in winter.
+    const double summerIce = worlds[Old].least[2] / today.least[2],
+                 winterIce = worlds[Old].most[2] / today.most[2];
+    check("127,000 years ago: 35 to 70 % of the summer ice", summerIce > .35 && summerIce < .7, summerIce);
+    check("  and nearly the same ice in the winter", winterIce > .93 && winterIce < 1.07, winterIce);
+    check("nearest in June on a narrow orbit: the north has larger seasons",
+          worlds[JuneNear].least[0] < .5 * today.least[0] && worlds[JuneNear].most[0] > today.most[0] + 4,
+          worlds[JuneNear].most[0]);
+
+    // 9. The pictures. They add weather to the means, and this must not change the areas of many years.
+    std::vector<float> one, two;
+    double most = 0;
+    for (int date : {0, 9, 18, 24, 27}) {
+        double ice[2] = {}, was[2] = {};
+        constexpr int kYears = 8;
+        for (int y = 0; y < kYears; ++y) {
+            snow.picture(date, 9000 + 365.25 * y + date * 10.15, one);
+            for (int j = 0; j < SnowYear::kNy; ++j) {
+                const double size = std::cos((89.5 - j) * deg) * 111.19 * 111.19 / 1e6 / kYears;
+                for (int i = 0; i < SnowYear::kNx; ++i) {
+                    // See picture()
+                    const size_t east = size_t((i + 180) % 360), cell = size_t(j) * 360 + east;
+                    if (year.ice[cell] == EarthYear::kNoSea) continue;
+                    double water = 0;
+                    for (int q = 0; q < 4; ++q)
+                        water += year.height[size_t(2 * j + q / 2) * 720 + 2 * east + size_t(q % 2)] <= 0
+                                     ? .25
+                                     : 0;
+                    ice[j >= 90] +=
+                        water * size * SnowYear::icePart(one[(size_t(j) * 360 + size_t(i)) * 4 + 1]);
+                    was[j >= 90] +=
+                        water * size *
+                        SnowYear::icePart(.01 * snow.frost[size_t(date) * SnowYear::kCells + cell]);
+                }
+            }
+        }
+        most = std::max({most, std::fabs(ice[0] - was[0]), std::fabs(ice[1] - was[1])});
+    }
+    check("the pictures keep the area of the ice within 0.7 million km2", most < .7, most);
+    snow.picture(3, 9000, one);
+    snow.picture(3, 9000, two);
+    check("the same date gives the same picture", one == two);
+    // A warm week moves the snow line up, and a cold one moves it down.
+    size_t right = 0, wrongWay = 0;
+    for (size_t n = 0; n < size_t(SnowYear::kCells); ++n) {
+        const size_t j = n / 360, i = n % 360;
+        const double lat = (89.5 - double(j)) * deg, lon = (double(i) - 179.5) * deg;
+        const double week = SnowYear::warmth(
+            {std::cos(lat) * std::cos(lon), std::cos(lat) * std::sin(lon), std::sin(lat)}, 9000);
+        const double moved = one[n * 4] - snow.line[size_t(3) * SnowYear::kCells + j * 360 + (i + 180) % 360];
+        if (std::fabs(week) > .1) ++(moved * week > 0 ? right : wrongWay);
+    }
+    check("a warm week moves the snow line up, a cold one down", right > 50000 && wrongWay == 0,
+          double(wrongWay));
+    snow.picture(3, 9000 + 365.25, two);
+    size_t other = 0;
+    for (size_t n = 0; n < one.size(); ++n) other += one[n] != two[n];
+    check("the next winter looks different", other > one.size() / 20, double(other) / double(one.size()));
+    snow.middle(two);
+    bool half = true; // for the snow line, the ice of the sea, the air and the ice of the lakes
+    const std::vector<int16_t> *maps[4] = {&snow.line, &snow.frost, &snow.air, &snow.lake};
+    const float units[4] = {1, .01f, .01f, .01f};
+    for (size_t n = 0; n < size_t(SnowYear::kCells); n += 7)
+        for (size_t map = 0; map < 4; ++map) {
+            const float middle = two[n * 4 + map];
+            int above = 0, below = 0;
+            for (size_t d = 0; d < SnowYear::kDates; ++d) {
+                const float v =
+                    units[map] * (*maps[map])[d * SnowYear::kCells + n / 360 * 360 + (n + 180) % 360];
+                above += v > middle + 1e-4f;
+                below += v < middle - 1e-4f;
+            }
+            half = half && above <= SnowYear::kDates / 2 && below <= SnowYear::kDates / 2;
+        }
+    check("the state between winter and summer: half of the dates lie on each side", half);
+
+    // The edge of the snow is a wide belt in the winter, a small one in warm air, and wider again in a quick
+    // spring.
+    near("the belt of the snow line in the winter, m", SnowYear::snowBelt(0, -10, 0), 1000, 1e-9);
+    near("  where the air at the line has five degrees", SnowYear::snowBelt(2000, 5 + 2000 * .0065, 0), 400,
+         1e-9);
+    near("  when the line climbs by 200 m in ten days", SnowYear::snowBelt(0, 5, 200), 800, 1e-9);
+
+    // 10. The warm and the cold weeks
+    double sum = 0, square = 0, jump = 0;
+    constexpr int kSamples = 4000;
+    Rng dice{7};
+    for (int i = 0; i < kSamples; ++i) {
+        const dvec3 p = dice.direction();
+        const double days = dice.range(0, 30000), w = SnowYear::warmth(p, days);
+        sum += w / kSamples;
+        square += w * w / kSamples;
+        jump = std::max(jump, std::fabs(SnowYear::warmth(p, days + .25) - w));
+    }
+    check("the weeks are warm as often as cold", std::fabs(sum) < .15, sum);
+    check("  they differ by one to three degrees", std::sqrt(square) > 1 && std::sqrt(square) < 3,
+          std::sqrt(square));
+    check("  and they change slowly, below 1 K in six hours", jump < 1, jump);
+
+    // 11. Extreme handles. Each of these worlds has one answer that everybody knows.
+    // Much more ice than today on each date, large seasons, no snow and no ice, all seas under ice, no water
+    // for snow
+    enum Answer { Cold, Wild, Hot, Frozen, Dry };
+
+    struct Extreme {
+        const char *what;
+        double warmer, light, tilt, ecc, water, density;
+        Answer answer;
+    };
+
+    static constexpr Extreme kExtremes[] = {
+        {"40 K colder and a fifth of the light: all seas freeze", -40, .2, 23, .0167, 1, 1, Frozen},
+        {"40 K warmer and three times the light: no snow, no ice", 40, 3, 23, .0167, 1, 1, Hot},
+        {"on its side on a very narrow orbit: large seasons", 0, 1, 90, .9, 1, 1, Wild},
+        {"on its side without water: no snow", 0, 1, 90, 0, 0, .1, Dry},
+        {"thick air, much water, upright and 40 K colder: much ice", -40, 1, 0, .6, 1.4, 6, Cold},
+        {"the Earth without water: no snow", 0, 1, 23, .0167, 0, 1, Dry},
+        {"2 % of the light: all seas freeze", 0, .02, 23, .0167, 1, 1, Frozen},
+        {"50 times the light on its side: no snow, no ice", 0, 50, 60, .8, 1.4, .02, Hot},
+        {"50 times the light with the tilt of today: no snow, no ice", 0, 50, 23.44, .0167, 1, 1, Hot}};
+    std::vector<SnowYear> wild(std::size(kExtremes));
+    jobs.clear();
+    for (size_t n = 0; n < wild.size(); ++n)
+        jobs.push_back([&, n] {
+            const Extreme &e = kExtremes[n];
+            AirSetup a = air;
+            a.meanT += e.warmer;
+            a.water *= e.water;
+            a.airDensity *= e.density;
+            StarLight s;
+            s.flux *= e.light;
+            s.tilt = e.tilt * deg;
+            s.ecc = e.ecc;
+            wild[n].make(year, sea, a, s);
+        });
+    together(jobs);
+    for (size_t n = 0; n < wild.size(); ++n) {
+        const SnowYear &w = wild[n];
+        double whitest = 0, mostIce = 0, leastIce = 1e9; // millions of km^2
+        bool real = w.ready() && !w.areas.empty(); // std::max() drops a NaN, thus this asks for each number
+        for (const WhiteAreas &a : w.areas) {
+            for (const double v : {a.snowNorth, a.snowSouth, a.iceNorth, a.iceSouth})
+                real = real && std::isfinite(v) && v >= 0;
+            whitest = std::max(whitest, a.snowNorth + a.snowSouth);
+            mostIce = std::max(mostIce, a.iceNorth + a.iceSouth);
+            leastIce = std::min(leastIce, a.iceNorth + a.iceSouth);
+        }
+        const auto [cold, warm] = std::minmax_element(w.air.begin(), w.air.end()); // hundredths of a degree C
+        // All land has 149 million km^2 and all sea 361. The maps of one degree count 147 and 358.
+        const Answer answer = kExtremes[n].answer;
+        const bool ok = !real              ? false
+                        : answer == Hot    ? whitest < .01 && mostIce < .01 && *cold > 0
+                        : answer == Frozen ? whitest > 140 && leastIce > 355 && *warm < 0
+                        : answer == Dry    ? whitest < .01
+                        : answer == Cold   ? leastIce > 100 && mostIce < 361 && whitest < 149
+                                           : mostIce > leastIce + 20 && mostIce < 361 && whitest < 149;
+        if (getenv("SHOW")) printf("        white %.2f, ice %.2f to %.2f\n", whitest, leastIce, mostIce);
+        check(kExtremes[n].what, ok, whitest);
+    }
+    std::atomic<bool> stop{true};
+    SnowYear never;
+    never.make(year, sea, air, StarLight{}, &stop);
+    check("a job that must stop gives no year", !never.ready());
+}
+
 static void lifecycle() {
     // 1. The stages follow each other, and each one lasts as long as the measurements say.
     check("the worm is in the egg before minute 740", WormLife::stageAt(700) == WormStage::Egg, 0);
@@ -5233,57 +6377,32 @@ static void lifecycle() {
 
 int main(int argc, char **argv) {
     addMissionSystems(); // the tests also use the start systems of the game
-    std::pair<const char *, void (*)()> g[] = {{"orbits", orbits},
-                                               {"relativity", relativity},
-                                               {"ephemeris", ephemeris},
-                                               {"moons", moons},
-                                               {"quantum", quantum},
-                                               {"tdse", tdse},
-                                               {"nuclear", nuclear},
-                                               {"nucleus", nucleus},
-                                               {"eclipse", eclipse},
-                                               {"structure", structure},
-                                               {"galaxy", galaxy},
-                                               {"chemistry", chemistry},
-                                               {"reactions", reactions},
-                                               {"soup", soup},
-                                               {"life", life},
-                                               {"lipids", lipids},
-                                               {"accretion", accretion},
-                                               {"plates", plates},
-                                               {"formation", formation},
-                                               {"impacts", impacts},
-                                               {"drift", drift},
-                                               {"collide", collide},
-                                               {"sandbox", sandbox},
-                                               {"moonbirth", moonbirth},
-                                               {"systems", systems},
-                                               {"game", game},
-                                               {"extreme", extreme},
-                                               {"rules", rules},
-                                               {"restart", restart},
-                                               {"damage", damage},
-                                               {"folding", folding},
-                                               {"assembly", assembly},
-                                               {"tissue", tissue},
-                                               {"embryo", embryo},
-                                               {"cell", cell},
-                                               {"files", files},
-                                               {"layers", layers},
-                                               {"wiki", wikitext},
-                                               {"weather", weather},
-                                               {"earth", earthWeather},
-                                               {"cloudlook", shaderCloud},
-                                               {"shapes", shapes},
-                                               {"ink", inkMaps},
-                                               {"worlds", worlds},
-                                               {"handles", handles},
-                                               {"live", liveWeather},
-                                               {"lifecycle", lifecycle},
-                                               {"wormparts", wormParts},
-                                               {"pacing", pacing},
-                                               {"steady", steady},
-                                               {"quality", quality}};
+    std::pair<const char *, void (*)()> g[] = {{"orbits", orbits},       {"relativity", relativity},
+                                               {"ephemeris", ephemeris}, {"moons", moons},
+                                               {"quantum", quantum},     {"tdse", tdse},
+                                               {"nuclear", nuclear},     {"nucleus", nucleus},
+                                               {"eclipse", eclipse},     {"structure", structure},
+                                               {"galaxy", galaxy},       {"chemistry", chemistry},
+                                               {"reactions", reactions}, {"soup", soup},
+                                               {"life", life},           {"lipids", lipids},
+                                               {"accretion", accretion}, {"plates", plates},
+                                               {"formation", formation}, {"impacts", impacts},
+                                               {"drift", drift},         {"collide", collide},
+                                               {"sandbox", sandbox},     {"moonbirth", moonbirth},
+                                               {"systems", systems},     {"game", game},
+                                               {"extreme", extreme},     {"rules", rules},
+                                               {"restart", restart},     {"damage", damage},
+                                               {"folding", folding},     {"assembly", assembly},
+                                               {"tissue", tissue},       {"embryo", embryo},
+                                               {"cell", cell},           {"files", files},
+                                               {"layers", layers},       {"wiki", wikitext},
+                                               {"weather", weather},     {"earth", earthWeather},
+                                               {"seasons", seasons},     {"cloudlook", shaderCloud},
+                                               {"shapes", shapes},       {"ink", inkMaps},
+                                               {"worlds", worlds},       {"handles", handles},
+                                               {"live", liveWeather},    {"lifecycle", lifecycle},
+                                               {"wormparts", wormParts}, {"pacing", pacing},
+                                               {"steady", steady},       {"quality", quality}};
     for (auto &[n, f] : g)
         if (argc < 2 || !strcmp(argv[1], n)) {
             printf("--- %s\n", n);

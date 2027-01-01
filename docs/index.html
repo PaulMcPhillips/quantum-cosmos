@@ -107,11 +107,11 @@ footer { border-top: 1px solid var(--line); margin-top: 60px; padding: 28px 0 56
 <main class="wrap">
 
   <figure class="shot">
-    <img src="earth.jpg" alt="The Earth from space under broken cloud, with the scene menu at the right"
+    <img src="earth.jpg" alt="North America from space in January, with clouds and snow, and the scene menu at the right"
          width="1600" height="900">
     <figcaption>The Earth on 1 January 2025. The position comes from the ephemeris of NASA JPL, and the
       surface from a map of Solar System Scope, which uses data of NASA. The cloud is a model of the air, not a
-      picture: it forms, moves and rains while you watch.</figcaption>
+      picture: it forms, moves and rains while you watch. The snow follows the date.</figcaption>
   </figure>
 
   <h2>One program, 37 steps of ten</h2>
@@ -138,7 +138,8 @@ footer { border-top: 1px solid var(--line); margin-top: 60px; padding: 28px 0 56
       the correction of general relativity, the heat of a planet, and the weather on it.</span></li>
     <li><b>Real data</b><span>The ephemeris of the planets, 109 400 stars, protein structures from the Protein
       Data Bank, the measured embryo of the worm <i>C. elegans</i>, the maps of Solar System Scope, NASA and
-      USGS, and the sea temperature and rainfall of the Earth from NOAA and GPCP.</span></li>
+      USGS, and the temperature, the rain and the sea ice of the Earth from NOAA, GPCP, GPCC and
+      CHELSA.</span></li>
     <li><b>All settings live</b><span>Each number of each scene has a slider. The time line plays, pauses and
       jumps. Nothing needs a restart.</span></li>
     <li><b>No clock has an end</b><span>The slider grows while the simulation runs. The solar system moves a
@@ -234,6 +235,17 @@ footer { border-top: 1px solid var(--line); margin-top: 60px; padding: 28px 0 56
     </figure>
   </div>
 
+  <h2>One year of snow and ice</h2>
+  <p>Go near the Earth and press <b>Europe</b>: one year goes by in 45 seconds. The snow comes and goes because the
+    axis of the Earth leans. A model works it out from the measured temperature, rain and humidity of each month.
+    You can change the tilt, the light and the climate, and the snow follows.</p>
+  <figure class="shot">
+    <img src="seasons.jpg" alt="Eight globes: Europe and North America in January, April, July and October"
+         loading="lazy">
+    <figcaption>January, April, July and October from two sides, without clouds. The white line is the axis of the
+      Earth.</figcaption>
+  </figure>
+
   <h2>The guided tour</h2>
   <p>The button <b>Tour</b> starts a film of 16 stops. It goes from the nucleus of an atom to a worm, to the
     Earth, to the solar system and to two galaxies. A ruler at the bottom shows where you are, from
@@ -254,7 +266,7 @@ footer { border-top: 1px solid var(--line); margin-top: 60px; padding: 28px 0 56
   </figure>
 
   <h2>The built-in wiki</h2>
-  <p>Press <b>F2</b> in the game or open the panel <b>Wiki</b> in the editor. 68 articles explain how to use
+  <p>Press <b>F2</b> in the game or open the panel <b>Wiki</b> in the editor. 69 articles explain how to use
     both programs, what each scene shows, and the equations behind it: the integrators, the ephemeris, the
     Schrödinger equation, the model of the plates, the structure of a star. The wiki opens at the article for
     the scene that you are in, and each setting with a <b>(?)</b> shows a short text with a link to the whole
@@ -278,7 +290,7 @@ footer { border-top: 1px solid var(--line); margin-top: 60px; padding: 28px 0 56
     <tr><td>Worm</td><td>10<sup>-4</sup> m</td><td>The measured embryo of <i>C. elegans</i>: 1332 cells with their family tree. Run the whole life, then rebuild the animal as a person.</td></tr>
     <tr><td>Forge</td><td>10<sup>4</sup>–10<sup>10</sup> m</td><td>Select mass and elements. The equations decide: asteroid, planet, star, white dwarf, neutron star or black hole.</td></tr>
     <tr><td>Planet formation</td><td>10<sup>12</sup> m</td><td>A disc becomes a planetary system in some minutes, at millions of years each minute.</td></tr>
-    <tr><td>Universe</td><td>10<sup>6</sup>–10<sup>21</sup> m</td><td>The real solar system, 109 400 real stars, the Milky Way, the plate tectonics of the Earth, and its weather when you come close.</td></tr>
+    <tr><td>Universe</td><td>10<sup>6</sup>–10<sup>21</sup> m</td><td>The real solar system, 109 400 real stars, the Milky Way, the plate tectonics of the Earth, its weather when you come close, and one year of its snow and ice in 45 seconds.</td></tr>
     <tr><td>Black hole</td><td>10<sup>4</sup>–10<sup>13</sup> m</td><td>Light on curved paths. Compare your clock with a clock on the Earth.</td></tr>
     <tr><td>Galaxies</td><td>10<sup>22</sup> m</td><td>Gravity between all pairs of 40 960 particles, on the graphics card.</td></tr>
     <tr><td>Sandbox</td><td>10<sup>4</sup>–10<sup>15</sup> m</td><td>The mini-game: build your own planetary systems and watch them live or die.</td></tr>
@@ -291,10 +303,11 @@ footer { border-top: 1px solid var(--line); margin-top: 60px; padding: 28px 0 56
   <p class="buttons"><a class="btn btn-main"
       href="https://github.com/PaulMcPhillips/quantum-cosmos/releases/latest">Download the newest release</a></p>
   <ul class="facts">
-    <li><b>QuantumCosmos-win64.zip</b><span>About 12 MB. It holds the game, the editor, the shaders and the
-      measured data of the solar system. This is all that you need.</span></li>
-    <li><b>QuantumCosmos-maps.zip</b><span>About 225 MB, and not necessary. It holds the maps of the
-      planets and the moons. Unpack it into the same folder to see the surfaces in full.</span></li>
+    <li><b>QuantumCosmos-win64.zip</b><span>About 16 MB. It holds the game, the editor, the shaders and the
+      measured data of the solar system. This is all that you need for the start.</span></li>
+    <li><b>QuantumCosmos-maps.zip</b><span>About 225 MB. It holds the maps of the planets and the moons. Unpack
+      it into the same folder. Without it the surfaces are invented, and the Earth has no snow and no sea
+      ice.</span></li>
   </ul>
   <p>You need Windows 10 (version 1903 or later) or Windows 11 and a graphics card with OpenGL 4.5. Every
     card of 2014 or later has it.</p>
@@ -320,11 +333,12 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Run</code></pre>
     from the original files with Python 3:</p>
   <pre><code>python tools/fetch_data.py textures maps</code></pre>
   <p class="note">This downloads approximately 1.7 GB from the servers of Solar System Scope, NASA, USGS and
-    NOAA. Without the maps the program also starts, but the planets get invented surfaces.</p>
+    NOAA. Without the maps the program also starts, but the planets get invented surfaces, and the Earth has
+    no snow.</p>
 
   <h2>Tests</h2>
-  <p>The physics is tested against measurements, exact solutions and rules of nature. 51 groups hold more than
-    800 checks, and 24 robot scripts drive the menus of the game and look at the picture.</p>
+  <p>The physics is tested against measurements, exact solutions and rules of nature. 52 groups hold more than
+    1000 checks, and 27 robot scripts drive the menus of the game and look at the picture.</p>
   <table>
     <tr><th>Check</th><th>Program</th><th>Measurement</th></tr>
     <tr><td>Radius of the Earth from iron and rock</td><td>6300 km</td><td>6371 km</td></tr>
@@ -339,7 +353,8 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Run</code></pre>
   <p>The program uses public data: the ephemeris DE441 of NASA JPL, the star catalogue HYG (CC BY-SA 4.0), the
     planet maps of Solar System Scope (CC BY 4.0), structures from the Protein Data Bank, the genome and the
     proteins of JCVI-syn3A, the measured embryo of <i>C. elegans</i>, heights and moon maps of NASA, USGS and
-    NOAA, and plate models from published work. Each source and its
+    NOAA, plate models from published work, the temperature and the sea ice of NOAA, the rain of GPCC (Deutscher
+    Wetterdienst, CC BY 4.0) and CHELSA, the glaciers of Natural Earth, and satellite pictures of NASA. Each source and its
     licence is named in the
     <a href="https://github.com/PaulMcPhillips/quantum-cosmos#data-and-licences">README</a>. The libraries are
     GLFW, GLM, Dear ImGui and stb.</p>

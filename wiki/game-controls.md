@@ -36,6 +36,7 @@ larger scene opens. See [[scales]].
 | F2 | This wiki |
 | F5 | Load the shaders again |
 | F11 | Full screen |
+| Escape | Ends the tour, the year view of the Earth or a tool of the scene. If none of them runs, it ends the full screen |
 
 ## The buttons at the top
 

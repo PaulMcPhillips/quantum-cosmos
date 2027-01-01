@@ -46,8 +46,8 @@ New-Item -ItemType Directory -Path $dst -Force | Out-Null
 Copy-Item "$BuildDir\QuantumCosmos.exe" $dst
 Copy-Item "$BuildDir\CosmosEditor.exe" $dst
 Copy-Item "$proj\shaders" $dst -Recurse   # the programs translate these at the first start
-Copy-Item "$proj\data" $dst -Recurse      # the measured data: planets, stars, nuclides, cells
-Copy-Item "$proj\wiki" $dst -Recurse      # the 68 articles that F2 shows
+Copy-Item "$proj\data" $dst -Recurse      # the measured data: planets, stars, nuclides, cells, climate
+Copy-Item "$proj\wiki" $dst -Recurse      # the articles that F2 shows
 if (Test-Path "$dst\data\raw") { Remove-Item "$dst\data\raw" -Recurse -Force }  # only downloads of the tool
 # fetch_data.py lets people download the maps themselves. It makes the folder assets\textures itself, thus
 # the package holds no such folder: the map pack brings it, and no file is in both zip files.

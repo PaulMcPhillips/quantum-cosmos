@@ -59,9 +59,11 @@ struct Surface {
 // The sea surface temperature is what the model uses: it is the lower edge of the whole atmosphere,
 // and it is the reason the rain belt of the Earth sits north of the equator, the reason the west of
 // South America is a desert, and the reason a hurricane can only grow where the water is above about
-// 26 degrees. The rainfall has two uses. It says how wet the soil is (Atmosphere::readSoil), because a
-// desert gives no vapour to the air. And the tests compare the rain of the model with it. Thus the rain
-// over the sea and the place of the belts are honest tests, but the rain over land is only half of one.
+// 26 degrees. The rainfall has three uses. It says how wet the soil is (Atmosphere::readSoil), because a
+// desert gives no vapour to the air. It feeds the snow where the finer rain map of the snow has no value:
+// on small islands and in Antarctica (SnowYear in seasons.h). And the tests compare the rain of the model
+// with it. Thus the rain over the sea and the place of the belts are honest tests, but the rain over land is
+// only half of one.
 //
 // tools/fetch-climate.ps1 downloads both files again and builds data/earth_climate.bin.
 class EarthClimate {
@@ -74,7 +76,7 @@ public:
     // date are mixed, thus the sea warms and cools smoothly.
     double seaTemp(double lon, double lat, double part) const;
 
-    // Measured rain in mm a day, for the tests.
+    // Measured rain in mm a day, for the soil, for the snow of islands and Antarctica, and for the tests.
     double rainfall(double lon, double lat, double part) const;
 
     static constexpr int months = 12;
@@ -122,8 +124,10 @@ struct StarLight {
     double tilt = .4091;          // tilt of the axis against the orbit, radians
     double flux = 340.25;         // light on the whole globe, mean over the orbit, W/m^2 (a quarter of the
                                   // light on a flat plate, because a globe has four times that surface)
-    double light = 1;             // the light now, over the mean of the orbit: (a / r)^2
+    double light = 1;             // the light now, over the light at the mean distance: (a / r)^2
     double yearSeconds = 3.156e7; // length of the year of the planet
+    double ecc = .0167;           // how far the orbit is from a circle, 0 = circle
+    double nearAt = 4.9382;       // the season angle of the point that is nearest to the star, radians
     double yearPart = 0;          // the date on the Earth, 0 = 1 January, 1 = 31 December. It chooses the
                                   // month of the measured sea
     double day = 0;               // the number of the day (Julian date). It is a part of the start of the
@@ -132,6 +136,13 @@ struct StarLight {
     double swing = 1;             // how much of the change from day to night the ground feels, 0 to 1. The
                                   // weather on the screen can run much faster than the date. The star then
                                   // stands still for days of weather, and only the mean of the day counts
+    double others = 0;            // the part of `flux` that comes from stars that the planet does not go
+
+    // round, W/m^2
+
+    // The light of all stars over its mean of the year, while the own star gives `part` times its own mean.
+    // Along the orbit only the own star comes nearer and goes away. All others shine the same all year.
+    double withOthers(double part) const { return flux > 0 ? part + (1 - part) * others / flux : part; }
 
     // The star over the planet `seconds` later (or earlier): the planet turns with `spin` and moves on
     // along its orbit. The models use it to run the days before the first picture.
@@ -148,6 +159,29 @@ struct StarLight {
 //   sunlight  the light that reaches the planet now. 1 = what the Earth gets at a distance of 1 au
 //   jd        the Julian date
 StarLight starLight(dvec3 toStar, dvec3 velocity, double mu, const dmat3 &axes, double sunlight, double jd);
+
+// A star, a planet or a black hole, for yearOf()
+struct Mass {
+    dvec3 at{0}, way{0}; // its place and its speed, km and km/s
+    double gm = 0;       // its pull: G x mass, km^3/s^2. 0 = this body is gone
+    double suns = 0;     // the light that it sends out, 1 = the Sun
+};
+
+// The light, the year and the seasons of the planet `me`, also between several stars.
+//
+// One star makes the year, and all other stars only warm the planet. Usually it is the brightest star. But a
+// blue giant far behind the Sun can give the Earth more light than the Sun does, and still the Earth goes
+// round the Sun. This function thus asks who holds whom.
+//
+// Two stars that stand close together count as one. The planet goes round their common centre, and each star
+// swings round this centre with many km/s. An orbit that is worked out from one of them alone would be a
+// different one on each day, and the Earth would freeze and melt in the same week. The Moon swings the Earth
+// in the same way, but only with 12.6 m/s. A planet beside Jupiter would swing with 10 km/s.
+//
+// Beside a black hole, or between two similar stars, the path of the planet is no orbit at all. Then the
+// light of this moment counts for the whole year, and the season comes from the direction of the stars alone.
+// Between an orbit and such a path, the answer goes softly from one to the other.
+StarLight yearOf(const std::vector<Mass> &all, int me, const dmat3 &axes, double jd);
 
 // The Sun over the real Earth on a date (0 = 1 January, 1 = 31 December). The measured sea belongs to this
 // orbit, also when the user has moved the Earth to another one.

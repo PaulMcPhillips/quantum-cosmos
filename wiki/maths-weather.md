@@ -2,7 +2,7 @@ title: The model of the weather
 section: Maths
 order: 22
 summary: How the light of a star makes wind, storms, rain and cloud on the planets of this program.
-see: scene-universe, data-sources, maths-plates, quality
+see: scene-universe, maths-snow, data-sources, maths-plates, quality
 tags: weather, cloud, rain, storm, hurricane, typhoon, monsoon, lightning, air, climate, ink, eddy, satellite
 
 The light of the star, the rotation of the planet, its ground and its water go into the model. Wind, storms,
@@ -18,9 +18,10 @@ Three parts make the clouds, and each part has one job:
 
 You cannot see a storm that is only some pixels wide. Therefore the model starts when the radius of the
 planet on the screen reaches 150 pixels. For the Earth, it first calculates 17 days of weather. This takes 3
-to 5 seconds. A planet with a radius below 2500 km, or one that turns in less than 9 hours, needs two to three
-times as long. From 190 to 300 pixels, the cloud of the model becomes visible and replaces the still picture.
-**Clouds and haze** must be on, and the plate tectonics of the planet must be off.
+to 5 seconds. Some planets need two to three times as long: those with seas and a radius below 4200 km, dry ones
+below 3390 km, and all that turn in less than 9 hours. From 190 to 300 pixels, the cloud of the model becomes
+visible and replaces the still picture. **Clouds and haze** must be on. The plate tectonics of the planet and the
+year view of the snow must be off.
 
 | Planet | Model | What you see |
 |---|---|---|
@@ -269,7 +270,8 @@ number. The rules for rain and cloud also hold numbers that were set once for th
   set by eye, beside pictures of the satellites.
 - Measurements of the temperature and the rain go into the model of the Earth. Thus its mean temperature and
   the rain over its land are not independent results.
-- The sea and the ground do not answer to the weather. There is no snow: all water that falls counts as rain.
+- The sea and the ground do not answer to the weather. All water that falls counts as rain. The snow on the ground has
+  its own model, which shows the mean year: see [[maths-snow]].
 - Only the Earth has its real mountains and coasts in the model. The ground of Mars is invented.
 - The mean wind of a band on a giant planet is at most 150 m/s. The real winds of Saturn, Uranus and Neptune
   are faster.
@@ -284,4 +286,5 @@ number. The rules for rain and cloud also hold numbers that were set once for th
 - **Cloud and light:** Henyey and Greenstein 1941; Klein and Hartmann 1993; Cahalan and others 1994.
 - **Eddies and small shapes:** Nastrom and Gage 1985; Perlin 1985; Sigg and Hadwiger 2005; Mercier, Yin and Nave 2020.
 
-> Go near the Earth until it fills the window. Set **Sunlight** to 0.50 under **Weather**. Most cloud goes away.
+> Go near the Earth until it fills the window. Set **Sunlight** to 0.50 under **Weather**. Most cloud goes away, and
+> after some seconds the whole Earth is white.

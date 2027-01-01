@@ -1,0 +1,130 @@
+# The year view and the snow of the Earth beside a star that is much brighter than the Sun. It is so far away that the
+# Earth still goes round the Sun. This script needs the map pack.
+click Universe
+ready
+type ##Date = 2026-01-15
+click Go to date
+ready
+settle
+above Snow, north: 40
+unseen Light of other stars
+
+# A blue giant at 50 au gives the Earth 21 times the light of the Sun.
+click Forge
+ready
+click Blue giant
+wait 5
+set Distance from the Sun (au) 50
+click Put it in orbit
+ready
+wait 60
+type ##Find = Earth
+wait 20
+
+# The camera looks at the side that this star lights, and the same side stays in the light for the whole year.
+click Europe
+wait 260
+click Pause
+light 700 350 200 200: 0.15
+click Play
+wait 600
+click Pause
+print
+light 700 350 200 200: 0.15
+shot seasons_bright_star.png
+
+# The light of both stars melts all snow and all ice of the sea. The seasons still come from the way round the Sun.
+above Light of other stars: 1900
+below Light of other stars: 2400
+below Snow, north: 0.1
+below Sea ice, north: 0.1
+below Sea ice, south: 0.1
+expect Season: spring (south: autumn)
+
+# At the end of the view the globe does not jump.
+key Escape
+wait 30
+light 700 350 200 200: 0.15
+unseen End the year view
+
+# A click on the chart also keeps the side in the light that this star lights.
+click White area in the year
+settle
+light 700 350 200 200: 0.15
+
+# The weather takes the year from the Sun too. All dates have nearly the same light, thus the ground stays near 1000 K.
+# The Earth moves with 30 km/s, and an orbit round the giant would be a different one on each date. On 28 September it
+# would come so near to the giant that the ground has 2500 K.
+type ##Date = 2026-03-20
+click Go to date
+ready
+settle
+above Ground: 940
+below Ground: 1080
+type ##Date = 2026-09-28
+click Go to date
+ready
+settle
+above Ground: 940
+below Ground: 1080
+
+# A small red star close to the Sun swings it with 17 km/s. The Earth goes round both, on a smaller orbit than before, and
+# it becomes hot. An orbit round the Sun alone would change from day to day, and the whole Earth would be white on 3 January.
+click Real solar system again
+ready
+click Pause
+click Forge
+ready
+click Sun
+wait 5
+set Mass (kg, power of ten) 29.6
+set Distance from the Sun (au) 0.1
+click Put it in orbit
+ready
+type ##Find = Earth
+wait 200
+type ##Date = 2025-01-03 14:00
+click Go to date
+ready
+settle
+below Snow, north: 1
+type ##Date = 2025-01-13 14:00
+click Go to date
+ready
+settle
+below Snow, north: 1
+unseen Light of other stars
+
+# Without this star the snow comes back.
+click Real solar system again
+ready
+type ##Find = Earth
+wait 200
+type ##Date = 2026-01-15
+click Go to date
+ready
+settle
+print
+above Snow, north: 40
+below Snow, north: 52
+unseen Light of other stars
+
+# The year view moves the clock. The button for the real solar system still goes to the first date.
+click Europe
+wait 60
+click Real solar system again
+ready
+wait 5
+expect status: 2025-01-01  14:0
+
+# The first day of the calendar: the view must still look at Europe, which has more snow than the Pacific Ocean.
+type ##Date = 1800-01-01
+click Go to date
+ready
+click Europe
+ready
+wait 60
+light 700 350 200 200: 0.15
+shot seasons_first_day.png
+key Escape
+wait 5

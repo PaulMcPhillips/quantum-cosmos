@@ -1,7 +1,7 @@
 title: The tests
 section: Inside the engine
 order: 5
-summary: 51 groups test the physics, many of them against published measurements, and 24 robots use the menus like a player.
+summary: 52 groups test the physics, many of them against published measurements, and 27 robots use the menus like a player.
 see: engine-structure, maths-random, editor-charts
 tags: tests, ctest, robot, measurements, checks, quality
 
@@ -9,7 +9,7 @@ The program has two kinds of test, and both run from one command: `ctest --test-
 
 ## The physics tests
 
-`qc_tests` runs 51 groups with no window. Many checks compare a result of the model with a **published
+`qc_tests` runs 52 groups with no window. Many checks compare a result of the model with a **published
 measurement**. The other checks test an exact solution or a rule, for example that the photo adds no water to
 the clouds:
 
@@ -22,6 +22,7 @@ the clouds:
 | `chemistry` | Bond energies and angles |
 | `embryo` | The cells of the worm against the microscope data |
 | `earth` | The rain, the wind and the cloud of the Earth against measurements, in January and in July |
+| `seasons` | The snow and the ice of each month against satellites, 34 weather stations and 20 lakes |
 | `worlds` | The climate of invented planets: cold, hot, dry, fast, slow and with a large tilt |
 | `ink` | The eddies of the air, and the maps that say where the air stood before |
 | `shapes` | The small shapes of the clouds from the photo: they add no water, and storms keep their hand |
@@ -47,9 +48,11 @@ The robot knows where each button is, because Dear ImGui tells it. `dark` and `l
 the picture really became darker or brighter. Thus a robot test can find a broken shader, a menu that does
 not answer, and a picture that stays black.
 
-24 robot scripts cover every scene, the tour, the sandbox, the heliosphere and the weather.
+27 robot scripts cover every scene, the tour, the sandbox, the heliosphere, the weather and the seasons. The three
+scripts of the seasons need the map pack. Without it, the build leaves them out.
 
 ## The wiki
 
 One group, `wiki`, reads every article of this book and checks that no link points into nothing, that every
-article has a title and a summary, and that every scene has its article.
+article has a title and a summary, and that every scene has its article. It also reads the code and checks that each
+article behind a "(?)" exists.

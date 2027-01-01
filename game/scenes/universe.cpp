@@ -20,6 +20,173 @@ public:
     char dateText[32] = "2027-08-02";
     const char *dateNote = ""; // the reason why the last typed date was not used
 
+    // The white area of both halves of the Earth through the year. The chart starts at the point of the orbit
+    // that is nearest to the Sun, and the thin lines are the starts of the seasons of the north. A click
+    // moves the calendar.
+    void yearChart(const SeasonMap::Shown &s) {
+        const float U = ui::unit(), left = 28 * U, foot = 20 * U;
+        const ImVec2 o = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, 130 * U);
+        const bool hit = ImGui::InvisibleButton("White area in the year", size),
+                   over = ImGui::IsItemHovered();
+        ImDrawList *d = ImGui::GetWindowDrawList();
+        const ImU32 text = ImGui::GetColorU32(ImGuiCol_TextDisabled), grid = IM_COL32(255, 255, 255, 20),
+                    paper = IM_COL32(9, 12, 20, 255),
+                    ink[2] = {IM_COL32(51, 140, 237, 255), IM_COL32(231, 102, 36, 255)};
+        const int n = int(s.year.size());
+        auto white = [&](int half, int date) { // snow and sea ice, millions of km^2
+            const WhiteAreas &a = s.year[size_t(date % n)];
+            return half ? a.snowSouth + a.iceSouth : a.snowNorth + a.iceNorth;
+        };
+        auto at = [&](int half, double time) { // between two dates
+            const double x = (time - std::floor(time)) * n;
+            return glm::mix(white(half, int(x)), white(half, int(x) + 1), x - std::floor(x));
+        };
+        double most = 10;
+        for (int i = 0; i < n; ++i) most = std::max({most, white(0, i), white(1, i)});
+        double step = 10; // from one line of the grid to the next
+        if (most > 40) step = 20;
+        if (most > 80) step = 50;
+        if (most > 160) step = 100;
+        const double top = std::ceil(most / step) * step;
+        // Corners of the area
+        const ImVec2 low(o.x + left, o.y + size.y - foot), high(o.x + size.x, o.y + 6 * U);
+        auto X = [&](double time) { return low.x + float(time) * (high.x - low.x); };
+        auto Y = [&](double area) { return low.y - float(area / top) * (low.y - high.y); };
+        d->AddRectFilled({low.x, o.y}, {high.x, low.y}, paper, 4 * U);
+        for (double a = 0; a <= top; a += step) {
+            d->AddLine({low.x, Y(a)}, {high.x, Y(a)}, grid);
+            char b[16];
+            snprintf(b, 16, "%.0f", a);
+            d->AddText({low.x - ImGui::CalcTextSize(b).x - 5 * U, Y(a) - ImGui::GetFontSize() / 2}, text, b);
+        }
+        // Each season has a line at its start, and its name stands below it. One season goes over the end of
+        // the chart and has two parts. Its name then stands below the longer part.
+        const YearPath path(s.light);
+        const char *names[] = {"spring", "summer", "autumn", "winter"};
+        for (int q = 0; q < 4; ++q) {
+            const double from = path.timeOf(q * k::pi / 2), to = path.timeOf((q + 1) * k::pi / 2);
+            d->AddLine({X(from), low.y}, {X(from), o.y}, grid);
+            double a = from, b = to;
+            if (to <= from && 1 - from > to)
+                b = 1; // the part at the right side of the chart
+            else if (to <= from)
+                a = 0; // the part at the left side
+            const float wide = ImGui::CalcTextSize(names[q]).x;
+            if (X(b) - X(a) > wide + 4 * U)
+                d->AddText({(X(a) + X(b) - wide) / 2, low.y + 3 * U}, text, names[q]);
+        }
+        std::vector<ImVec2> line(size_t(n) + 1);
+        for (int half = 0; half < 2; ++half) {
+            for (int i = 0; i <= n; ++i) line[size_t(i)] = {X(double(i) / n), Y(white(half, i))};
+            d->AddPolyline(line.data(), n + 1, ink[half], 0, 2 * U);
+        }
+        // The present date, with a point on each line
+        d->AddLine({X(s.time), low.y}, {X(s.time), o.y}, ImGui::GetColorU32(ImGuiCol_Text), 1.5f * U);
+        for (int half = 0; half < 2; ++half) {
+            const ImVec2 q(X(s.time), Y(at(half, s.time)));
+            d->AddCircleFilled(q, 6 * U, paper);
+            d->AddCircleFilled(q, 4 * U, ink[half]);
+        }
+        if (over) {
+            const double time =
+                std::clamp((ImGui::GetIO().MousePos.x - low.x) / (high.x - low.x), 0.f, .999f);
+            // A whole number of days, thus the time of the day stays almost the same
+            const double days = std::round((time - s.time) * s.light.yearSeconds / k::day),
+                         date = std::clamp(jd + days, dateMin(), dateMax());
+            d->AddLine({X(time), low.y}, {X(time), o.y}, text);
+            ImGui::SetTooltip("%s\n%.0f million km\u00b2 of the north\n%.0f million km\u00b2 of the "
+                              "south\nClick: go to this date",
+                              timeText(date).substr(0, 10).c_str(), at(0, time), at(1, time));
+            if (hit) seekSameSide(date);
+        }
+        for (int half = 0; half < 2; ++half) { // the legend
+            if (half) ImGui::SameLine(0, 14 * U);
+            const ImVec2 q = ImGui::GetCursorScreenPos();
+            const float y = q.y + ImGui::GetTextLineHeight() / 2 + 1;
+            d->AddLine({q.x, y}, {q.x + 14 * U, y}, ink[half], 2 * U);
+            ImGui::Dummy({15 * U, 0});
+            ImGui::SameLine(0, 4 * U);
+            ImGui::TextDisabled(half ? "south" : "north");
+        }
+    }
+
+    // The snow and the ice of the Earth, and the year view
+    void snowPanel() {
+        const float u = ui::unit();
+        ui::title("Snow and ice", "maths-snow");
+        ui::note("Watch one year in 45 seconds, over:");
+
+        const struct {
+            const char *name;
+            double middle, pitch; // see watchYear()
+        } sides[] = {{"Europe", 20, .8},
+                     {"North America", -95, .8},
+                     {"Asia", 100, .8},
+                     {"Arctic", 0, 1.2},
+                     {"Antarctica", 20, -.85}};
+
+        for (int i = 0; i < 5; ++i) {
+            if (i % 2) ImGui::SameLine();
+            if (ImGui::Button(sides[i].name, {140 * u, 0})) watchYear(sides[i].middle, sides[i].pitch);
+        }
+        if (year.on) {
+            ImGui::SameLine();
+            if (ImGui::Button("End the year view", {140 * u, 0})) endYear(true);
+            ui::note("The same side of the Earth stays in the light: the globe turns only once in this year, "
+                     "and not 366 times. The camera goes round the Sun with it. The clouds and the Moon are "
+                     "hidden.");
+        }
+        ImGui::Checkbox("Show snow and ice", &season.on);
+        ImGui::SetItemTooltip("Off: the ground looks the same in all seasons");
+        const SeasonMap::Shown &s = season.shown();
+        if (tect.on)
+            ui::note("The snow follows the calendar, but the plates have a clock of their own.");
+        else if (engine.wall - s.wall > .5)
+            ui::note("The snow follows the date. Go nearer to the Earth to see it.");
+        else if (season.lacksData() || (!s.maps && engine.r.textures.idle()))
+            ui::note("There is no snow, because its maps are not here. They come with the map pack: see the "
+                     "README file in the folder of the program.");
+        else if (!s.ready)
+            ui::note("The model works out the snow of one year...");
+        else {
+            const double turn = s.light.season / (2 * k::pi),
+                         below = std::asin(std::sin(s.light.tilt) * std::sin(s.light.season));
+            const char *names[] = {"spring", "summer", "autumn", "winter"};
+            const int quarter = int((turn - std::floor(turn)) * 4) % 4;
+            if (engine.ov.plates && (engine.ov.plateColours || engine.ov.seaFloor))
+                ui::note("The colours of the plates or of the sea floor cover the snow now.");
+            if (s.tooFast)
+                ui::row("Season", "too fast to show");
+            else if (s.light.tilt < .02)
+                ui::row("Season", "none, the axis is upright");
+            else
+                ui::row("Season", "%s (south: %s)", names[quarter], names[(quarter + 2) % 4]);
+            if (!s.tooFast) {
+                ui::row("Sun overhead at", "%.1f\u00b0 %s", std::fabs(below) * 180 / k::pi,
+                        below < 0 ? "south" : "north");
+                ui::row("Light by distance", "%+.1f %%", (s.light.light - 1) * 100);
+            }
+            // A star from the Forge warms the Earth too. The seasons still belong to the star that the Earth
+            // goes round.
+            if (const double more = s.light.others / (s.light.flux - s.light.others); more > .005)
+                ui::row("Light of other stars", "%+.0f %%", more * 100);
+            ui::row("Snow, north", "%.1f million km\u00b2", s.area.snowNorth);
+            ui::row("Snow, south", "%.1f million km\u00b2", s.area.snowSouth);
+            ui::row("Sea ice, north", "%.1f million km\u00b2", s.area.iceNorth);
+            ui::row("Sea ice, south", "%.1f million km\u00b2", s.area.iceSouth);
+            if (s.tooFast)
+                ui::note("The clock makes more than one year in a second. The snow of whole continents would "
+                         "flash. Thus the picture shows one fixed state: snow where it lies for more than "
+                         "six months. The numbers are the mean of the year.");
+            ImGui::Dummy({0, 2 * u});
+            ui::note("White area in one year, millions of km\u00b2:");
+            yearChart(s);
+            ui::note("The axis of the Earth always points to the same stars. Thus the north leans to the Sun "
+                     "in June and away from it in December, and this makes the seasons. The distance does "
+                     "little: the Earth is nearest to the Sun in January.");
+        }
+    }
+
     int zoomIn() const override { return SceneWorm; }
 
     bool hasPlates() const override { return true; }
@@ -156,8 +323,10 @@ public:
                     dateNote = "The calculation covers the years 1800 to 2200.";
                 else if (t < dateMin() || t > dateMax())
                     dateNote = "The calculation does not go to this date. See the text below.";
-                else
+                else {
+                    endYear(); // the globe must show the real side of this date
                     seek(t);
+                }
             }
             if (*dateNote) ui::note(dateNote);
             if (dateMin() > lo + 1 || dateMax() < hi - 1)
@@ -184,6 +353,7 @@ public:
 
                 for (auto &e : ev)
                     if (ImGui::Selectable(e.n)) {
+                        endYear();
                         jd = julianDate(e.y, e.m, e.d);
                         playing = e.run;
                         if (e.run) { // this event has its own slow clock, thus the zoom must not set the speed
@@ -207,6 +377,7 @@ public:
                 ImGui::EndCombo();
             }
         }
+        if (!deep && key(focus) == "Earth") snowPanel();
         ui::title("Laws and masses", "maths-gravity");
         newLaws |= ui::slide("Strength of gravity (1 = real)", &grav.gScale, .1, 3, "%.2f");
         ImGui::BeginDisabled(host[0] >= 0); // a different object swallowed the Sun
@@ -259,12 +430,14 @@ public:
         const WeatherMaps::Shown now = weather.shown();
         if (!showClouds)
             ui::note("No weather runs, because the switch \"Clouds and haze\" is off.");
+        else if (year.on)
+            ui::note("No weather runs, because the year view hides the clouds.");
         else if (now.name.empty())
             ui::note("Go nearer to a planet with air to see its weather. Far away the planet shows a still "
                      "map of its cloud, which costs almost no work. Venus and Titan show only haze.");
         else if (!now.ready)
-            ui::note("The model builds the first 17 days of weather. This takes 3 to 5 seconds, and two "
-                     "to three times as long for a small planet.");
+            ui::note("The model builds the first 17 days of weather. This takes 3 to 5 seconds, and about "
+                     "three times as long for a small planet.");
         else {
             const WeatherReport &w = now.report;
             // The program puts "own: " before the name of an object that the player made.
@@ -282,8 +455,10 @@ public:
         }
         auto &t = weather.tweak;
         ui::slide("Sunlight (1 = real)", &t.light, .2, 3, "%.2f", true);
-        // The handle shows the real tilt of this planet until the user moves it.
-        if (double tilt = t.tilt < 0 ? std::min(now.tilt, 90.) : t.tilt;
+        // The handle shows the real tilt of this planet until the user moves it. Far from a planet no weather
+        // runs, but the snow of the Earth shows also from there.
+        const double real = !now.name.empty() ? now.tilt : focus.kind == KBody ? tiltOf(focus.index) : 0;
+        if (double tilt = t.tilt < 0 ? std::min(real, 90.) : t.tilt;
             ui::slide("Tilt of the axis", &tilt, 0, 90, "%.0f\u00b0"))
             t.tilt = tilt;
         ui::slide("Warmer or colder (K)", &t.warmth, -40, 40, "%+.0f");
@@ -295,8 +470,9 @@ public:
         if (weather.tweaked() && ImGui::Button("Back to the real planet")) weather.resetTweak();
         ui::note("The light of the star and the tilt of the axis make the climate and the seasons. The "
                  "difference between equator and pole drives the jet stream, and the storms grow out of it. "
-                 "After a change the model needs 3 to 5 seconds for a new weather. The globe on the "
-                 "screen keeps its own axis and its own light.");
+                 "After a change the model needs 3 to 5 seconds for a new weather. The snow and the ice of "
+                 "the Earth follow after about three seconds. The globe on the screen keeps its own axis and "
+                 "its own light.");
 
         // ---- How much work the pictures are worth
         ImGui::Dummy({0, 6 * u});

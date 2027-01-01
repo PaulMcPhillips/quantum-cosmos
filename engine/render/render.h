@@ -86,7 +86,7 @@ GLuint loadTexture(const std::string &path, bool srgb); // 0 when the file is no
 class TextureCache { // Reads image files on background threads, because an 8K image needs about 0.5 s
 public:
     ~TextureCache();
-    GLuint get(const std::string &file, bool srgb = true);
+    GLuint get(const std::string &file, bool srgb = true, bool closed = false);
     void pump();
     bool idle() const;
     void waitAll();
