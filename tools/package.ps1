@@ -53,8 +53,13 @@ if (Test-Path "$dst\data\raw") { Remove-Item "$dst\data\raw" -Recurse -Force }  
 # the package holds no such folder: the map pack brings it, and no file is in both zip files.
 New-Item -ItemType Directory -Path "$dst\tools" -Force | Out-Null
 Copy-Item "$proj\tools\fetch_data.py" "$dst\tools"
-Copy-Item "$proj\README.md" "$dst\README-full.md"
+# The README of the project. The package holds no pictures, thus their links must lead to GitHub.
+$web = "https://raw.githubusercontent.com/PaulMcPhillips/quantum-cosmos/main/docs/"
+(Get-Content "$proj\README.md" -Raw -Encoding UTF8).Replace("](docs/", "]($web").Replace(
+    "](third_party/LICENCES.txt)", "](LICENCES-libraries.txt)") | Set-Content "$dst\README-full.md" -Encoding UTF8
 Copy-Item "$proj\LICENSE" $dst
+# The licences of GLFW, GLM and Dear ImGui ask that their text travels with each copy of a program.
+Copy-Item "$proj\third_party\LICENCES.txt" "$dst\LICENCES-libraries.txt"
 # The short text for the package. The template holds {VERSION} in two places.
 (Get-Content "$PSScriptRoot\package-readme.txt" -Raw).Replace("{VERSION}", $short) |
     Set-Content "$dst\README.txt" -Encoding UTF8

@@ -32,7 +32,7 @@ The program invents as little as possible. Where a measurement exists, it uses t
 | Rain in the mountains, and humidity, by month | CHELSA V2.1, Karger and others 2017, 1981-2010 | CC0 |
 | Glaciers and ice shelves | Natural Earth | Public domain |
 | Lakes (made from the planet map) | Solar System Scope (INOVE) | CC BY 4.0 |
-| Ground of the Earth without snow (from 12 monthly pictures) | NASA Earth Observatory, Blue Marble Next Generation (Reto Stöckli) | Public domain |
+| Ground of the Earth without snow (from 12 monthly pictures; the planet map chose the places) | NASA Earth Observatory, Blue Marble Next Generation (Reto Stöckli) | Public domain |
 | Picture of the ice on the sea | NASA Worldview, Global Imagery Browse Services (GIBS), part of ESDIS | Public domain |
 
 ## The licences
@@ -44,6 +44,16 @@ licence of its source. Nine of them have a licence with conditions:
 - The plates of today are **ODC-By**.
 - The planet maps, the photo of the clouds, the map of the lakes, the rain of GPCC, the plates of the last 1000
   million years, and the paths and the names of the cells of the worm are **CC BY 4.0**.
+
+The texts of the licences:
+
+- CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+- ODC-By 1.0: https://opendatacommons.org/licenses/by/1-0/
+
+The planet maps are not changed. The files in the folder `data` from sources with these licences are changed:
+the tools made them smaller, chose a part of them, or mixed them with other data. The star catalogue comes from
+The Astronomy Nexus (astronexus).
 
 Name the source and the licence when you use them. A changed star catalogue must also keep its licence.
 

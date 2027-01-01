@@ -26,9 +26,9 @@ The type id of a space, for example `gravity`, never changes. The name on the sc
 
 ## Undo
 
-**Ctrl+Z** takes a step back, **Ctrl+Y** goes forward again. The editor writes a step for every change of a
-setting, every new object and every removed object. The steps hold the whole world, thus undo always gives
-exactly the state before the step.
+**Ctrl+Z** takes a step back, **Ctrl+Y** goes forward again. The editor writes a step for every new,
+copied, moved or removed object, and for every new or removed space. A change of a setting has no step of its
+own: undo then goes back to the state before the last step. Each step holds the whole world.
 
 ## Pictures
 

@@ -25,12 +25,16 @@ Quantum Cosmos is a Windows program. Take the newest release, unpack the zip, an
 `QuantumCosmos.exe`:
 <https://github.com/PaulMcPhillips/quantum-cosmos/releases/latest>
 
+The programs have no signature, thus Windows can show "Windows protected your PC" at the first start. Press
+**More info** and then **Run anyway**. Do this only when your copy comes from the page above. When Smart App
+Control of Windows 11 is on, it can block the programs completely.
+
 The page <https://paulmcphillips.github.io/quantum-cosmos/> holds pictures and the same link.
 
 ## The browser version (stopped)
 
-A browser version ran until December 2026. It held the solar system only, it was slow, and it could not show
-the other eight scenes, because a browser has no compute shaders. It is no longer published.
+A browser version ran until December 2026. It held the solar system only, and it was slow. It is no longer
+published.
 
 The source is still here, in `web/main.cpp` and `web/shell.html`, with `tools/build-web.ps1`. Nothing else in
 the project depends on it. To take it up again, get the [Emscripten SDK](https://emscripten.org/) one time:
@@ -57,6 +61,8 @@ You need:
 
 - Windows 10 (version 1903 or later) or Windows 11, and a graphics card with OpenGL 4.5. The program was tested
   with a GeForce RTX 2060 SUPER.
+- A processor with the instructions AVX2. Intel makes them since 2013, and AMD since 2015. Some Pentium and
+  Celeron models do not have them.
 - Visual Studio with the workload "Desktop development with C++".
 - Python 3, but only to build the maps of the planets or the climate files of the Earth again.
 
@@ -114,7 +120,7 @@ continents, and the Earth has no snow and no sea ice.
 
 The buttons at the top select the scene. The mouse wheel connects Nucleus, Atom, Molecules, Proteins, Life,
 Cell, Tissue, Worm and Universe: turn it at the limit of the zoom to go to the next scale. In this way you go
-from one quark to a whole animal in nine steps. Some scenes also have a button that gives an object to a
+from one quark to a whole animal in seven steps. Some scenes also have a button that gives an object to a
 different scene.
 
 | Scene | Size | What you can do |
@@ -137,7 +143,7 @@ different scene.
 
 ## The guided tour
 
-The button **Tour** in the time bar starts a film of about two and a half minutes. It goes from the quark to
+The button **Tour** in the time bar starts a film of about three minutes. It goes from the quark to
 the galaxy in 16 stops. At each stop the camera moves slowly, a caption explains the picture, and a ruler at
 the lower edge shows the size of the picture, from 10⁻¹⁵ metres to 10²² metres. The menus stay away while the
 film runs.
@@ -379,7 +385,7 @@ with measured values, published papers or exact solutions. Some of them:
 | Cells without arrows: neighbours of each cell | 11.3 | about 12 in a dense packing |
 | Cells with arrows: part of the cells on the surface | 0.96 | 1.0 (a hollow ball) |
 | Worm embryo: cells at the end of the measurement | 592 | 592 tracks |
-| Rain on the Earth, mean of the planet, January and July | 2.8 and 2.4 mm in one day | 2.7 mm |
+| Rain on the Earth, mean of the planet, January and July | 2.7 and 2.4 mm in one day | 2.7 mm |
 | Part of the Earth under cloud, as a satellite counts it | 0.62 and 0.62 | 0.67 |
 | Snow on the land of the north, January and July | 45.0 and 2.3 million km² | 46.9 and 3.7 (Rutgers Global Snow Lab) |
 | Snow line in the Alps, January and July | 810 and 2620 m | 730 and 2690 m (Hüsler 2014, Matiu 2021) |
@@ -410,7 +416,7 @@ The program is `QuantumCosmos.exe` in the build folder.
 | `--dist D`, `--yaw A`, `--pitch A` | Set the camera |
 | `--overlay LETTERS` | r radiation, g gravity, m magnetic, t plates, c plate colours, f age of the sea floor |
 | `--shot FILE.png`, `--size WxH`, `--no-ui` | Save a picture without a window |
-| `--film`, `--stop N` | Start the guided tour, at stop N |
+| `--film`, `--stop N` | Start the guided tour, at stop N (0 to 15) |
 | `--play FILE` | A robot does the steps in the file |
 | `--saves FOLDER` | Use a different folder for saved systems |
 | `--scale S` | Size of the menus, for example 1.5. Without this option, the program uses the display scale of Windows |
@@ -462,7 +468,7 @@ The program is `QuantumCosmos.exe` in the build folder.
   storm of the model never existed at that date. One cell of the model is about 300 km wide. The smaller eddies of
   the air appear at random places, and a photo of the satellites gives the smaller shapes of the clouds.
 - **The snow shows the mean year** of 1981 to 2010, and never a real day. Today the Arctic has less ice. The highest
-  mountains of Asia have too little snow from spring to autumn, and the dry Andes have too much. Glaciers and ice
+  mountains of Asia have too little snow in spring, and the dry Andes have too much. Glaciers and ice
   sheets do not grow or shrink.
 - **Collisions in the sandbox** use formulas that fit published simulations. Each piece of debris stands for
   many small ones. New moons get 0.5 to 0.8 of the published mass. Two white dwarfs hit each other directly,
@@ -531,11 +537,18 @@ the planet maps, the photo of the clouds, the map of the lakes, the rain of GPCC
 million years, and the paths and the names of the cells of the worm. Name the source and the licence when you use
 them, and say what you changed. A changed star catalogue must also keep its licence.
 
+The texts of the licences: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) and
+[ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/). The planet maps in `assets/textures` are not
+changed. The files in `data` from sources with these licences are changed: the tools made them smaller, chose a
+part of them, or mixed them with other data. `data/stars.bin` and `data/star_names.csv` are a changed part of
+the HYG database, thus they are also under CC BY-SA 4.0.
+
 | Data | Source | Licence |
 |---|---|---|
 | Positions of planets and moons | JPL Horizons (DE441) | Public |
 | 17 241 asteroids, 22 comets | JPL Small-Body Database | Public |
-| 109 400 stars | HYG database v4.1 | CC BY-SA 4.0 |
+| 109 400 stars | [HYG database v4.1](https://www.astronexus.com/projects/hyg), The Astronomy Nexus (astronexus) | CC BY-SA 4.0 |
 | Elements | PubChem | Public |
 | 3 558 nuclides | IAEA, AME2020 | Public, name the source |
 | Planet maps | [Solar System Scope](https://www.solarsystemscope.com/textures/) (INOVE) | CC BY 4.0 |
@@ -546,19 +559,20 @@ them, and say what you changed. A changed star catalogue must also keep its lice
 | Earthquakes, volcanoes | USGS, NOAA NCEI | Public domain |
 | Sea temperature and rainfall of the Earth, by month | NOAA PSL, OISST v2 and GPCP v2.3, 1981-2010 mean | Public domain |
 | Air temperature over land and sea ice of the Earth, by month | NOAA PSL, [GHCN_CAMS](https://psl.noaa.gov/data/gridded/data.ghcncams.html), 1981-2010 mean, and [OISST v2](https://psl.noaa.gov/data/gridded/data.noaa.oisst.v2.html), 1982-2010 mean | Public domain |
-| Rain and snow over land, by month | Deutscher Wetterdienst, GPCC Precipitation Climatology 2022, 1981-2010, [doi 10.5676/DWD_GPCC/CLIM_M_V2022_100](https://doi.org/10.5676/DWD_GPCC/CLIM_M_V2022_100) | CC BY 4.0 |
+| Rain and snow over land, by month | Deutscher Wetterdienst (DWD), GPCC Precipitation Climatology 2022, 1981-2010, Rustemeier, Hänsel, Finger, Schneider and Ziese 2022, [doi 10.5676/DWD_GPCC/CLIM_M_V2022_100](https://doi.org/10.5676/DWD_GPCC/CLIM_M_V2022_100) | CC BY 4.0 |
 | Pattern of the rain in the mountains, and humidity, by month | [CHELSA V2.1](https://www.chelsa-climate.org), 1981-2010, Karger and others 2017 | CC0 |
 | Glaciers and ice shelves | [Natural Earth](https://www.naturalearthdata.com) | Public domain |
 | Lakes, in `data/earth_glaciers.png`: made from the planet map | Solar System Scope (INOVE) | CC BY 4.0 |
-| Ground of the Earth without snow, `data/earth_ground.jpg`: made from 12 monthly pictures | NASA Earth Observatory, [Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation) (Reto Stöckli) | Public domain |
+| Ground of the Earth without snow, `data/earth_ground.jpg`: made from 12 monthly pictures. The planet map of Solar System Scope (CC BY 4.0) chose the places | NASA Earth Observatory, [Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation) (Reto Stöckli) | Public domain |
 | Ice on the sea, `data/earth_ice.jpg`: a satellite picture from 21 April 2016 | [NASA Worldview](https://worldview.earthdata.nasa.gov), Global Imagery Browse Services (GIBS), part of ESDIS | Public domain |
 | 29 molecules and machines (proteins, DNA, RNA, virus) | RCSB Protein Data Bank | CC0 |
 | Genome of the cell JCVI-syn3A (CP016816.2) | GenBank, NCBI | Public domain |
-| Paths of the 1332 cells of the worm embryo | Moyle and others 2021, [Zenodo 6460375](https://zenodo.org/records/6460375) | CC BY 4.0 |
+| Paths of the 1332 cells of the worm embryo | Christensen, Moyle, Shroff and Hirsch 2022, for Moyle and others 2021, [Zenodo 6460375](https://zenodo.org/records/6460375) | CC BY 4.0 |
 | Names and work of the cells of the worm | WormBase anatomy (WBbt) | CC BY 4.0 |
 
 Libraries: [GLFW](https://www.glfw.org) (zlib), [GLM](https://github.com/g-truc/glm) (MIT),
 [Dear ImGui](https://github.com/ocornut/imgui) (MIT), [stb](https://github.com/nothings/stb) (public domain or
-MIT) and the OpenGL header of Khronos (MIT).
+MIT) and the OpenGL header of Khronos (MIT). The texts of these licences are in
+[third_party/LICENCES.txt](third_party/LICENCES.txt), and each package holds them.
 
 The comments in `engine/physics` name the papers for each formula.

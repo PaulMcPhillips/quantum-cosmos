@@ -122,7 +122,7 @@ place of a low or the shape of a front.
 In summer the land becomes warmer than the sea. Air rises above the land, and wet air comes in from the sea.
 This wind and its rain are the **monsoon**. In the model, the lower wind over the south of India blows from
 the east at 3 m/s in January. In July it blows from the sea in the west at 1 to 2 m/s. The rain of the tropics
-moves 9 degrees north from January to July.
+moves about 10 degrees north from January to July.
 
 ## Hurricanes and lightning
 
@@ -248,16 +248,16 @@ number. The rules for rain and cloud also hold numbers that were set once for th
 | What | Model | Measured |
 |---|---|---|
 | Mean temperature of ground and sea | 286 and 289 K | 285 to 289 K |
-| Mean rain in one day | 2.8 and 2.4 mm | 2.7 mm |
-| Rain of India in one day | 0.9 and 4.5 mm | 0.5 and 9.8 mm |
-| Rain of North Australia in one day | 11.7 and 0.1 mm | 8.9 and 0.2 mm |
+| Mean rain in one day | 2.7 and 2.4 mm | 2.7 mm |
+| Rain of India in one day | 0.6 and 4.6 mm | 0.5 and 9.8 mm |
+| Rain of North Australia in one day | 11.4 and 0.1 mm | 8.9 and 0.2 mm |
 | Vapour above each square metre | 26 and 28 kg | 25 kg |
 | Fastest wind of the jet stream | 66 and 46 m/s | 40 to 80 m/s |
-| Lows of the middle latitudes | 15 and 10 | 5 to 20 |
+| Lows of the middle latitudes | 14 and 11 | 5 to 20 |
 | Part of the planet with clear sky | 52 and 53 % | 37 % |
 | Mean brightness of the cloud | 0.11 and 0.10 | 0.21 |
-| Hurricanes in one year | 63 and 115 (mean 89), set once | 85 |
-| Flashes of lightning in one minute | 4900 and 2950, set once | 2640 |
+| Hurricanes in one year | 61 and 108 (mean 85), set once | 85 |
+| Flashes of lightning in one minute | 5000 and 3000, set once | 2640 |
 
 ## What the model leaves out
 

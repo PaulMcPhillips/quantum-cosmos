@@ -21,6 +21,8 @@ SOURCES AND LICENCES
   licence. In short:
     - The planet textures come from Solar System Scope (INOVE), licence
       Creative Commons Attribution 4.0. Name the source when you use them.
+      https://creativecommons.org/licenses/by/4.0/
+      These files are not changed.
     - The heights and the moon maps come from NASA, USGS and NOAA. They are
       public domain. The maps of the moons of Saturn, Triton, Pluto and Charon
       ask for the name of the source.

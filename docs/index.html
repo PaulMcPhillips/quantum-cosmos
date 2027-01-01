@@ -253,7 +253,7 @@ footer { border-top: 1px solid var(--line); margin-top: 60px; padding: 28px 0 56
     pauses.</p>
   <figure class="shot">
     <img src="tour.jpg" alt="The guided tour with a caption box and a ruler of the sizes" loading="lazy">
-    <figcaption>Stop 12 of the tour: the embryo of the worm, 25 hours after the first division.</figcaption>
+    <figcaption>Stop 12 of the tour: the embryo of the worm, about three hours after the first division.</figcaption>
   </figure>
 
   <h2>The editor</h2>
@@ -272,8 +272,8 @@ footer { border-top: 1px solid var(--line); margin-top: 60px; padding: 28px 0 56
     the scene that you are in, and each setting with a <b>(?)</b> shows a short text with a link to the whole
     article.</p>
   <figure class="shot">
-    <img src="wiki.jpg" alt="The wiki in the editor, with the list of sections and an article" loading="lazy">
-    <figcaption>The wiki in the editor. The articles name every model and every source.</figcaption>
+    <img src="wiki.jpg" alt="The wiki in the game, with the list of sections and an article" loading="lazy">
+    <figcaption>The wiki in the game. The articles name every model and every source.</figcaption>
   </figure>
 
   <h2>The scenes</h2>
@@ -305,20 +305,27 @@ footer { border-top: 1px solid var(--line); margin-top: 60px; padding: 28px 0 56
   <ul class="facts">
     <li><b>QuantumCosmos-win64.zip</b><span>About 16 MB. It holds the game, the editor, the shaders and the
       measured data of the solar system. This is all that you need for the start.</span></li>
-    <li><b>QuantumCosmos-maps.zip</b><span>About 225 MB. It holds the maps of the planets and the moons. Unpack
+    <li><b>QuantumCosmos-maps.zip</b><span>About 215 MB. It holds the maps of the planets and the moons. Unpack
       it into the same folder. Without it the surfaces are invented, and the Earth has no snow and no sea
       ice.</span></li>
   </ul>
-  <p>You need Windows 10 (version 1903 or later) or Windows 11 and a graphics card with OpenGL 4.5. Every
-    card of 2014 or later has it.</p>
-  <p class="note">A browser version ran here until December 2026. It held the solar system only, it was slow,
-    and it could not show the other eight scenes, because a browser has no compute shaders. It is gone. The
+  <p>You need Windows 10 (version 1903 or later) or Windows 11, a graphics card with OpenGL 4.5, and a processor
+    with the instructions AVX2. Most graphics cards since 2014 have OpenGL 4.5, but the graphics inside Intel
+    processors have it only since 2015. Intel makes processors with AVX2 since 2013, and AMD since 2015. Some
+    Pentium and Celeron models do not have it.</p>
+  <p>If a program does not start, or closes at once, install the newest
+    <a href="https://aka.ms/vc14/vc_redist.x64.exe">Microsoft Visual C++ Redistributable (x64)</a>.</p>
+  <p>The programs have no signature, thus Windows can show "Windows protected your PC" at the first start. Press
+    <b>More info</b> and then <b>Run anyway</b>. Do this only when your copy comes from the release page above.
+    When Smart App Control of Windows 11 is on, it can block the programs completely.</p>
+  <p class="note">A browser version ran here until December 2026. It held the solar system only, and it was
+    slow. It is gone. The
     source of that port is still in the repository, under <code>web/</code>, for anyone who wants to take
     it further.</p>
 
   <h2 id="run">Run it on your computer</h2>
-  <p>You need Windows 10 (version 1903 or later) or Windows 11, a graphics card with OpenGL 4.5, and Visual
-    Studio with the workload "Desktop development with C++". The program was tested with a GeForce RTX 2060
+  <p>You need Windows 10 (version 1903 or later) or Windows 11, a graphics card with OpenGL 4.5, a processor with AVX2,
+    and Visual Studio with the workload "Desktop development with C++". The program was tested with a GeForce RTX 2060
     SUPER.</p>
   <pre><code>git clone https://github.com/PaulMcPhillips/quantum-cosmos.git
 cd quantum-cosmos
@@ -350,8 +357,9 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Run</code></pre>
   </table>
 
   <h2>Data and licences</h2>
-  <p>The program uses public data: the ephemeris DE441 of NASA JPL, the star catalogue HYG (CC BY-SA 4.0), the
-    planet maps of Solar System Scope (CC BY 4.0), structures from the Protein Data Bank, the genome and the
+  <p>The program uses public data: the ephemeris DE441 of NASA JPL, the star catalogue HYG
+    (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>), the planet maps of Solar System
+    Scope (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), structures from the Protein Data Bank, the genome and the
     proteins of JCVI-syn3A, the measured embryo of <i>C. elegans</i>, heights and moon maps of NASA, USGS and
     NOAA, plate models from published work, the temperature and the sea ice of NOAA, the rain of GPCC (Deutscher
     Wetterdienst, CC BY 4.0) and CHELSA, the glaciers of Natural Earth, and satellite pictures of NASA. Each source and its

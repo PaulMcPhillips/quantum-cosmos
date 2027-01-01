@@ -35,4 +35,4 @@ behind them the stars of our neighbourhood and the whole Milky Way.
 - Pull the time line far into the future and the orbits still hold together. The errors of the integrator
   stay small because it keeps the energy. See [[maths-integrators]].
 
-> Turn the wheel out at the Milky Way to reach [[scene-galaxies]], where two galaxies meet.
+> Press the button **Galaxies** at the top to open [[scene-galaxies]], where two galaxies meet.

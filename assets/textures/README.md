@@ -4,7 +4,7 @@
 
 | Files | Source | Licence |
 |---|---|---|
-| `2k_*`, `4k_*`, `8k_*` | Solar System Scope (INOVE), https://www.solarsystemscope.com/textures/ (uses NASA data) | Creative Commons Attribution 4.0 |
+| `2k_*`, `4k_*`, `8k_*` | Solar System Scope (INOVE), https://www.solarsystemscope.com/textures/ (uses NASA data). Not changed | [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `h_moon.png` | NASA Lunar Reconnaissance Orbiter, LOLA instrument, file `ldem_16` (NASA PDS) | Public domain |
 | `h_mars.png` | NASA Mars Global Surveyor, MOLA instrument, file `megt90n000eb` (NASA PDS) | Public domain |
 | `h_venus.png`, `h_mercury.png` | NASA Magellan and MESSENGER (USGS Astrogeology) | Public domain |

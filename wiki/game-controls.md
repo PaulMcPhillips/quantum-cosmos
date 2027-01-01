@@ -6,7 +6,7 @@ see: game-time, game-overlays, scales
 tags: mouse, keys, camera, zoom, select, controls
 
 The game shows one scene over the whole screen. Four menus lie on top of it: the scales and the overlays at
-the top, the time at the bottom, the settings on the right, and the information box above the time bar.
+the top, the time at the bottom, the settings on the right, and the information box at the top left.
 
 ## The mouse
 
@@ -14,7 +14,7 @@ the top, the time at the bottom, the settings on the right, and the information 
 |---|---|
 | Drag with the left button | Turns the camera around the middle |
 | Wheel | Nearer or farther. At the limit it opens the next scale |
-| Click on an object | Selects it. The information box then shows its numbers |
+| Click on an object | Selects it. The panel on the right then shows its numbers |
 
 The wheel is also the way through the chain of the scales: turn it out at the widest view, and the next
 larger scene opens. See [[scales]].

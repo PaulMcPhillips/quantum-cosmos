@@ -2,6 +2,10 @@ Quantum Cosmos {VERSION}
 A simulator from the quarks in a proton to galaxies that collide.
 
 START
+  Unpack the complete zip file into a folder first. Use a folder where you can
+  write, and not C:\Program Files: the game keeps your systems and your
+  missions in its own folder.
+
   QuantumCosmos.exe   the game with the guided tour
   CosmosEditor.exe    the editor with panels, handles and charts
 
@@ -16,9 +20,11 @@ THE WIKI
 YOU NEED
   Windows 10 (version 1903 or later) or Windows 11.
   A graphics card with OpenGL 4.5. Keep the driver new.
-  The Microsoft Visual C++ 2015-2022 Redistributable (x64). Most computers
-  have it. If the program does not start, install it from:
-  https://aka.ms/vs/17/release/vc_redist.x64.exe
+  A processor with AVX2. Intel makes them since 2013 and AMD since 2015. Some
+  Pentium and Celeron models do not have it.
+  The Microsoft Visual C++ Redistributable (x64). Many computers have it. If
+  the program does not start, or closes at once, install the newest version:
+  https://aka.ms/vc14/vc_redist.x64.exe
 
 MAPS OF THE PLANETS
   This package holds no maps, because they need 220 MB. The program starts
@@ -33,6 +39,12 @@ MAPS OF THE PLANETS
   code. See "Maps of the planets" in README-full.md.
 
 FIRST START
+  Windows can show the message "Windows protected your PC", because the
+  programs have no signature. Each new program without one gets this message.
+  Press "More info" and then "Run anyway". Do this only when your copy comes
+  from the release page of the project (see the link at the end). When Smart
+  App Control of Windows 11 is on, it can block the programs completely.
+
   The first start of a scene can need up to 10 seconds, because the graphics
   driver must translate the shaders. All later starts are fast.
 
@@ -42,6 +54,7 @@ IF SOMETHING IS WRONG
 
 SOURCE CODE AND DATA LICENCES
   https://github.com/PaulMcPhillips/quantum-cosmos
-  The code is under the MIT licence; see LICENSE in this folder.
+  The code is under the MIT licence; see LICENSE in this folder. The texts
+  for the libraries inside the programs are in LICENCES-libraries.txt.
   The data keep the licences of their sources. README-full.md names each
   source, and so does the wiki article "Where the data come from".

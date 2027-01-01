@@ -168,7 +168,7 @@ When you change **Tilt of the axis**, **Sunlight**, **Distance from the Sun** or
 | You change | Snow in the north, million km² | Ice on the Arctic, million km² |
 |---|---|---|
 | Nothing | 1.9 to 45 | 5.1 to 12.9 |
-| No tilt | 29 to 35 | 18 to 21 |
+| No tilt | 28 to 36 | 18 to 21 |
 | Tilt 45 degrees | 0 to 56 | 0 to 4 |
 | 2 degrees warmer | 1.3 to 42 | 0 to 10 |
 | 10 degrees colder | 14 to 57 | 19 to 30 |
@@ -194,6 +194,7 @@ does not jump when a star comes near.
 The test `seasons` compares the model with measurements. Some of them helped to choose the numbers of the account. The
 area of the sea ice is not an independent result, because its maps go into the model. High Asia is Tibet with the
 mountains around it, and the dry Andes are the part from 18 to 27 degrees south.
+The rows of the 30 glaciers and of the Andes at 6000 m are not a part of the test.
 
 | What | Model | Measured |
 |---|---|---|
@@ -219,7 +220,7 @@ mountains around it, and the dry Andes are the part from 18 to 27 degrees south.
   September, and not 4.4.
 - In June and July, 1 to 3 million km² of snow are missing in the far north. The charts that it is compared with show
   too much snow there in spring (Wang and others 2005), but this is only a part of the reason.
-- The mountains of Asia above 5 km have too little snow from April to October: in May 16 % is white, and the
+- The mountains of Asia above 5 km have too little snow from March to June: in May 16 % is white, and the
   satellites see 31 %.
 - The dry Andes still have about two times too much snow above 5000 m. Satellites that look on each day see even less
   than the table says: snow on 21 to 26 % of the days between 5500 and 6000 m.
