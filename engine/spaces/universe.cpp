@@ -157,7 +157,11 @@ void UniverseSpace::changeSystem() {
     toRemove = -1;
     // An own object that is gone does not come back. Take it out of all lists.
     for (int i = int(bodies.size()) - 1; i >= known; --i)
-        if (host[i] >= 0) erase(i, host[i]);
+        if (host[i] >= 0) {
+            // The camera looks at this object: show the one that swallowed it
+            if (focus.kind == KBody && focus.index == i) setFocus({KBody, host[i]});
+            erase(i, host[i]);
+        }
 
     bodies[centre()].gm *= sunMass / usedSunMass;
     usedSunMass = sunMass;
@@ -379,6 +383,10 @@ double UniverseSpace::viewPeriod() const {
     if (deep) return 230e6 * k::year;
     double gmBody = 0; // GM of the body in the middle, km^3/s^2
     if (focus.kind == KBody && focus.index >= 0 && focus.index < int(gms.size())) gmBody = gms[focus.index];
+    // A moon has its own gravity. Without this line the clock would run at the speed of its planet round the
+    // Sun.
+    if (focus.kind == KMoon && focus.index >= 0 && focus.index < int(moons.size()))
+        gmBody = moons[focus.index].gm;
     const double tBody = orbitTime(r, gmBody);
     // The Sun holds everything. Its radius is the camera distance, or the distance of the object in the
     // middle from the Sun when that is larger.

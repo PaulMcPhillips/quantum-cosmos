@@ -13,6 +13,10 @@ expect status: minutes per second
 set rate -4
 wait 3
 expect status: minutes per second
+# At a moon, its own gravity sets the speed. Before, the clock of Titan ran at 5 years per second
+type ##Find = Titan
+wait 250
+expect status: hours per second
 # Without the switch the slider works
 click Zoom sets the speed
 set rate -4

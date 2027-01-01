@@ -20,6 +20,7 @@
 #include "engine/physics/lifecycle.h"
 #include "engine/core/steady.h"
 #include "engine/core/quality.h"
+#include "engine/platform/processor.h"
 #include "engine/physics/pacing.h"
 #include "engine/physics/seasons.h"
 #include "engine/physics/folding.h"
@@ -4977,6 +4978,14 @@ static void liveWeather() {
 // that exist only here: a frame needs a fixed time for the calculations, and a time for the pixels that falls
 // with the resolution.
 static void quality() {
+    // The processor. These are the answers of a Ryzen 5 5600, and then each answer without one of its bits.
+    const uint32_t basic = 0xfed8320b, extra = 0x219c97a9;
+    bool wrong = false;
+    for (int bit : {12, 27, 28}) wrong |= fastInstructions(basic & ~(1u << bit), extra, 7);
+    wrong |= fastInstructions(basic, extra & ~(1u << 5), 7) || fastInstructions(basic, extra, 1);
+    check("a processor with AVX2 may run the program", fastInstructions(basic, extra, 7));
+    check("  and one that lacks a part of it gets the message", !wrong);
+
     // The time of a frame at this level, s. Both times are in ms at the level High. Most screens show 60
     // pictures in a second. A frame that comes too late for one picture then waits for the next one, thus its
     // time is 1/60, 2/60, 3/60 s and so on. A screen with a free rate shows each frame at once.

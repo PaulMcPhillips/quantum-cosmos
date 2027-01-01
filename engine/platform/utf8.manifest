@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <!-- This file tells Windows (version 1903 and later) that the program uses UTF-8 for all texts. Without it,
      Windows changes folder names into an old list of 256 letters. The program would then not find its files in a
-     folder with a name such as "Łódź" or "日本". -->
+     folder with a name such as "Łódź" or "日本".
+     The second line permits paths with more than 260 letters. Windows obeys it only when the user has switched
+     long paths on. -->
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
   <application>
     <windowsSettings>
       <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
+      <longPathAware xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware>
     </windowsSettings>
   </application>
 </assembly>

@@ -3,6 +3,7 @@
 #include <windows.h>
 #endif
 #include "window.h"
+#include "processor.h"
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_opengl3.h"
 #define GLFW_INCLUDE_NONE
@@ -28,10 +29,16 @@ void messageBox(const char *title, const char *text) {
 }
 
 bool Window::open(const Options &o) {
-    if (!glfwInit()) {
-        printf("GLFW did not start.\n");
+    // processor.cpp has looked at the processor already, before main(). This line only makes sure that the
+    // linker takes that file into the program.
+    if (!processorFits()) return false;
+    // After a double click, Windows closes the command window together with the program. Thus the reason must
+    // stand in a window of its own. A test has no user, and it only prints the reason.
+    auto fail = [&](const char *why) {
+        o.hidden ? void(printf("%s\n", why)) : messageBox(o.title, why);
         return false;
-    }
+    };
+    if (!glfwInit()) return fail("This program cannot open a window. GLFW did not start.");
     hidden = o.hidden;
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 5);
@@ -40,13 +47,13 @@ bool Window::open(const Options &o) {
     if (!hidden) glfwWindowHint(GLFW_MAXIMIZED, 1);
     if (hidden) glfwWindowHint(GLFW_DECORATED, 0);
     win = glfwCreateWindow(o.w, o.h, o.title, nullptr, nullptr);
-    if (!win) {
-        printf("This program needs OpenGL 4.5. Update the graphics driver.\n");
-        return false;
-    }
+    if (!win)
+        return fail("This program needs a graphics card with OpenGL 4.5. Most cards since 2014 have it.\n\n"
+                    "Update the graphics driver. When this does not help, the card is too old.");
     glfwMakeContextCurrent(win);
     glfwSwapInterval(hidden ? 0 : 1);
-    if (!loadGl([](const char *n) { return reinterpret_cast<void *>(glfwGetProcAddress(n)); })) return false;
+    if (!loadGl([](const char *n) { return reinterpret_cast<void *>(glfwGetProcAddress(n)); }))
+        return fail("The graphics driver does not have all functions of OpenGL 4.5. Update the driver.");
     printf("GPU: %s\n", reinterpret_cast<const char *>(glGetString(GL_RENDERER)));
     glEnable(GL_DEBUG_OUTPUT);
     glDebugMessageCallback(

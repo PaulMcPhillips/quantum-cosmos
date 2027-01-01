@@ -68,6 +68,12 @@ void Editor::openFile(const std::string &path) {
         series.clear();
         lastFile = path;
         say("Opened " + fs::path(path).filename().string(), 1);
+        if (!error.empty()) {
+            // This version does not know a part of the file. The next save must not write over the file, or
+            // that part is lost. Without a file name, the editor makes a new file.
+            world.file.clear();
+            say("Only a part of this file opened. " + error, 2);
+        }
     } else
         say("The file does not open: " + error, 3);
 }
@@ -342,8 +348,8 @@ int main(int argc, char **argv) {
     AtomData atoms;
     if (!atoms.load(findPath("data"))) {
         const char *why =
-            "The data folder is not complete. Run this command in the folder of the project:\n\n"
-            "python tools/fetch_data.py atoms";
+            "The folder \"data\" is missing or not complete. Unpack the complete zip file into a folder, and "
+            "start the program there.\n\nFor developers: python tools/fetch_data.py atoms";
         hidden ? void(printf("%s\n", why)) : messageBox("Cosmos Editor", why);
         return 1;
     }

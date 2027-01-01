@@ -166,8 +166,8 @@ int main(int argc, char **argv) {
         if (!atoms.load(findPath("data"))) {
             // All small scales need this data, thus the program cannot continue.
             const char *why =
-                "The data folder is not complete. Run this command in the folder of the project:\n\n"
-                "python tools/fetch_data.py atoms";
+                "The folder \"data\" is missing or not complete. Unpack the complete zip file into a folder, "
+                "and start the program there.\n\nFor developers: python tools/fetch_data.py atoms";
             hidden ? void(printf("%s\n", why)) : messageBox("Quantum Cosmos", why);
             return 1;
         }

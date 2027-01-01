@@ -26,7 +26,11 @@ else()
 endif()
 
 if(MSVC)
-  add_compile_options(/MP /utf-8 /permissive- /D_CRT_SECURE_NO_WARNINGS /DNOMINMAX)
+  # The last name is for other computers. The compiler of 2026 makes a std::mutex without a call into the C++
+  # runtime. A runtime older than version 14.38 does not know such a mutex, and the program then crashes at the
+  # start. This name brings the old way back, and it works with old and new runtimes.
+  add_compile_options(/MP /utf-8 /permissive- /D_CRT_SECURE_NO_WARNINGS /DNOMINMAX
+    /D_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR)
   # Windows then gives all programs file names in UTF-8. See the comment in this file.
   set(MANIFEST ${CMAKE_SOURCE_DIR}/engine/platform/utf8.manifest)
 endif()

@@ -256,7 +256,8 @@ bool World::read(const Json &j, std::string &error) {
         p.name = q["name"].asText(type);
         p.parent = uint32_t(q["parent"].asNumber());
         p.host = uint32_t(q["host"].asNumber());
-        if (q.has("place")) p.place = std::get<dvec3>(readValue(q["place"]));
+        // asPoint() also takes a value of a wrong kind. Such a file must not stop the editor.
+        if (q.has("place")) p.place = asPoint(readValue(q["place"]));
         p.rate = q["rate"].asNumber();
         p.note = q["note"].asText();
         p.values = readValues(q["values"]);
