@@ -26,8 +26,8 @@ place in the story.
 | [[scene-evolution]] | a page through 4000 million years | one page |
 | [[scene-universe]] | 10⁶ to 10²¹ m | kilometre |
 
-Four scenes stand beside the chain, because they are not a step of it: [[scene-forge]] builds one object
-from elements, [[scene-formation]] makes a planetary system, [[scene-blackhole]] bends light, and
+Five scenes stand beside the chain, because they are not a step of it: [[scene-forge]] builds one object
+from elements, [[scene-formation]] makes a planetary system, [[scene-earth]] shows the Earth alone, [[scene-blackhole]] bends light, and
 [[scene-galaxies]] moves 40 960 particles. [[scene-build]] is the mini-game.
 
 ## Why the units change

@@ -23,6 +23,7 @@ enum SceneId {
     SceneEvolution,
     SceneForge,
     SceneFormation,
+    SceneEarth,
     SceneUniverse,
     SceneBlackHole,
     SceneMerger,
@@ -113,6 +114,7 @@ ScenePtr makeWorm(App &);
 ScenePtr makeEvolution(App &);
 ScenePtr makeForge(App &);
 ScenePtr makeFormation(App &);
+ScenePtr makeEarth(App &); // the Earth without the rest of the universe
 ScenePtr makeUniverse(App &);
 ScenePtr makeBlackHole(App &);
 ScenePtr makeMerger(App &);

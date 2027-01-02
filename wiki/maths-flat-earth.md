@@ -2,7 +2,7 @@ title: The flat Earth and its fall
 section: Maths
 order: 26
 summary: What the laws of physics do with a disc of rock that has the mass of the Earth and a wall of ice at its edge.
-see: scene-universe, maths-gravity, maths-collisions, maths-planet-structure, engine-tests
+see: scene-earth, scene-universe, maths-gravity, maths-collisions, maths-planet-structure, engine-tests
 tags: flat earth, disc, disk, ice wall, sph, gravity, collapse, tillotson, shock wave, lava, round, sphere, planet shape
 
 A planet is round because its gravity is stronger than its rock. This page shows the opposite case: somebody gives you an
@@ -11,7 +11,7 @@ and the heat of 36 000 pieces of rock and iron, and the answer comes out of them
 
 ## See it
 
-1. Open the scene [[scene-universe]] and go to the Earth.
+1. Open the scene [[scene-earth]]. The scene [[scene-universe]] has the same button, in the menu of the Earth.
 2. Press **Flat Earth**. Something unknown holds the disc in its shape, and you can look at it.
 3. Press **Ice wall** or **From the side** for other views.
 4. Press **Let gravity act**. The clock now counts the hours of the fall. Move the time line to go back.
@@ -97,8 +97,8 @@ P = (a + b / (u/(E0 eta^2) + 1)) rho u + A mu + B mu^2       eta = rho/rho0, mu 
 Gravity of far pieces uses a shortcut. A group of far pieces pulls almost as one heavy piece in its middle (Barnes and
 Hut, 1986). This is 27 times faster than the sum over all pairs, and the pull differs by about 1 %.
 
-The calculation runs in the background, ahead of the clock. Ten hours of the fall need about one minute on a computer with
-six cores. On a slow computer the clock waits for it.
+The calculation runs in the background, ahead of the clock. It uses three of five threads of the processor, thus the picture
+stays smooth. Ten hours of the fall need about one and a half minutes on a computer with six cores. On a slow computer the clock waits for it.
 
 ## Is it right?
 

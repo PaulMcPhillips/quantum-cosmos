@@ -52,14 +52,13 @@ struct SceneName {
     const char *button, *option;
 };
 
-static const SceneName sceneNames[] = {{"Nucleus", "nucleus"},   {"Atom", "atom"},
-                                       {"Wave", "wave"},         {"Molecules", "molecules"},
-                                       {"Proteins", "proteins"}, {"Life", "life"},
-                                       {"Cell", "cell"},         {"Tissue", "tissue"},
-                                       {"Worm", "worm"},         {"Evolution", "evolution"},
-                                       {"Forge", "forge"},       {"Planet formation", "formation"},
-                                       {"Universe", "universe"}, {"Black hole", "blackhole"},
-                                       {"Galaxies", "galaxies"}, {"Sandbox", "sandbox"}};
+static const SceneName sceneNames[] = {
+    {"Nucleus", "nucleus"},     {"Atom", "atom"},         {"Wave", "wave"},
+    {"Molecules", "molecules"}, {"Proteins", "proteins"}, {"Life", "life"},
+    {"Cell", "cell"},           {"Tissue", "tissue"},     {"Worm", "worm"},
+    {"Evolution", "evolution"}, {"Forge", "forge"},       {"Planet formation", "formation"},
+    {"Planet Earth", "earth"},  {"Universe", "universe"}, {"Black hole", "blackhole"},
+    {"Galaxies", "galaxies"},   {"Sandbox", "sandbox"}};
 static_assert(std::size(sceneNames) == SceneCount);
 
 // Changes "universe" or "7" to the number of the scene.
@@ -181,10 +180,10 @@ int main(int argc, char **argv) {
         addMissionSystems();
         ScenePtr scenes[SceneCount],
             otherMethod; // the scene "Planet formation" has two methods, thus two scenes
-        ScenePtr (*make[SceneCount])(App &) = {makeNucleus,  makeAtom,      makeWave,   makeMolecules,
-                                               makeProteins, makeLife,      makeCell,   makeTissue,
-                                               makeWorm,     makeEvolution, makeForge,  makeFormation,
-                                               makeUniverse, makeBlackHole, makeMerger, makeBuild};
+        ScenePtr (*make[SceneCount])(App &) = {
+            makeNucleus, makeAtom,     makeWave,      makeMolecules, makeProteins, makeLife,
+            makeCell,    makeTissue,   makeWorm,      makeEvolution, makeForge,    makeFormation,
+            makeEarth,   makeUniverse, makeBlackHole, makeMerger,    makeBuild};
         int cur = o.scene;
         float fade = 1;
         bool ui = !o.noUi, help = false;
@@ -561,7 +560,7 @@ int main(int argc, char **argv) {
                 ImGui::TextDisabled("%s", s.scale());
                 ui::note(s.info());
                 scene.overlayNote();
-                if (ren.textures.missing && (cur == SceneUniverse || cur == SceneBuild))
+                if (ren.textures.missing && (cur == SceneUniverse || cur == SceneEarth || cur == SceneBuild))
                     ui::note(
                         "The maps of the planets are not installed, thus these surfaces are not real. The "
                         "README file in the folder of the program tells you how to get the maps.");

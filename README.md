@@ -137,6 +137,7 @@ different scene.
 | Evolution | 4000 million years | One tall page. It starts with a landscape and an old oak. Its roots go down through the soil with the first cells, and then the tree of life leads to today: 304 life-forms with their age and with what was new. Click on one to see its line. |
 | Forge | 10⁴ to 10¹⁰ m | Select the elements and the mass. The equations decide if you get an asteroid, a planet, a star, a white dwarf, a neutron star or a black hole. The distance from the Sun decides about seas, ice and clouds. |
 | Planet formation | 10¹² m | A disc of rocks, ice and gas becomes a planetary system in some minutes. Send its planets to the Forge, and from there into the solar system. |
+| Planet Earth | 10⁶ to 10⁹ m | The Earth and the Moon without the rest of the universe. Hide the weather, watch the seasons and the plates, or make the Earth flat. |
 | Universe | 10⁶ to 10²¹ m | The real solar system, 109 400 real stars and the Milky Way. This scene also has the plate tectonics, the weather, and the seasons with their snow and ice. |
 | Black hole | 10⁴ to 10¹³ m | The light goes on curved paths. Send stars to the hole, and compare your clock with a clock on the Earth. |
 | Galaxies | 10²² m | The graphics card calculates the gravity between all pairs of 40 960 particles. Each particle stands for two million suns. The picture draws several stars for each particle: more stars and less soft light make a sharper galaxy. |
@@ -288,7 +289,7 @@ weather stations.
 
 ## The flat Earth
 
-Open Universe, go to the Earth and press "Flat Earth". The Earth becomes a disc of rock with a wall of ice at its edge.
+Open the scene Planet Earth and press "Flat Earth". The Earth becomes a disc of rock with a wall of ice at its edge.
 Something unknown holds it. Then press "Let gravity act".
 
 ![The fall of a flat Earth](docs/flat-earth.jpg)
@@ -389,7 +390,7 @@ objects and its changes in the time, thus a file is small and a person can read 
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Test
 ```
 
-This starts 53 groups with more than 1000 checks of the physics and of the game rules. They compare the results
+This starts 54 groups with more than 1000 checks of the physics and of the game rules. They compare the results
 with measured values, published papers or exact solutions. Some of them:
 
 | Check | Result | Reference |

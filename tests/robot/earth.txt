@@ -1,0 +1,61 @@
+# The scene "Planet Earth": the Earth alone, the button that hides the weather, and the flat Earth from far away.
+click Planet Earth
+wait 20
+settle
+click Pause
+wait 30
+expect Radius: 6
+# The rest of the universe is not in this menu
+unseen Milky Way
+unseen Asteroids
+
+# The weather goes away and comes back
+click Hide the weather
+unseen Hide the weather
+wait 30
+click Show the weather
+see Hide the weather
+
+# The camera goes to the Moon and back
+click Moon
+wait 200
+below Radius: 1800
+light 700 350 200 200: 0.10
+click Earth
+wait 200
+
+# One year of the snow also works here
+click Arctic
+wait 60
+click End the year view
+ready
+
+# The flat Earth and its end
+click Flat Earth
+ready
+wait 200
+light 700 350 200 200: 0.10
+click Let gravity act
+click Pause
+at 480 862
+ready
+wait 30
+above Molten: 80
+
+# From far away the Earth is a small, bright ball in dark space. Once the whole box of its cells counted as rock.
+move 700 450
+wheel -6
+wait 30
+wheel -6
+wait 30
+wheel -6
+wait 30
+wheel -3
+wait 200
+above Camera distance: 1.5
+light 797 447 6 6: 0.60
+dark 740 390 30 30: 0.25
+dark 830 480 30 30: 0.25
+click Make the Earth round again
+ready
+see Flat Earth

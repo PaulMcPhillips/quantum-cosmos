@@ -1,8 +1,6 @@
 # The geological clock of the Earth, and moving plates on Mars.
 click Universe
-ready
-click Earth
-wait 5
+# The Earth is in the middle at the start. "click Earth" could find the button "Earthquakes from 2004 to 2012".
 ready
 click ##Go to a time
 wait 5

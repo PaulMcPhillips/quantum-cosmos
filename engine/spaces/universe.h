@@ -16,6 +16,18 @@ namespace qc {
 
 class UniverseSpace : public Space {
 public:
+    // true: the scene holds only the Earth, the Moon and the Sun, for a picture of the Earth alone. It has no
+    // other planets, moons, asteroids, comets and no galaxy. Set it before start(). The planets still pull on
+    // the Earth in the calculation of the orbits: this costs almost nothing, and it keeps the dates of the
+    // eclipses right.
+    bool alone = false;
+
+    // false: the scene does not show this body. Apophis stays, because it flies past the Earth in 2029.
+    bool shows(int body) const {
+        return !alone || body == 0 || body == 3 || body == 4 || body >= known ||
+               bodies[body].name == "Apophis";
+    }
+
     // The clocks: calendar (days per second), plates and galaxy (million years per second), and the fall of
     // the flat Earth (hours per second)
     enum Clock { Calendar, Geology, Galaxy, Fall };

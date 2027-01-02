@@ -110,6 +110,8 @@ foreach(file ${ROBOT})
   add_test(NAME robot_${name} COMMAND QuantumCosmos --play ${file} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   set_tests_properties(robot_${name} PROPERTIES LABELS robot TIMEOUT 300)
 endforeach()
+# The fall of the flat Earth is a large calculation with many threads. Thus "ctest -j" starts fewer tests beside it.
+set_tests_properties(robot_earth robot_flat_earth PROPERTIES PROCESSORS 3)
 # The editor opens every kind of space, runs it, saves a file and opens it again.
 if(EDITOR)
   add_test(NAME editor COMMAND CosmosEditor --tour test.world.json WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})

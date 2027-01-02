@@ -9,7 +9,7 @@ The program has two kinds of test, and both run from one command: `ctest --test-
 
 ## The physics tests
 
-`qc_tests` runs 53 groups with no window. Many checks compare a result of the model with a **published
+`qc_tests` runs 54 groups with no window. Many checks compare a result of the model with a **published
 measurement**. The other checks test an exact solution or a rule, for example that the photo adds no water to
 the clouds:
 
@@ -49,9 +49,8 @@ The robot knows where each button is, because Dear ImGui tells it. `dark` and `l
 the picture really became darker or brighter. Thus a robot test can find a broken shader, a menu that does
 not answer, and a picture that stays black.
 
-28 robot scripts cover every scene, the tour, the sandbox, the heliosphere, the weather, the seasons and the flat
-Earth. The three
-scripts of the seasons need the map pack. Without it, the build leaves them out.
+30 robot scripts cover every scene, the tour, the sandbox, the heliosphere, the weather, the seasons and the flat
+Earth. The three scripts of the seasons need the map pack. Without it, the build leaves them out.
 
 ## The wiki
 

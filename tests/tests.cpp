@@ -3254,9 +3254,9 @@ static void wikitext() {
     check("no link points into nothing", bad == 0, bad);
 
     // The scenes of the game and the spaces of the editor open their article. Each one must exist.
-    const char *scenes[] = {"nucleus",   "atom",     "wave",      "molecules", "proteins",
-                            "life",      "cell",     "tissue",    "worm",      "forge",
-                            "formation", "universe", "blackhole", "merger",    "build"};
+    const char *scenes[] = {"nucleus",   "atom",   "wave",  "molecules", "proteins",  "life",
+                            "cell",      "tissue", "worm",  "forge",     "formation", "universe",
+                            "blackhole", "merger", "build", "earth",     "evolution"};
     int missing = 0;
     for (const char *s : scenes)
         if (!qc::wiki::find(qc::wiki::articleOf(s))) {
@@ -6528,6 +6528,42 @@ static void flatEarth() {
     const double whole = k::pi * std::pow(disc.radius / 1000, 2) * disc.thickness() / 1000;
     check("the picture holds the whole disc (part)", std::abs(volume / whole - 1) < .08, volume / whole);
     check("and nothing has moved yet (km)", moved < 1, moved * 1000);
+
+    // The empty blocks: the shader jumps over them, thus a number that is too large would make holes in the
+    // matter. Compare each block with the slow, simple way.
+    {
+        live.at(300, m);
+        // Some loose ones
+        for (size_t i = 0; i < m.place.size(); i += 40) m.place[i] += vec3(0, 0, float(i % 7));
+        DiscField one, many;
+        one.build(m, live.start(), live.iron(), live.spacing(), 1);
+        many.build(m, live.start(), live.iron(), live.spacing(), 5);
+        check("five threads make the same grid as one", one.way == many.way && one.matter == many.matter, 0);
+        const glm::ivec3 b = one.blocks;
+        const auto at = [&](int x, int y, int z) { return int(one.empty[size_t(x + b.x * (y + b.y * z))]); };
+        std::vector<glm::ivec3> full;
+        for (int z = 0; z < one.n.z; ++z)
+            for (int y = 0; y < one.n.y; ++y)
+                for (int x = 0; x < one.n.x; ++x)
+                    if (one.matter[size_t(x + one.n.x * (y + one.n.y * z))].w > 0)
+                        if (const glm::ivec3 q = glm::ivec3(x, y, z) / DiscField::kBlock;
+                            full.empty() || full.back() != q)
+                            full.push_back(q);
+        int wrong = 0, far = 0;
+        for (int z = 0; z < b.z; ++z)
+            for (int y = 0; y < b.y; ++y)
+                for (int x = 0; x < b.x; ++x) {
+                    int best = 255;
+                    for (const glm::ivec3 &q : full) {
+                        const glm::ivec3 d = glm::abs(q - glm::ivec3(x, y, z));
+                        best = std::min(best, std::max({d.x, d.y, d.z}));
+                    }
+                    wrong += at(x, y, z) != best;
+                    far = std::max(far, best);
+                }
+        check("the empty blocks know the way to the matter (wrong blocks)", wrong == 0, wrong);
+        check("  and some blocks are empty (longest way)", far >= 1, far);
+    }
     for (int i = 0; i < 500 && live.ready() < 400; ++i)
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     check("the thread runs ahead (s)", live.ready() >= 400, live.ready());

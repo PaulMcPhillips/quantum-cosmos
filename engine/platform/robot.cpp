@@ -129,7 +129,10 @@ static const Seen *findItem(const std::string &name) {
         if (b == boxes.end() || !visible(b->second)) continue;
         std::string shown = label.substr(0, label.find("##"));
         if (label == name || shown == name) return &b->second;
-        if (label.compare(0, name.size(), name) == 0 || label == "##" + name) best = &b->second;
+        // The first words of a name are enough, but not a part of a word: "Earth" must not find "Earthquakes".
+        const bool word =
+            label.size() > name.size() && !isalpha(static_cast<unsigned char>(label[name.size()]));
+        if ((word && label.compare(0, name.size(), name) == 0) || label == "##" + name) best = &b->second;
     }
     return best;
 }

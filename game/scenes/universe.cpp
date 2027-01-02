@@ -308,12 +308,159 @@ public:
 
     bool hasPlates() const override { return true; }
 
+    // The date and the special events
+    void datePanel() {
+        const float u = ui::unit();
+        if (clock == Calendar) {
+            ui::title("Date", "maths-ephemeris");
+            ImGui::SetNextItemWidth(130 * u);
+            bool go = ImGui::InputText("##Date", dateText, 32, ImGuiInputTextFlags_EnterReturnsTrue);
+            ImGui::SetItemTooltip("Year, month and day. You can add a time: 2027-08-02 10:07");
+            ImGui::SameLine();
+            go |= ImGui::Button("Go to date");
+            if (double t; go) {
+                dateNote = "";
+                if (!readDate(dateText, t))
+                    dateNote = "This date does not exist. Write it in this form: 2027-08-02";
+                else if (t < lo || t > hi)
+                    dateNote = "The calculation covers the years 1800 to 2200.";
+                else if (t < dateMin() || t > dateMax())
+                    dateNote = "The calculation does not go to this date. See the text below.";
+                else {
+                    endYear(); // the globe must show the real side of this date
+                    seek(t);
+                }
+            }
+            if (*dateNote) ui::note(dateNote);
+            if (dateMin() > lo + 1 || dateMax() < hi - 1)
+                ui::note("Two objects are very near to each other. The calculation then needs very short "
+                         "steps, thus the time slider has a smaller range.");
+            if (ImGui::BeginCombo("##Special events", "Special events")) {
+                // The name, the date in Universal Time, the object in the centre and its distance in km. Some
+                // events start with a running clock.
+                struct {
+                    const char *n;
+                    int y, m;
+                    double d;
+                    const char *f;
+                    double dist;
+                    bool run = false;
+                } ev[] = {{"Solar eclipse, 2 August 2027", 2027, 8, 2.4215, "Earth", 26000},
+                          {"Solar eclipse, 12 August 2026", 2026, 8, 12.74, "Earth", 26000},
+                          {"Halley's comet, 1986", 1986, 2, 20, "1P/Halley", 6e7},
+                          {"Halley's comet, 2061", 2061, 8, 5, "1P/Halley", 6e7},
+                          {"Comet Hale-Bopp, 1997", 1997, 4, 1, "C/1995 O1", 1e8},
+                          {"Planets on one side, 10 March 1982", 1982, 3, 10, "Sun", 1.2e10},
+                          {"Apollo 11 on the Moon, 1969", 1969, 7, 20.845, "Moon", 9000},
+                          {"Apophis near miss, 13 April 2029", 2029, 4, 13.78, "Earth", 150000, true}};
+
+                for (auto &e : ev) {
+                    // The scene of the Earth alone has no other planets and no comets
+                    if (alone && std::string(e.f) != "Earth" && std::string(e.f) != "Moon") continue;
+                    if (ImGui::Selectable(e.n)) {
+                        endYear();
+                        roundAgain();
+                        jd = julianDate(e.y, e.m, e.d);
+                        playing = e.run;
+                        // This event has its own slow clock, thus the zoom must not set the speed
+                        if (e.run) {
+                            rate = .015;
+                            followZoom = false;
+                        }
+                        focusByName(e.f);
+                        cam.wantDist = e.dist;
+                        dvec3 s = R[0] - position(focus);
+                        if (focus.index || focus.kind)
+                            cam.yaw = std::atan2(s.y, s.x) + (focus.kind == KComet ? 1.4 : .3);
+                        if (jd == landingDate) {
+                            // The Sun is low above the landing place. The camera is a little to its light
+                            // side.
+                            dvec3 d = landingPlace();
+                            cam.yaw = std::atan2(d.y, d.x) + .35;
+                            cam.pitch = std::asin(d.z);
+                        }
+                        snprintf(dateText, sizeof dateText, "%04d-%02d-%02d", e.y, e.m, int(e.d));
+                    }
+                }
+                ImGui::EndCombo();
+            }
+        }
+    }
+
+    // The button that hides the clouds, the storms and the haze. The snow and the sea ice stay, because they
+    // lie on the ground.
+    void weatherButton() {
+        if (ImGui::Button(showClouds ? "Hide the weather" : "Show the weather", {-1, 0}))
+            showClouds = !showClouds;
+        ImGui::SetItemTooltip("Hides the clouds, the storms and the haze, thus you see the ground.\n"
+                              "Without the weather, the program also has less work.");
+    }
+
+    // The weather: what it does now, and what changes it
+    void airPanel() {
+        const float u = ui::unit();
+        // ---- The air of the planets
+        //
+        // The weather exists only for a body that is large enough on the screen, thus the panel says so
+        // when none runs. Every number starts at the real value of the real planet; moving one asks a
+        // question of the kind "what if the Earth turned twice as fast?"
+        ImGui::Dummy({0, 6 * u});
+        ui::heading("Weather");
+        const WeatherMaps::Shown now = weather.shown();
+        if (!showClouds)
+            ui::note("No weather runs, because the switch \"Clouds and haze\" is off.");
+        else if (year.on)
+            ui::note("No weather runs, because the year view hides the clouds.");
+        else if (now.name.empty())
+            ui::note("Go nearer to a planet with air to see its weather. Far away the planet shows a still "
+                     "map of its cloud, which costs almost no work. Venus and Titan show only haze.");
+        else if (!now.ready)
+            ui::note("The model builds the first 17 days of weather. This takes 3 to 5 seconds, and about "
+                     "three times as long for a small planet.");
+        else {
+            const WeatherReport &w = now.report;
+            // The program puts "own: " before the name of an object that the player made.
+            const std::string name = now.name.rfind("own: ", 0) == 0 ? now.name.substr(5) : now.name;
+            ui::row("Planet", "%s, %d x %d pixels", name.c_str(), now.width, now.height);
+            ui::row("Jet stream", "%.0f m/s", w.wind);
+            if (!now.banded) {
+                ui::row("White cloud", "%.0f %% (mean brightness)", w.white * 100);
+                ui::row("Storms", "%d lows, %d hurricanes", w.lows, w.hurricanes);
+                ui::row("Rain", "%.1f mm in one day", w.rain);
+                ui::row("Lightning", "%.0f flashes in one minute", w.flashes);
+                ui::row("Water in the air", "%.0f kg on 1 m\u00b2", w.vapour);
+                ui::row("Ground", "%.1f K", w.ground);
+            }
+        }
+        auto &t = weather.tweak;
+        ui::slide("Sunlight (1 = real)", &t.light, .2, 3, "%.2f", true);
+        // The handle shows the real tilt of this planet until the user moves it. Far from a planet no weather
+        // runs, but the snow of the Earth shows also from there.
+        const double real = !now.name.empty() ? now.tilt : focus.kind == KBody ? tiltOf(focus.index) : 0;
+        if (double tilt = t.tilt < 0 ? std::min(real, 90.) : t.tilt;
+            ui::slide("Tilt of the axis", &tilt, 0, 90, "%.0f\u00b0"))
+            t.tilt = tilt;
+        ui::slide("Warmer or colder (K)", &t.warmth, -40, 40, "%+.0f");
+        ui::slide("Equator minus pole", &t.poleDrop, 0, 3, "%.2f");
+        ui::slide("Water on the ground", &t.water, 0, 1.4, "%.2f");
+        ui::slide("Thickness of the air", &t.thickness, .1, 6, "%.2f", true);
+        ui::slide("Speed of rotation", &t.spin, 0, 8, "%.2f");
+        ui::slide("Speed of the weather", &t.pace, 0, 40, "%.1f", true);
+        if (weather.tweaked() && ImGui::Button("Back to the real planet")) weather.resetTweak();
+        ui::note("The light of the star and the tilt of the axis make the climate and the seasons. The "
+                 "difference between equator and pole drives the jet stream, and the storms grow out of it. "
+                 "After a change the model needs 3 to 5 seconds for a new weather. The snow and the ice of "
+                 "the Earth follow after about three seconds. The globe on the screen keeps its own axis and "
+                 "its own light.");
+    }
+
     // The menu on the right side.
     void panel() override {
         const float u = ui::unit();
         ui::title(focusName(focus).c_str());
         const std::string name = key(focus);
         auto *b = infoFor(name);
+        if (!deep && b && b->airDensity > 0) weatherButton();
         if (name == "Earth" && !deep && host[3] < 0) flatPanel();
         if (b && !(name == "Earth" && flat.on)) {
             ui::note(b->fact);
@@ -426,76 +573,7 @@ public:
             setFocus({KGalaxy, 0});
             cam.pitch = .95;
         }
-        if (clock == Calendar) {
-            ui::title("Date", "maths-ephemeris");
-            ImGui::SetNextItemWidth(130 * u);
-            bool go = ImGui::InputText("##Date", dateText, 32, ImGuiInputTextFlags_EnterReturnsTrue);
-            ImGui::SetItemTooltip("Year, month and day. You can add a time: 2027-08-02 10:07");
-            ImGui::SameLine();
-            go |= ImGui::Button("Go to date");
-            if (double t; go) {
-                dateNote = "";
-                if (!readDate(dateText, t))
-                    dateNote = "This date does not exist. Write it in this form: 2027-08-02";
-                else if (t < lo || t > hi)
-                    dateNote = "The calculation covers the years 1800 to 2200.";
-                else if (t < dateMin() || t > dateMax())
-                    dateNote = "The calculation does not go to this date. See the text below.";
-                else {
-                    endYear(); // the globe must show the real side of this date
-                    seek(t);
-                }
-            }
-            if (*dateNote) ui::note(dateNote);
-            if (dateMin() > lo + 1 || dateMax() < hi - 1)
-                ui::note("Two objects are very near to each other. The calculation then needs very short "
-                         "steps, thus the time slider has a smaller range.");
-            if (ImGui::BeginCombo("##Special events", "Special events")) {
-                // The name, the date in Universal Time, the object in the centre and its distance in km. Some
-                // events start with a running clock.
-                struct {
-                    const char *n;
-                    int y, m;
-                    double d;
-                    const char *f;
-                    double dist;
-                    bool run = false;
-                } ev[] = {{"Solar eclipse, 2 August 2027", 2027, 8, 2.4215, "Earth", 26000},
-                          {"Solar eclipse, 12 August 2026", 2026, 8, 12.74, "Earth", 26000},
-                          {"Halley's comet, 1986", 1986, 2, 20, "1P/Halley", 6e7},
-                          {"Halley's comet, 2061", 2061, 8, 5, "1P/Halley", 6e7},
-                          {"Comet Hale-Bopp, 1997", 1997, 4, 1, "C/1995 O1", 1e8},
-                          {"Planets on one side, 10 March 1982", 1982, 3, 10, "Sun", 1.2e10},
-                          {"Apollo 11 on the Moon, 1969", 1969, 7, 20.845, "Moon", 9000},
-                          {"Apophis near miss, 13 April 2029", 2029, 4, 13.78, "Earth", 150000, true}};
-
-                for (auto &e : ev)
-                    if (ImGui::Selectable(e.n)) {
-                        endYear();
-                        roundAgain();
-                        jd = julianDate(e.y, e.m, e.d);
-                        playing = e.run;
-                        if (e.run) { // this event has its own slow clock, thus the zoom must not set the speed
-                            rate = .015;
-                            followZoom = false;
-                        }
-                        focusByName(e.f);
-                        cam.wantDist = e.dist;
-                        dvec3 s = R[0] - position(focus);
-                        if (focus.index || focus.kind)
-                            cam.yaw = std::atan2(s.y, s.x) + (focus.kind == KComet ? 1.4 : .3);
-                        if (jd == landingDate) {
-                            // The Sun is low above the landing place. The camera is a little to its light
-                            // side.
-                            dvec3 d = landingPlace();
-                            cam.yaw = std::atan2(d.y, d.x) + .35;
-                            cam.pitch = std::asin(d.z);
-                        }
-                        snprintf(dateText, sizeof dateText, "%04d-%02d-%02d", e.y, e.m, int(e.d));
-                    }
-                ImGui::EndCombo();
-            }
-        }
+        datePanel();
         if (!deep && key(focus) == "Earth" && !flat.on) snowPanel();
         ui::title("Laws and masses", "maths-gravity");
         newLaws |= ui::slide("Strength of gravity (1 = real)", &grav.gScale, .1, 3, "%.2f");
@@ -539,59 +617,7 @@ public:
                      "This is evidence for dark matter.");
         }
 
-        // ---- The air of the planets
-        //
-        // The weather exists only for a body that is large enough on the screen, thus the panel says so
-        // when none runs. Every number starts at the real value of the real planet; moving one asks a
-        // question of the kind "what if the Earth turned twice as fast?"
-        ImGui::Dummy({0, 6 * u});
-        ui::heading("Weather");
-        const WeatherMaps::Shown now = weather.shown();
-        if (!showClouds)
-            ui::note("No weather runs, because the switch \"Clouds and haze\" is off.");
-        else if (year.on)
-            ui::note("No weather runs, because the year view hides the clouds.");
-        else if (now.name.empty())
-            ui::note("Go nearer to a planet with air to see its weather. Far away the planet shows a still "
-                     "map of its cloud, which costs almost no work. Venus and Titan show only haze.");
-        else if (!now.ready)
-            ui::note("The model builds the first 17 days of weather. This takes 3 to 5 seconds, and about "
-                     "three times as long for a small planet.");
-        else {
-            const WeatherReport &w = now.report;
-            // The program puts "own: " before the name of an object that the player made.
-            const std::string name = now.name.rfind("own: ", 0) == 0 ? now.name.substr(5) : now.name;
-            ui::row("Planet", "%s, %d x %d pixels", name.c_str(), now.width, now.height);
-            ui::row("Jet stream", "%.0f m/s", w.wind);
-            if (!now.banded) {
-                ui::row("White cloud", "%.0f %% (mean brightness)", w.white * 100);
-                ui::row("Storms", "%d lows, %d hurricanes", w.lows, w.hurricanes);
-                ui::row("Rain", "%.1f mm in one day", w.rain);
-                ui::row("Lightning", "%.0f flashes in one minute", w.flashes);
-                ui::row("Water in the air", "%.0f kg on 1 m\u00b2", w.vapour);
-                ui::row("Ground", "%.1f K", w.ground);
-            }
-        }
-        auto &t = weather.tweak;
-        ui::slide("Sunlight (1 = real)", &t.light, .2, 3, "%.2f", true);
-        // The handle shows the real tilt of this planet until the user moves it. Far from a planet no weather
-        // runs, but the snow of the Earth shows also from there.
-        const double real = !now.name.empty() ? now.tilt : focus.kind == KBody ? tiltOf(focus.index) : 0;
-        if (double tilt = t.tilt < 0 ? std::min(real, 90.) : t.tilt;
-            ui::slide("Tilt of the axis", &tilt, 0, 90, "%.0f\u00b0"))
-            t.tilt = tilt;
-        ui::slide("Warmer or colder (K)", &t.warmth, -40, 40, "%+.0f");
-        ui::slide("Equator minus pole", &t.poleDrop, 0, 3, "%.2f");
-        ui::slide("Water on the ground", &t.water, 0, 1.4, "%.2f");
-        ui::slide("Thickness of the air", &t.thickness, .1, 6, "%.2f", true);
-        ui::slide("Speed of rotation", &t.spin, 0, 8, "%.2f");
-        ui::slide("Speed of the weather", &t.pace, 0, 40, "%.1f", true);
-        if (weather.tweaked() && ImGui::Button("Back to the real planet")) weather.resetTweak();
-        ui::note("The light of the star and the tilt of the axis make the climate and the seasons. The "
-                 "difference between equator and pole drives the jet stream, and the storms grow out of it. "
-                 "After a change the model needs 3 to 5 seconds for a new weather. The snow and the ice of "
-                 "the Earth follow after about three seconds. The globe on the screen keeps its own axis and "
-                 "its own light.");
+        airPanel();
 
         // ---- How much work the pictures are worth
         ImGui::Dummy({0, 6 * u});
@@ -632,6 +658,62 @@ public:
     }
 };
 
-// Makes the scene for the main program.
+// The scene "Planet Earth": the same simulation of the Earth, but nothing else of the universe. The menu
+// holds only the tools for the Earth, and the computer has its whole power for them.
+class EarthScene : public UniverseScene {
+public:
+    explicit EarthScene(App &a) : UniverseScene(a) { alone = true; }
+
+    const char *name() const override { return "Planet Earth"; }
+
+    const char *scale() const override { return "10\u2076 - 10\u2079 m"; }
+
+    // An object from the Forge goes to the scene "Universe", thus this scene does not take it.
+    void update(double dt) override { UniverseSpace::update(dt); }
+
+    int zoomIn() const override { return -1; } // this scene stands beside the chain of the scales
+
+    void panel() override {
+        const float u = ui::unit();
+        ui::title(focusName(focus).c_str());
+        const std::string name = key(focus);
+        const bool earth = name == "Earth";
+        for (const char *n : {"Earth", "Moon"}) { // what the camera looks at
+            if (n[0] == 'M') ImGui::SameLine();
+            if (ImGui::Button(n, {140 * u, 0})) focusByName(n);
+        }
+        weatherButton();
+        if (earth && host[3] < 0) flatPanel();
+        if (const BodyInfo *b = infoFor(name); b && !(earth && flat.on)) {
+            ui::note(b->fact);
+            ui::row("Radius", "%s km", number(b->radius).c_str());
+            ui::row("Temperature", "%.0f K", b->tempK);
+            if (b->wRate) ui::row("Day (rotation)", "%.2f hours", 8640 / std::abs(b->wRate));
+        }
+        if (focus.kind == KBody) {
+            ui::row("From the Sun", "%.4f au", glm::distance(position(focus), R[0]) / k::au_km);
+            if (focus.index != 3 && host[3] < 0)
+                ui::row("From the Earth", "%s km", number(glm::distance(position(focus), R[3])).c_str());
+        }
+        ui::row("Camera distance", "%s km", number(cam.dist, 4).c_str());
+        if (focus.kind == KBody && !flat.on && Tectonics::world(name)) {
+            if (platePanel(tect, name, rotationOf(infoFor(name), -1))) playing = true;
+            answerPlates();
+        }
+        datePanel();
+        if (earth && !flat.on) snowPanel();
+        if (!flat.on) airPanel(); // the disc has only a still picture of its clouds
+        ui::title("View");
+        ui::slide("Star brightness", &starBright, .05, 10, "%.2f", true);
+        ui::slide("Light on the night side", &fillLight, 0, .3, "%.2f");
+        if (ImGui::Button("Start again", {-1, 0})) backToReality();
+        ImGui::Dummy({0, 6 * u});
+        ui::qualityPanel(app.quality, app.quality.seen);
+    }
+};
+
+// Makes the scenes for the main program.
+ScenePtr makeEarth(App &a) { return std::make_unique<EarthScene>(a); }
+
 ScenePtr makeUniverse(App &a) { return std::make_unique<UniverseScene>(a); }
 } // namespace qc

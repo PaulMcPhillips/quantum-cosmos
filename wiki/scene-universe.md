@@ -2,7 +2,7 @@ title: Scene: Solar system
 section: Scenes
 order: 12
 summary: The real planets, moons, comets and stars, with start data from NASA JPL and an N-body calculation.
-see: maths-ephemeris, maths-gravity, maths-heliosphere, maths-plates, maths-weather, maths-snow, maths-flat-earth, quality, data-sources
+see: scene-earth, maths-ephemeris, maths-gravity, maths-heliosphere, maths-plates, maths-weather, maths-snow, maths-flat-earth, quality, data-sources
 tags: universe, solar system, planets, jpl, milky way, comets, tectonics, seasons, snow, ice, flat earth
 
 **Size: 10⁶ m (a planet) to 10²¹ m (the Milky Way). The largest scene of the chain.**
@@ -33,6 +33,7 @@ behind them the stars of our neighbourhood and the whole Milky Way.
   ice** to see one year in 45 seconds, and press Escape to end it. The snow needs the map pack. See [[maths-snow]].
 - **A flat Earth**: press **Flat Earth** in the menu of the Earth, and then **Let gravity act**. The laws of physics turn
   the disc into a ball of lava in some hours. See [[maths-flat-earth]].
+- **Only the Earth**: the scene [[scene-earth]] shows it without the rest of the universe.
 - **Comets** grow a tail near the Sun, and the tail always points away from the Sun, not backwards.
 - Pull the time line far into the future and the orbits still hold together. The errors of the integrator
   stay small because it keeps the energy. See [[maths-integrators]].

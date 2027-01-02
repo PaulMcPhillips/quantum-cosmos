@@ -11,6 +11,9 @@ const char *UniverseSpace::info() const {
                               "Future: a calculation of the forces on each plate."
                             : "Plate tectonics on a different planet: a calculation of the forces on each "
                               "plate.";
+    if (alone && clock == Calendar)
+        return "The Earth and the Moon in the light of the Sun. The scene does not draw the rest of the "
+               "universe.";
     if (clock == Fall)
         return "The fall of a flat Earth: 36 000 pieces of rock and iron with their own gravity, pressure "
                "and heat.";
@@ -25,15 +28,16 @@ void UniverseSpace::start() {
     endYear();
     roundAgain();
     sky.load();
-    names = loadStarNames(findPath("data"));
+    if (!alone) names = loadStarNames(findPath("data"));
     std::erase_if(names, [&](const StarName &n) { // the file of the stars can be missing
         return n.index < 0 || n.index >= int(sky.stars.size());
     });
     realSystem();
     glCreateVertexArrays(1, &vao);
-    buildGalaxy();
+    if (!alone) buildGalaxy();
     rate = rates[Calendar];
-    cam.maxDist = 45000 * k::pc_km;
+    cam.maxDist = alone ? 3e6 : 45000 * k::pc_km; // alone: eight times the distance to the Moon
+    if (alone) showGalaxy = showAst = showComets = false;
     cam.pitch = .22;
     moonPos.resize(moons.size());
     tect.ready(); // starts to read the plate data in the background
@@ -86,13 +90,18 @@ void UniverseSpace::realSystem() {
                   {"Earth", 398600, {1.496e8, 0, 0}, {0, 29.8, 0}, 6378}};
     }
     known = int(bodies.size());
-    moons = loadMoons(d, bodies);
+    moons.clear();
+    comets.clear();
+    asteroids.clear();
+    if (!alone) { // the moons of the other planets and the small bodies
+        moons = loadMoons(d, bodies);
+        comets = loadComets(d);
+        asteroids = loadAsteroids(d);
+        showAsteroids();
+    }
     std::erase_if(moons, [&](const Moon &m) {
         return std::none_of(bodies.begin(), bodies.end(), [&](const Body &b) { return b.name == m.parent; });
     });
-    comets = loadComets(d);
-    asteroids = loadAsteroids(d);
-    showAsteroids();
     custom.clear();
     host.clear();
     past.clear();
@@ -699,7 +708,9 @@ std::string UniverseSpace::rateText() const {
 
 bool UniverseSpace::busy() const {
     return late || newLaws || toRemove >= 0 || toAdd || tect.reading() || (clock == Geology && tect.late()) ||
-           (clock == Fall && flat.fall->ready() < std::min(flat.time * 3600, LiveFall::kEnd));
+           (clock == Fall && flat.fall->ready() < std::min(flat.time * 3600, LiveFall::kEnd)) ||
+           // The picture follows the time line a little later
+           (flatHere() && !playing && flat.picture->late());
 }
 
 bool UniverseSpace::growing() const { return weather.building() || season.building(); }
@@ -835,7 +846,7 @@ bool UniverseSpace::focusByName(std::string q, bool jump) {
     }
     for (bool all : {true, false}) {
         for (size_t i = 0; i < bodies.size(); ++i)
-            if (test(bodies[i].name, all)) {
+            if (shows(int(i)) && test(bodies[i].name, all)) {
                 setFocus({KBody, int(i)}, jump);
                 return true;
             }
@@ -1113,7 +1124,7 @@ void UniverseSpace::meter(const View &v) {
     };
     // A swallowed body has the place of the Sun. It gets an unlimited amount of light there.
     for (int i = 0; i < int(bodies.size()); ++i) {
-        if (host[i] >= 0) continue;
+        if (host[i] >= 0 || !shows(i)) continue;
         if (i == 0 || (own(i) && own(i)->shines()))
             eye.sun(v, bodyPos(i), bodies[i].radius);
         else
@@ -1276,7 +1287,7 @@ void UniverseSpace::bodiesDraw(const View &v) {
 
     std::vector<D> order;
     for (int i = 0; i < int(bodies.size()); ++i)
-        if (host[i] < 0) order.push_back({glm::distance(bodyPos(i), v.eye), 0, i});
+        if (host[i] < 0 && shows(i)) order.push_back({glm::distance(bodyPos(i), v.eye), 0, i});
     for (int i = 0; i < int(moons.size()); ++i)
         if (moonExists(i))
             order.push_back({glm::distance(bodyPos(bodyIndex(moons[i].parent)) + moonPos[i], v.eye), 1, i});
@@ -1379,7 +1390,7 @@ void UniverseSpace::paths(const View &v) {
                         (1 - .8 * eye.dark)); // near a bright planet, the paths of the others are weaker
     const int sun = centre();
     for (int i = 0; i < int(bodies.size()); ++i) {
-        if (i == sun || host[i] >= 0) continue;
+        if (i == sun || host[i] >= 0 || !shows(i)) continue;
         const std::string nm = key(i);
         if (nm == "Moon" && host[3] < 0) {
             if (glm::distance(R[4], v.eye) < 4e7 && !year.on)
@@ -1749,7 +1760,7 @@ void UniverseSpace::click(const View &v, vec2 m) {
             engine.onScreen(v, glm::length(moonPos[i]), glm::distance(position({KMoon, i}), v.eye)) > 30)
             test({KMoon, i});
     for (int i = 0; i < int(bodies.size()); ++i)
-        if (host[i] < 0 && !(year.on && key(i) == "Moon")) test({KBody, i});
+        if (host[i] < 0 && shows(i) && !(alone && i == 0) && !(year.on && key(i) == "Moon")) test({KBody, i});
     for (int i = 0; i < int(comets.size()); ++i) test({KComet, i});
     if (f.kind != focus.kind || f.index != focus.index) setFocus(f);
 }
