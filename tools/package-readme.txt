@@ -10,7 +10,7 @@ START
   CosmosEditor.exe    the editor with panels, handles and charts
 
 THE WIKI
-  Press F2 in either program. The wiki holds 69 articles: how to use the game
+  Press F2 in either program. The wiki holds 72 articles: how to use the game
   and the editor, what each scene shows, and the equations behind it.
   It opens at the article for the scene that you are in.
   Each setting with a (?) shows a short text. One click opens the full article.

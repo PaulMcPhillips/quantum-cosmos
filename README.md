@@ -190,7 +190,7 @@ years) and the embryo of the worm (the measurement ends after 379 minutes; after
 
 ## The built-in wiki
 
-The key **F2** opens a wiki with 69 articles: how to use the game and the editor, what each scene shows,
+The key **F2** opens a wiki with 72 articles: how to use the game and the editor, what each scene shows,
 the equations behind it, and where the data come from. The editor holds the same wiki in its panel
 **Wiki**.
 
@@ -563,13 +563,15 @@ the menu "New world" and in the file format.
 ## Data and licences
 
 The source code is under the **MIT licence**: see [LICENSE](LICENSE). This covers the programs, the shaders
-and the tools, but not the data. Each set of data keeps the licence of its source. Nine of them have a
+and the tools, but not the data. Each set of data keeps the licence of its source. Ten of them have a
 licence with conditions: the star catalogue (CC BY-SA 4.0), the plates of today (ODC-By), and with CC BY 4.0
 the planet maps, the photo of the clouds, the map of the lakes, the rain of GPCC, the plates of the last 1000
-million years, and the paths and the names of the cells of the worm. Name the source and the licence when you use
-them, and say what you changed. A changed star catalogue must also keep its licence.
+million years, and the paths and the names of the cells of the worm. Of the 288 drawings of life-forms from PhyloPic,
+66 are CC BY 4.0 or CC BY 3.0, and `data/evolution/pictures.txt` names the author of each one. Name the source and
+the licence when you use them, and say what you changed. A changed star catalogue must also keep its licence.
 
 The texts of the licences: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/),
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) and
 [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/). The planet maps in `assets/textures` are not
 changed. The files in `data` from sources with these licences are changed: the tools made them smaller, chose a

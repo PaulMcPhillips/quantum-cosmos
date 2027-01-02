@@ -1,7 +1,7 @@
 title: The tests
 section: Inside the engine
 order: 5
-summary: 52 groups test the physics, many of them against published measurements, and 27 robots use the menus like a player.
+summary: 54 groups test the physics, many of them against published measurements, and 30 robots use the menus like a player.
 see: engine-structure, maths-random, editor-charts
 tags: tests, ctest, robot, measurements, checks, quality
 
