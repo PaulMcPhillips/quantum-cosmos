@@ -112,11 +112,12 @@ float kelvin(int i, float rho, float u) {
 }
 
 // The threads of the fall. The pool of parallelFor works for the picture and runs as fast as it can. This
-// team has a lower priority and leaves two threads free, thus the picture stays smooth while the disc falls.
+// team has a lower priority and uses only three of five threads of the processor. The rest is for the
+// picture, for the driver of the graphics card, and for the other programs of the player.
 class Team {
 public:
     Team() {
-        const int n = std::max(1, int(std::thread::hardware_concurrency()) - 3);
+        const int n = std::max(1, int(std::thread::hardware_concurrency()) * 3 / 5);
         for (int i = 0; i < n; ++i)
             threads.emplace_back([this] {
                 workAlone(); // lower priority
@@ -919,8 +920,22 @@ void LiveFall::at(double time, DiscMoment &out) const {
 }
 
 // ------------------------------------------------------------------ the picture with three dimensions
+// Does the parts 0 to n - 1 of a job on some threads. A thread that is ready takes the next part, thus a part
+// with much work does not hold up the others.
+template <class Job>
+static void share(int n, int threads, const Job &job) {
+    std::atomic<int> next{0};
+    const auto work = [&] {
+        for (int i; (i = next++) < n;) job(i);
+    };
+    std::vector<std::thread> team;
+    for (int i = 1; i < std::min(threads, n); ++i) team.emplace_back(work);
+    work(); // the thread that calls does its part too
+    for (auto &t : team) t.join();
+}
+
 void DiscField::build(const DiscMoment &s, const std::vector<vec3> &start, const std::vector<uint8_t> &iron,
-                      double spacing) {
+                      double spacing, int threads) {
     const int count = int(s.place.size());
     // The box holds 99.6 % of the pieces in each direction. Single pieces far outside must not make it large.
     const vec3 most(vec3(kWide, kWide, kHigh) * (kCell * .5f) - 4 * kCell);
@@ -958,68 +973,65 @@ void DiscField::build(const DiscMoment &s, const std::vector<vec3> &start, const
     }
     const float late = glm::smoothstep(1.2f, 2.5f, float(s.now.time / 3600)); // a liquid has a smooth surface
     std::vector<float> wide(static_cast<size_t>(count)); // radius of each piece in the picture, 1000 km
-    parallelFor(
-        count,
-        [&](int from, int to) {
-            for (int i = from; i < to; ++i) {
-                const glm::ivec3 b = blockOf(s.place[size_t(i)]), b0 = glm::max(b - 1, glm::ivec3(0)),
-                                 b1 = glm::min(b + 1, nb - 1);
-                float sum = 0;
-                for (int z = b0.z; z <= b1.z; ++z)
-                    for (int y = b0.y; y <= b1.y; ++y)
-                        for (int x = b0.x; x <= b1.x; ++x)
-                            sum += near[size_t(x) + size_t(nb.x) * (size_t(y) + size_t(nb.y) * z)];
-                const float part = sum * one / (216 * kCell * kCell * kCell); // 3 x 3 x 3 blocks = 216 cells
-                const float big = std::cbrt(std::clamp(s.loose[size_t(i)], .5f, 4.f)) *
-                                  std::clamp(std::cbrt(.25f / part), 1.f, 2.6f);
-                wide[size_t(i)] = std::max((2.f + .6f * late) * float(spacing) * big, 1.6f * kCell);
-            }
-        },
-        4096);
-    // Each layer of the box adds up the pieces that touch it. Two threads never write into the same layer.
-    parallelFor(
-        n.z,
-        [&](int z0, int z1) {
-            const float zLow = low.z + z0 * kCell, zHigh = low.z + z1 * kCell;
-            for (int i = 0; i < count; ++i) {
-                const vec3 p = s.place[size_t(i)];
-                const float r = wide[size_t(i)];
-                if (p.z + r < zLow || p.z - r > zHigh) continue;
-                const vec3 q = (p - low) / kCell - .5f; // in cells, from the middle of the first cell
-                const float R = r / kCell;
-                const glm::ivec3 i0 = glm::max(glm::ivec3(glm::ceil(q - R)), glm::ivec3(0, 0, z0)),
-                                 i1 = glm::min(glm::ivec3(glm::floor(q + R)), glm::ivec3(n.x, n.y, z1) - 1);
-                const float metal = iron[size_t(i)],
-                            room = one * s.loose[size_t(i)] * (metal > 0 ? .0035f / .0078f : 1),
-                            unit = room * float(21 / (2 * k::pi)) / (r * r * r);
-                const vec3 w = p - start[size_t(i)];
-                const vec4 add(w, 1), add2(s.heat[size_t(i)], metal, glm::dot(w, w), 0);
-                for (int z = i0.z; z <= i1.z; ++z)
-                    for (int y = i0.y; y <= i1.y; ++y) {
-                        const float d2 = (z - q.z) * (z - q.z) + (y - q.y) * (y - q.y);
-                        if (d2 >= R * R) continue;
-                        size_t c = size_t(i0.x) + size_t(n.x) * (size_t(y) + size_t(n.y) * z);
-                        for (int x = i0.x; x <= i1.x; ++x, ++c) {
-                            const float d = std::sqrt(d2 + (x - q.x) * (x - q.x)) / R;
-                            if (d >= 1) continue;
-                            const float k1 = (1 - d) * (1 - d), W = unit * k1 * k1 * (4 * d + 1);
-                            way[c] += add * W;
-                            matter[c] += add2 * W;
-                            weight[c] += W;
-                        }
+    constexpr int kPart = 4096;                          // pieces in one part of the work
+    share((count + kPart - 1) / kPart, threads, [&](int part_) {
+        for (int i = part_ * kPart; i < std::min(count, (part_ + 1) * kPart); ++i) {
+            const glm::ivec3 b = blockOf(s.place[size_t(i)]), b0 = glm::max(b - 1, glm::ivec3(0)),
+                             b1 = glm::min(b + 1, nb - 1);
+            float sum = 0;
+            for (int z = b0.z; z <= b1.z; ++z)
+                for (int y = b0.y; y <= b1.y; ++y)
+                    for (int x = b0.x; x <= b1.x; ++x)
+                        sum += near[size_t(x) + size_t(nb.x) * (size_t(y) + size_t(nb.y) * z)];
+            const float part = sum * one / (216 * kCell * kCell * kCell); // 3 x 3 x 3 blocks = 216 cells
+            const float big = std::cbrt(std::clamp(s.loose[size_t(i)], .5f, 4.f)) *
+                              std::clamp(std::cbrt(.25f / part), 1.f, 2.6f);
+            wide[size_t(i)] = std::max((2.f + .6f * late) * float(spacing) * big, 1.6f * kCell);
+        }
+    });
+    // Each group of layers adds up the pieces that touch it. Two threads never write into the same layer.
+    constexpr int kLayers = 4;
+    share((n.z + kLayers - 1) / kLayers, threads, [&](int part_) {
+        const int z0 = part_ * kLayers, z1 = std::min(n.z, z0 + kLayers);
+        const float zLow = low.z + z0 * kCell, zHigh = low.z + z1 * kCell;
+        for (int i = 0; i < count; ++i) {
+            const vec3 p = s.place[size_t(i)];
+            const float r = wide[size_t(i)];
+            if (p.z + r < zLow || p.z - r > zHigh) continue;
+            const vec3 q = (p - low) / kCell - .5f; // in cells, from the middle of the first cell
+            const float R = r / kCell;
+            const glm::ivec3 i0 = glm::max(glm::ivec3(glm::ceil(q - R)), glm::ivec3(0, 0, z0)),
+                             i1 = glm::min(glm::ivec3(glm::floor(q + R)), glm::ivec3(n.x, n.y, z1) - 1);
+            const float metal = iron[size_t(i)],
+                        room = one * s.loose[size_t(i)] * (metal > 0 ? .0035f / .0078f : 1),
+                        unit = room * float(21 / (2 * k::pi)) / (r * r * r);
+            const vec3 w = p - start[size_t(i)];
+            const vec4 add(w, 1), add2(s.heat[size_t(i)], metal, glm::dot(w, w), 0);
+            for (int z = i0.z; z <= i1.z; ++z)
+                for (int y = i0.y; y <= i1.y; ++y) {
+                    const float d2 = (z - q.z) * (z - q.z) + (y - q.y) * (y - q.y);
+                    if (d2 >= R * R) continue;
+                    size_t c = size_t(i0.x) + size_t(n.x) * (size_t(y) + size_t(n.y) * z);
+                    for (int x = i0.x; x <= i1.x; ++x, ++c) {
+                        const float d = std::sqrt(d2 + (x - q.x) * (x - q.x)) / R;
+                        if (d >= 1) continue;
+                        const float k1 = (1 - d) * (1 - d), W = unit * k1 * k1 * (4 * d + 1);
+                        way[c] += add * W;
+                        matter[c] += add2 * W;
+                        weight[c] += W;
                     }
-            }
-            for (size_t c = size_t(n.x) * n.y * z0; c < size_t(n.x) * n.y * z1; ++c) {
-                const float w = weight[c];
-                if (w <= 1e-5f) continue;
-                way[c] = vec4(vec3(way[c]) / w, std::min(w, 2.f));
-                matter[c] /= w;
-                const vec3 u(way[c]);
-                matter[c].z = std::sqrt(std::max(matter[c].z - glm::dot(u, u), 0.f));
-                matter[c].w = 1;
-            }
-        },
-        2);
+                }
+        }
+        for (size_t c = size_t(n.x) * n.y * z0; c < size_t(n.x) * n.y * z1; ++c) {
+            const float w = weight[c];
+            if (w <= 1e-5f) continue;
+            way[c] = vec4(vec3(way[c]) / w, std::min(w, 2.f));
+            matter[c] /= w;
+            const vec3 u(way[c]);
+            matter[c].z = std::sqrt(std::max(matter[c].z - glm::dot(u, u), 0.f));
+            matter[c].w = 1;
+        }
+    });
     // The air above the ground and the wall of ice move with the ground below them. Thus the empty cells
     // beside the matter take the mean movement of their neighbours, three times.
     const int next[6] = {1, -1, n.x, -n.x, n.x * n.y, -n.x * n.y};
@@ -1051,5 +1063,47 @@ void DiscField::build(const DiscMoment &s, const std::vector<vec3> &start, const
         if (!in || way[size_t(q.x) + size_t(n.x) * (size_t(q.y) + size_t(n.y) * q.z)].w < .09f)
             single.push_back(i);
     }
+    findEmpty(s.now.time / 3600 > 1);
+}
+
+// Fills the list `empty`.
+void DiscField::findEmpty(bool mist) {
+    blocks = (n + kBlock - 1) / kBlock;
+    empty.assign(size_t(blocks.x) * blocks.y * blocks.z, 255);
+    const auto at = [&](int x, int y, int z) -> uint8_t & {
+        return empty[size_t(x) + size_t(blocks.x) * (size_t(y) + size_t(blocks.y) * z)];
+    };
+    // A block with matter gets 0. matter.w is 1 in each cell that holds matter or stands beside it. Later the
+    // whole box holds a very thin mist, which the shader does not draw below .015. It counts as empty space.
+    size_t c = 0;
+    for (int z = 0; z < n.z; ++z)
+        for (int y = 0; y < n.y; ++y)
+            for (int x = 0; x < n.x; ++x, ++c)
+                if (mist ? way[c].w > .012f : matter[c].w > 0) at(x / kBlock, y / kBlock, z / kBlock) = 0;
+    // The distance on a grid where a step to the side, up or across a corner counts 1. One way is enough for
+    // each axis: the largest of the three distances is the result, thus the axes can follow each other.
+    const auto sweep = [&](glm::ivec3 step, glm::ivec3 size, int axis) {
+        for (int z = 0; z < size.z; ++z)
+            for (int y = 0; y < size.y; ++y)
+                for (int x = 0; x < size.x; ++x) {
+                    const glm::ivec3 o(x, y, z);
+                    uint8_t old[64];
+                    const int count = std::min(blocks[axis], 64);
+                    for (int i = 0; i < count; ++i) {
+                        const glm::ivec3 q = o + step * i;
+                        old[i] = at(q.x, q.y, q.z);
+                    }
+                    for (int i = 0; i < count; ++i) {
+                        int best = 255;
+                        for (int j = 0; j < count; ++j)
+                            best = std::min(best, std::max<int>(old[j], std::abs(i - j)));
+                        const glm::ivec3 q = o + step * i;
+                        at(q.x, q.y, q.z) = uint8_t(best);
+                    }
+                }
+    };
+    sweep({1, 0, 0}, {1, blocks.y, blocks.z}, 0);
+    sweep({0, 1, 0}, {blocks.x, 1, blocks.z}, 1);
+    sweep({0, 0, 1}, {blocks.x, blocks.y, 1}, 2);
 }
 } // namespace qc

@@ -197,10 +197,20 @@ struct DiscField {
                 // way of this cell is known
     std::vector<int> single; // pieces that are alone or outside of the box
 
+    // The empty space round the matter, in blocks of 4 x 4 x 4 cells. Each block knows how many blocks away
+    // the nearest matter is, at most 255. 0: this block holds matter. 1: a neighbour does. The shader jumps
+    // over the empty space with these numbers, thus it needs far fewer steps.
+    static constexpr int kBlock = 4;
+    glm::ivec3 blocks{0};
+    std::vector<uint8_t> empty;
+
+    // `threads`: how many threads do the work together. The function does not use the workers of the picture,
+    // thus a thread beside the picture can call it.
     void build(const DiscMoment &s, const std::vector<vec3> &start, const std::vector<uint8_t> &iron,
-               double spacing);
+               double spacing, int threads = 4);
 
 private:
+    void findEmpty(bool mist);
     std::vector<float> weight;
 };
 
